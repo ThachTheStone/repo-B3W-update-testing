@@ -1,0 +1,32 @@
+# IDE / OS
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+.DS_Store
+Thumbs.db
+
+# Logs & test output
+*.log
+TestResults/
+
+# Secrets & local config
+.env*
+!.env.example
+**/appsettings*.json
+!**/appsettings.example.json
+*.pfx
+*.pem
+
+# Backend (.NET)
+**/[Bb]in/
+**/[Oo]bj/
+**/wwwroot/uploads/
+*.bak
+*.mdf
+*.ldf
+
+# Frontend (Node / Vite)
+node_modules/
+frontend/dist/

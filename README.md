@@ -1,10 +1,76 @@
-# SWP391 Self Storage
+# SWP391 — Self Storage
 
-Monorepo containing both parts of the Self Storage system:
+Monorepo gồm Backend (.NET 8 + SQL Server) và Frontend (React 19 + Vite + Tailwind CSS) của hệ thống Self Storage.
 
-| Folder | Description |
-| --- | --- |
-| [`swp391-self-storage-be/`](swp391-self-storage-be/) | Backend (.NET API, database scripts, docs) |
-| [`swp391-self-storage-fe/`](swp391-self-storage-fe/) | Frontend (Vite + React) |
+## Cấu trúc
 
-See each folder's README for setup instructions.
+```
+├── .github/          Issue/PR templates, CI (backend-ci.yml, frontend-ci.yml)
+├── backend/          .NET solution: SelfStorageSystem.sln
+│   ├── SelfStorageSystem/                 Web API host (Controllers, Hubs, Middlewares…)
+│   ├── SelfStorageSystem.Application/     Service interfaces, Settings, Validators, DTOs
+│   ├── SelfStorageSystem.Contracts/       Request/response DTOs của API
+│   ├── SelfStorageSystem.Domain/          Entities, Enums, Errors, Exceptions
+│   ├── SelfStorageSystem.Infrastructure/  EF Core, Services, BackgroundJobs
+│   └── SelfStorageSystem.Tests/           Unit + HTTP integration + E2E tests
+├── frontend/         React 19 + Vite ("vaultspace-fe")
+├── database/         SQL Server scripts
+├── docs/             ROADMAP, TESTING, BASELINE_VERIFICATION
+│   └── upstream/     API_CONTRACT, DB_SCHEMA, ROLES_AND_PERMISSIONS
+└── scripts/          setup-local.ps1
+```
+
+## Yêu cầu
+
+- Windows, Git, .NET SDK 8, SQL Server 2019+ đang chạy (cho phép tài khoản Windows hiện tại kết nối và tạo database).
+- Node.js 22.12+ cùng `npm`.
+
+## Backend
+
+Chạy các lệnh dưới đây từ thư mục gốc repo.
+
+Máy chưa có database `SelfStoragePRN222`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\setup-local.ps1 -InitializeDatabase
+```
+
+(Nếu dùng SQL Express, thêm `-SqlServer '.\SQLEXPRESS'`.)
+
+Máy đã có database sẵn (chỉ tạo `appsettings.json`, giữ nguyên DB):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\setup-local.ps1
+```
+
+Khởi chạy API:
+
+```powershell
+dotnet restore .\backend\SelfStorageSystem.sln
+dotnet run --project .\backend\SelfStorageSystem --launch-profile http
+```
+
+- API: `http://localhost:51283`
+- Swagger (Development): `http://localhost:51283/swagger`
+- Chạy unit/integration test: `dotnet test .\backend\SelfStorageSystem.sln`
+
+## Frontend
+
+```powershell
+cd frontend
+Copy-Item .env.example .env.local   # kiểm tra VITE_API_URL (mặc định http://localhost:51283/api)
+npm ci
+npm run dev -- --host localhost --port 5173 --strictPort
+```
+
+Mở trình duyệt tại `http://localhost:5173` (cổng `5173` khớp cấu hình CORS mặc định của Backend).
+
+- Lint: `npm run lint`
+- Build production: `npm run build`
+- Deploy Vercel: đặt **Root Directory** là `frontend` (đã có `vercel.json` cho SPA routing) và cấu hình biến môi trường `VITE_API_URL` trỏ về URL Backend đã deploy.
+
+## Lưu ý cấu hình & bảo mật
+
+- File `backend/SelfStorageSystem/appsettings.json` và `.env*` được `.gitignore` bỏ qua (chứa connection string, JWT secret, webhook key). Không commit secrets thật lên Git.
+- CORS mặc định trong [appsettings.example.json](backend/SelfStorageSystem/appsettings.example.json) cho phép `http://localhost:5173` và `http://127.0.0.1:5173`. Nếu deploy FE lên domain khác (như Vercel), bổ sung domain vào `CorsSettings.AllowedOrigins`.
+- Tài liệu kiểm thử và danh sách nghiệp vụ cần xử lý (`BR-01` → `BR-07`) xem tại [docs/ROADMAP.md](docs/ROADMAP.md) và [docs/TESTING.md](docs/TESTING.md).
