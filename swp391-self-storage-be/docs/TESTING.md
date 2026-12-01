@@ -1,0 +1,56 @@
+# Hướng dẫn test baseline
+
+## Ghi nhận phiên test
+
+Chạy `git branch --show-current` và `git rev-parse --short HEAD`; ghi branch, commit, ngày giờ, trình duyệt, vai trò và cơ sở. Mỗi máy có database riêng nên dữ liệu không tự đồng bộ.
+
+## Smoke test trên dữ liệu mới
+
+1. Login `customer.one@example.test` / `1`: vào trang khách hàng.
+2. Xem cơ sở Thu Duc Self Storage, chọn A-101 nếu còn trống. Giá seed ban đầu 900.000đ/tháng; đối chiếu giá API/giao diện nếu dữ liệu đã được chỉnh.
+3. Chọn ngày hợp lệ, thời hạn một tháng, không voucher; kiểm tra tiền thuê, cọc, phí, thuế và tổng.
+4. Tạo reservation; ghi ID, invoice ID và trạng thái. Kiểm tra giới hạn giữ chỗ (tối đa 15 phút). Dừng ở thanh toán nếu chưa có sandbox; ghi BLOCKED, không ghi PASS cho luồng thuê hoàn chỉnh.
+5. Login khách 2: không được xem/sửa dữ liệu riêng của khách 1, kể cả gọi API bằng ID của khách 1.
+6. Login staff và manager Thu Đức: kiểm tra danh sách/phạm vi cơ sở. Manager Cầu Giấy không được thao tác dữ liệu Thu Đức.
+7. Login admin: kiểm tra dashboard tải được. Dashboard hiện tại không có thống kê lượt ra/vào theo giờ.
+
+## Luồng nâng cao (cần dữ liệu/sandbox riêng)
+
+- Thanh toán xác nhận → staff đối chiếu khách/CCCD → check-in → hợp đồng active và kho occupied.
+- Khai báo/sửa hàng; ticket sự cố; đề xuất phí; yêu cầu đổi kho; check-out/refund.
+- Ghi trạng thái trước/sau mỗi bước. Webhook gửi lặp không được tạo thanh toán/phân bổ trùng.
+- Không sửa trực tiếp trạng thái database rồi kết luận luồng end-to-end đã PASS.
+
+## Các điểm đã biết, chưa sửa trong baseline
+
+| ID | Điểm cần test | Hiện trạng / lưu ý |
+|---|---|---|
+| BR-01 | Chính sách số lần đổi kho | Mặc định 2 đã qua RentalSettings; chưa có màn hình quản trị chính sách. Không kết luận toàn bộ là hardcode. |
+| BR-02 | Thống kê giờ cao điểm | Có access log, chưa có tổng hợp theo giờ để phân ca. |
+| BR-03 | Xin đổi ca | Có lịch và check-in/out ca, chưa có quy trình yêu cầu/duyệt đổi ca. |
+| BR-04 | Xác nhận hàng | Khách khai báo trực tiếp; chưa phân biệt số lượng khai báo và staff xác nhận. |
+| BR-05 | Hẹn giờ có staff | Đặt thuê chưa gắn slot có nhân sự; phân quyền cơ sở không chứng minh staff có mặt. |
+| BR-06 | Đền bù hàng | Có hoàn tiền thuê/cọc và xử lý sự cố; chưa có luồng đánh giá, duyệt, chi đền bù hàng riêng. |
+| BR-07 | Chuyển kho trước bàn giao | Nhánh miễn phí/thanh toán có thể hoàn tất chuyển ngay, giải phóng kho cũ trước ngày chuyển/bàn giao thực tế. Ưu tiên cảnh báo khi test. |
+
+Chỉ thử chuyển kho bằng dữ liệu giả. Việc cho phép đổi cơ sở/upgrade/downgrade phải chốt với nhóm và giảng viên, không tự coi mọi upgrade là lỗi kỹ thuật.
+
+## Mẫu báo lỗi
+
+```text
+Tiêu đề: [BR-xx][Vai trò] Hành vi sai cụ thể
+Branch / commit:
+Môi trường / thời gian:
+Tài khoản test / cơ sở:
+Dữ liệu liên quan: reservation / agreement / invoice / unit ID
+Điều kiện trước:
+Các bước tái hiện:
+Kỳ vọng:
+Thực tế:
+Tần suất:
+Mức độ: Blocker / High / Medium / Low
+Bằng chứng: screenshot, HTTP status, response hoặc trace ID đã che dữ liệu nhạy cảm
+Kết quả retest: PASS / FAIL / BLOCKED, commit retest
+```
+
+Không đăng mật khẩu thật, JWT, authorization header, API key, CCCD hoặc ảnh giấy tờ thật lên Issues public.
