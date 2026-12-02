@@ -9,7 +9,7 @@
 | Document version | 1.1 |
 | Date | 02/12/2026 |
 | Status | Draft for review |
-| Baseline code | branch `main` of the monorepo (commit `85d92aa`) |
+| Baseline code | branch `main` of the monorepo (commit `c3bab26`) |
 
 ### Revision history
 
@@ -703,7 +703,7 @@ C = Customer, S = Facility Staff, FM = Facility Manager, BOM = Business Operatio
 
 ## 11. Traceability and implementation status
 
-Status of the current code (branch `main`, commit `85d92aa`, checked 02/12/2026). ✅ done · 🟡 partial · ❌ missing. Details in [ROADMAP.md](ROADMAP.md) and [TESTING.md](TESTING.md).
+Status of the current code (branch `main`, commit `c3bab26`, checked 02/12/2026). ✅ done · 🟡 partial · ❌ missing. Details in [ROADMAP.md](ROADMAP.md) and [TESTING.md](TESTING.md).
 
 | Flow / area | Teacher requirement | Status | Gap |
 |---|---|---|---|
