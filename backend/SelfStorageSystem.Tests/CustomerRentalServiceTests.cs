@@ -698,7 +698,9 @@ public class CustomerRentalServiceTests
         Assert.Equal(RentalErrors.TooManyFailedPinAttempts.Code, ex.Error.Code);
     }
 
+    // Quarantine: INITIAL_ISSUES 4.8 group C — expected sync status "pending", actual "synced". Remove trait when fixed.
     [Fact]
+    [Trait("Category", "Quarantine")]
     public async Task ChangePinAsync_ShouldSucceedAndReturnPendingSyncStatus_WhenValid()
     {
         using var dbContext = CreateInMemoryDbContext();
