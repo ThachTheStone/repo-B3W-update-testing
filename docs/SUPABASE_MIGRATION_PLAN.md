@@ -16,7 +16,7 @@
 - Chuyển ảnh upload từ ổ đĩa server sang **Supabase Storage** để chuẩn bị deploy lên cloud (giai đoạn 8 trong [mục 4](#4-các-giai-đoạn)).
 - Dùng Supabase cho **Database và Storage**. Không dùng Supabase Auth và Realtime: backend đã tự làm JWT/OTP/Google login và SignalR.
 - Frontend **không** gọi Supabase trực tiếp; mọi thao tác vẫn đi qua API backend. Khoá `service_role` chỉ nằm ở backend.
-- Làm trên nhánh riêng `feat/postgres`. Nhánh `main` vẫn chạy SQL Server cho đến khi Postgres qua hết kiểm thử ([mục 6](#6-tiêu-chí-hoàn-thành)).
+- Làm trên nhánh riêng `feat/postgres`. Nhánh `main` và `dev` vẫn chạy SQL Server cho đến khi Postgres qua hết kiểm thử ([mục 6](#6-tiêu-chí-hoàn-thành)).
 - Không chạy song song 2 provider trong cùng một bản code. Chi phí giữ cả hai (153 CHECK, 35 trigger viết 2 lần) lớn hơn lợi ích.
 
 ## 2. Hiện trạng: những gì đang phụ thuộc SQL Server
@@ -46,7 +46,7 @@ Kết quả rà soát code ngày 02/12/2026, **trước khi bắt đầu chuyể
 
 | Hạng mục | Hiện trạng | Vấn đề khi deploy |
 |---|---|---|
-| Nơi lưu | `MediaService` ghi file vào ổ đĩa server: `wwwroot/uploads/media/{yyyy/MM/dd}/{guid}.ext` | Nhiều nền tảng cloud xoá ổ đĩa khi deploy/khởi động lại; chạy ≥ 2 server thì ảnh không dùng chung được. |
+| Nơi lưu | `MediaService` ghi file vào ổ đĩa server: `wwwroot/uploads/media/{yyyyMMdd}/{guid}.ext` | Nhiều nền tảng cloud xoá ổ đĩa khi deploy/khởi động lại; chạy ≥ 2 server thì ảnh không dùng chung được. |
 | API upload | `POST /api/v1/media/upload`, `upload-multiple` (`[Authorize]`, ảnh ≤ 10 MB, chỉ jpg/png/webp/gif/bmp) | Giữ nguyên được. |
 | URL lưu trong DB | **URL tuyệt đối** gồm cả host, ví dụ `http://localhost:51283/uploads/media/...` (`MediaService.BuildAbsoluteUrl`) | Đổi domain/host là toàn bộ ảnh cũ hỏng link. |
 | Cách phục vụ ảnh | `app.UseStaticFiles()` — **ai có URL cũng xem được, không cần đăng nhập** | Ảnh đồ khách gửi, ảnh ticket, ảnh bằng chứng hư hỏng bị lộ nếu lộ link (NFR-10). |
@@ -80,7 +80,7 @@ Kết quả rà soát code ngày 02/12/2026, **trước khi bắt đầu chuyể
 | 3. Trigger, procedure, mã lỗi | Xong | `170679b` |
 | 4. SQL thô, khoá, sequence | Xong | `4242760` (khoá dòng, sequence), `9ef2160` (bỏ Serializable, ánh xạ lỗi xung đột) |
 | 5. Thời gian, chuỗi | **Chưa làm** | — |
-| 6. Kiểm thử | Một phần: đã có test trigger và 17 test service trên Postgres thật; CI đã chạy xanh với test trigger (`5cb63f9`), chưa chạy với test service | `170679b`, `9ef2160` |
+| 6. Kiểm thử | Một phần: đã có test trigger và 17 test service trên Postgres thật; CI chạy xanh cả test trigger và 17 test service (`09be76c`); còn thiếu test webhook trùng trên Postgres | `170679b`, `9ef2160` |
 | 7. Dữ liệu, tài liệu, triển khai | Một phần: README đã cập nhật | `5cb63f9` |
 | 8. Ảnh sang Supabase Storage | **Chưa làm** | — |
 
@@ -117,7 +117,7 @@ Sửa các đoạn SQL nhúng trong `Persistence/Configurations/**`:
 
 - [x] Xoá migration cũ `20261117111419_InitialCleanBaseline` và snapshot, tạo lại: `dotnet ef migrations add InitialPostgres`. Hiện có `20261202083041_InitialPostgres`.
 - [x] Đã chuyển hết các mẫu ở bảng trên: 5 sequence khai báo trong `SelfStorageDbContext`, 3 cột tính toán dùng `round(...)` dạng stored, các cột JSON đổi sang `jsonb`. Sửa thêm `DATEADD` trong CHECK của bảng reservation thành phép cộng `interval` (`5e03b19`).
-- [x] Trong `backend/` không còn `sysutcdatetime` hay `ISJSON`. Chuỗi `[core].[...]` chỉ còn trong comment XML của `AdminController` và `IAdminManagementService`, không ảnh hưởng chạy.
+- [x] Trong `backend/` không còn `sysutcdatetime` hay `ISJSON`. Chuỗi `[core].[...]` chỉ còn trong comment của `AdminController`, `IAdminManagementService`, `CoreStatusEnums.cs` và trong test `LiveSql`, không ảnh hưởng chạy.
 
 ### Giai đoạn 3 — Chuyển trigger và stored procedure (4–6 ngày) — **phần rủi ro nhất**
 - [x] Viết lại **35 trigger** thành hàm PL/pgSQL + `CREATE TRIGGER`, đặt trong migration thứ hai `20261202091815_AddBusinessTriggers`. SQL nằm ở `Persistence/Migrations/Sql/AddBusinessTriggers.Up.sql` / `.Down.sql`.
@@ -150,7 +150,7 @@ Lưu ý: `FromSqlInterpolated` với `FOR UPDATE` không được kết hợp th
 
 **Chưa làm.** Tình trạng rà ngày 02/12: chưa có value converter UTC cho `DateTimeOffset`; trong `Services` còn 3 chỗ dùng `TimeSpan.FromHours(7)` cần rà. Các luồng đăng ký, đăng nhập và quên mật khẩu đã chuẩn hoá email bằng `Trim().ToLowerInvariant()`. Tìm kiếm người dùng ở `AdminManagementService` dùng `ToLower().Contains(...)`; cách này chạy được trên Postgres nếu từ khoá cũng đã được đổi sang chữ thường (cần kiểm tra).
 
-- [ ] **Múi giờ:** Npgsql chỉ cho ghi `DateTimeOffset` có offset 0 vào `timestamptz`; offset +07:00 sẽ báo lỗi. Thêm một value converter chung cho mọi thuộc tính `DateTimeOffset` (`v => v.ToUniversalTime()`) trong `OnModelCreating`, rồi rà 27 chỗ dùng `TimeSpan.FromHours(7)` để chắc chắn chúng chỉ dùng tính toán trong bộ nhớ.
+- [ ] **Múi giờ:** Npgsql chỉ cho ghi `DateTimeOffset` có offset 0 vào `timestamptz`; offset +07:00 sẽ báo lỗi. Thêm một value converter chung cho mọi thuộc tính `DateTimeOffset` (`v => v.ToUniversalTime()`) trong `OnModelCreating`, rồi rà 4 chỗ dùng `TimeSpan.FromHours(7)` (3 trong `Services`, 1 trong `TimeZoneHelper`; dashboard của Manager đã sửa ở `bf46ed6`) để chắc chắn chúng chỉ dùng tính toán trong bộ nhớ.
 - [ ] **Hoa/thường:** SQL Server mặc định không phân biệt hoa thường, Postgres thì có. Ảnh hưởng tới:
   - email đăng nhập / đăng ký (`AdminManagementService.cs:270`…) → đảm bảo luôn lưu và so sánh email đã `ToLowerInvariant()`, hoặc đổi cột `email` sang kiểu `citext`;
   - các ô tìm kiếm dùng `.Contains(kw)` (audit log, ticket…) → đổi sang `EF.Functions.ILike(x, $"%{kw}%")`.
@@ -164,14 +164,14 @@ Lưu ý: `FromSqlInterpolated` với `FOR UPDATE` không được kết hợp th
   - [x] trigger chuyển trạng thái chặn bước sai (unit, reservation, agreement, invoice): `StatusTransitionTriggerTests`;
   - [x] trigger tính tổng hoá đơn sau khi thêm dòng / thanh toán: `MoneyTriggerTests`;
   - [x] sequence sinh mã: `Create_HappyPath_PersistsReservationAllocationInvoice_WithSequenceCodes_AndTriggerTotals`.
-- [ ] Chạy toàn bộ `dotnet test`, rồi test tay Flow 1–7 theo [TESTING.md](TESTING.md) với 6 tài khoản test. CI chạy `dotnet test` xanh tới commit `5cb63f9`; **chưa test tay**.
+- [ ] Chạy toàn bộ `dotnet test`, rồi test tay Flow 1–7 theo [TESTING.md](TESTING.md) với 7 tài khoản do `DbSeeder` tạo. CI chạy `dotnet test` xanh tới commit `09be76c`; **chưa test tay**.
 - [x] CI chạy test Postgres: không cần thêm service `postgres:16` vì Testcontainers tự tạo container trên runner GitHub. Bộ lọc của CI chỉ bỏ `Quarantine` và `LiveSql`, nên nhóm `PostgresIntegration` vẫn chạy.
 
 ### Giai đoạn 7 — Dữ liệu, tài liệu, triển khai (1 ngày)
 - [ ] Viết lại `database/Local_Test_Accounts.sql` cho Postgres (hoặc đưa vào `DbSeeder`). Xoá/lưu trữ các script `.sql` của SQL Server vào `database/sqlserver-legacy/`.
-- [ ] `dotnet ef database update` lên Supabase → chạy seeder → đăng nhập thử 6 tài khoản.
+- [ ] `dotnet ef database update` lên Supabase → chạy seeder (chỉ staging) → đăng nhập thử 7 tài khoản.
 - [ ] Cập nhật `README.md` (yêu cầu cài đặt, lệnh chạy), `docs/SRS.md` §2.3–2.4 và §8, `scripts/setup-local.ps1`. README đã xong (`5cb63f9`); SRS và `setup-local.ps1` chưa.
-- [ ] Mở PR `feat/postgres` → `main`, review, merge khi đạt [mục 6](#6-tiêu-chí-hoàn-thành).
+- [x] Mở PR `feat/postgres` → `dev` (PR #1). Merge khi đạt [mục 6](#6-tiêu-chí-hoàn-thành), test trên staging, rồi release `dev` → `main` theo [DEPLOY_PLAN](DEPLOY_PLAN.md#nhánh-và-môi-trường).
 
 ### Giai đoạn 8 — Chuyển ảnh sang Supabase Storage (2–3 ngày)
 Làm trên nhánh riêng `feat/object-storage`. Không phụ thuộc vào database đang là SQL Server hay Postgres.
@@ -256,12 +256,12 @@ Giai đoạn 2 và 3 có thể chia cho 2 người làm song song sau khi giai �
 ## 6. Tiêu chí hoàn thành
 - [ ] `dotnet build` 0 lỗi; `dotnet test` (unit + tích hợp Postgres) đều PASS trong CI.
 - [ ] 5 test bắt buộc ở giai đoạn 6 PASS.
-- [ ] Test tay Flow 1–7 PASS với 6 tài khoản test, kết quả ghi vào `TESTING.md`.
-- [ ] Không còn chuỗi `UPDLOCK`, `NEXT VALUE FOR`, `sysutcdatetime`, `SqlException`, `[core].` trong `backend/` (kiểm bằng `grep`).
+- [ ] Test tay Flow 1–7 PASS với 7 tài khoản test, kết quả ghi vào `TESTING.md`.
+- [ ] Không còn chuỗi `UPDLOCK`, `NEXT VALUE FOR`, `sysutcdatetime`, `SqlException`, `[core].` trong code chạy của `backend/` (trừ comment và test `LiveSql`; kiểm bằng `grep`).
 - [ ] README, SRS, `setup-local.ps1` đã cập nhật; không có secret trong Git.
 - [ ] Giai đoạn 8: 5 kiểm thử ở mục 8.6 PASS; không còn URL tuyệt đối (`http://localhost...`) trong các cột ảnh; `MediaService` không còn ghi file trực tiếp khi `Storage:Provider = Supabase`.
 
 ## 7. Phương án quay lại
-- `main` giữ SQL Server cho đến khi PR được merge; tag `last-sqlserver` đánh dấu bản cuối dùng SQL Server.
+- `main`/`dev` giữ SQL Server cho đến khi PR #1 được merge vào `dev`; tag `last-sqlserver` đánh dấu bản cuối dùng SQL Server.
 - Nếu sau khi merge phát hiện lỗi nghiêm trọng: `git revert` PR, chạy lại `setup-local.ps1` với SQL Server — database SQL Server local không bị đụng tới trong suốt quá trình chuyển.
 - Lưu trữ ảnh: đặt `Storage:Provider = Local` là quay về ghi ổ đĩa như cũ, không cần sửa code.

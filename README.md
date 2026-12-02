@@ -69,7 +69,7 @@ flowchart LR
 | Phần | Công nghệ |
 |---|---|
 | Backend | .NET 8, ASP.NET Core Web API, Clean Architecture (Domain / Application / Contracts / Infrastructure / API), EF Core 8, FluentValidation, JWT, BCrypt, MailKit, SignalR, Swagger |
-| Database | PostgreSQL (Npgsql) trên nhánh `feat/postgres`, schema quản lý bằng EF Core migrations, 35 trigger nghiệp vụ viết bằng PL/pgSQL. Nhánh `main` vẫn dùng SQL Server cho tới khi chuyển đổi xong |
+| Database | PostgreSQL (Npgsql) trên nhánh `feat/postgres`, schema quản lý bằng EF Core migrations, 35 trigger nghiệp vụ (37 trigger PL/pgSQL). Nhánh `main` và `dev` vẫn dùng SQL Server cho tới khi PR #1 được merge |
 | Frontend | React 19, Vite, Tailwind CSS 4, React Router 7, Axios, `@microsoft/signalr`, Framer Motion/GSAP, `html5-qrcode` (quét QR cho staff) |
 | Kiểm thử | xUnit, Moq, EF InMemory, `WebApplicationFactory` (HTTP integration), Testcontainers PostgreSQL, Playwright |
 | CI | GitHub Actions: [backend-ci.yml](.github/workflows/backend-ci.yml), [frontend-ci.yml](.github/workflows/frontend-ci.yml) |
@@ -87,7 +87,7 @@ flowchart LR
 │   ├── SelfStorageSystem.Infrastructure/  EF Core (Persistence, Migrations), Services, BackgroundJobs
 │   └── SelfStorageSystem.Tests/           Unit, HTTP integration, Postgres integration, E2E
 ├── frontend/         React 19 + Vite ("vaultspace-fe"), có vercel.json
-├── database/         Script SQL Server cũ (chỉ dùng cho nhánh main)
+├── database/         Script SQL Server cũ (chỉ dùng cho nhánh main/dev)
 ├── docs/             SRS, ROADMAP, TESTING, DEPLOY_PLAN, SUPABASE_MIGRATION_PLAN…
 │   └── upstream/     API_CONTRACT, DB_SCHEMA, ROLES_AND_PERMISSIONS
 ├── scripts/          setup-local.ps1
@@ -134,9 +134,9 @@ dotnet run --project .\backend\SelfStorageSystem --launch-profile http
 - API: `http://localhost:51283`
 - Swagger: `http://localhost:51283/swagger`
 - SignalR hub: `/hubs/notifications`
-- Mật khẩu chung của tài khoản demo do seeder tạo: `Demo@123456` (xem email các tài khoản trong [DbSeeder.cs](backend/SelfStorageSystem.Infrastructure/Persistence/DbSeeder.cs)).
+- Mật khẩu chung của tài khoản demo do seeder tạo: hằng `DefaultDemoPasswordPlain` trong [DbSeeder.cs](backend/SelfStorageSystem.Infrastructure/Persistence/DbSeeder.cs) (cùng file có email các tài khoản). Chỉ seed trên máy local và staging; không seed lên production.
 
-> [scripts/setup-local.ps1](scripts/setup-local.ps1) hiện vẫn sinh cấu hình cho SQL Server và chỉ dùng được trên nhánh `main`. Bản cho PostgreSQL đang được làm theo [SUPABASE_MIGRATION_PLAN.md](docs/SUPABASE_MIGRATION_PLAN.md).
+> [scripts/setup-local.ps1](scripts/setup-local.ps1) hiện vẫn sinh cấu hình cho SQL Server và chỉ dùng được trên nhánh `main`/`dev`. Bản cho PostgreSQL đang được làm theo [SUPABASE_MIGRATION_PLAN.md](docs/SUPABASE_MIGRATION_PLAN.md).
 
 ### 3. Frontend
 
@@ -147,7 +147,7 @@ npm ci
 npm run dev -- --host localhost --port 5173 --strictPort
 ```
 
-Mở `http://localhost:5173`. Cổng `5173` khớp cấu hình CORS mặc định của backend.
+Mở `http://localhost:5173`. Giữ cổng `5173` (mặc định trong `vite.config.js` là 5174) để khớp origin đã khai báo cho Google Sign-In.
 
 | Lệnh | Tác dụng |
 |---|---|
@@ -161,7 +161,7 @@ Mở `http://localhost:5173`. Cổng `5173` khớp cấu hình CORS mặc địn
 # Toàn bộ test như CI (bỏ test quarantine và test cần SQL Server thật)
 dotnet test .\backend\SelfStorageSystem.sln --filter "Category!=Quarantine&Category!=LiveSql"
 
-# Chỉ test trigger trên PostgreSQL thật (cần Docker đang chạy, Testcontainers tự tạo container)
+# Chỉ chạy test trên PostgreSQL thật: trigger + service (cần Docker đang chạy, Testcontainers tự tạo container)
 dotnet test .\backend\SelfStorageSystem.sln --filter "Category=PostgresIntegration"
 ```
 
@@ -172,7 +172,7 @@ dotnet test .\backend\SelfStorageSystem.sln --filter "Category=PostgresIntegrati
 | `Quarantine` | Đang lỗi, chờ tìm nguyên nhân. CI bỏ qua |
 | `LiveSql` | Cần SQL Server thật. CI bỏ qua |
 
-CI chạy khi push lên bất kỳ nhánh nào hoặc khi mở PR có thay đổi trong `backend/` hoặc `frontend/`. Kịch bản smoke test thủ công và mẫu báo lỗi nằm ở [docs/TESTING.md](docs/TESTING.md).
+CI chạy khi push lên `main`/`dev` và trên mọi PR; job backend/frontend chỉ build khi PR có thay đổi trong thư mục tương ứng. Nhánh `feature/*` có CI qua PR (Draft PR cũng chạy). Kịch bản smoke test thủ công và mẫu báo lỗi nằm ở [docs/TESTING.md](docs/TESTING.md).
 
 ## Triển khai (deploy)
 
@@ -181,14 +181,14 @@ CI chạy khi push lên bất kỳ nhánh nào hoặc khi mở PR có thay đổ
 | Backend | Render (Docker, gói trả phí, 1 instance) | Root Directory = `backend`, dùng [backend/Dockerfile](backend/Dockerfile). Chỉ chạy 1 bản vì tác vụ nền không có khóa phân tán |
 | Frontend | Vercel | Root Directory = `frontend`, đặt biến `VITE_API_URL` trỏ về URL backend |
 | Database | Supabase PostgreSQL, region Singapore | Dùng Session pooler (cổng 5432) với `SSL Mode=Require` |
-| Ảnh upload | Supabase Storage | Đang chuyển, hiện vẫn lưu ở ổ đĩa server |
+| Ảnh upload | Supabase Storage | Chưa chuyển (GĐ8), hiện vẫn lưu ở ổ đĩa server nên ảnh mất sau mỗi lần Render deploy |
 
 Lý do chọn, các phương án đã loại, biến môi trường và tiến độ từng phase: [docs/DEPLOY_PLAN.md](docs/DEPLOY_PLAN.md).
 
 ## Cấu hình và bảo mật
 
 - `backend/SelfStorageSystem/appsettings.json` và các file `.env*` bị `.gitignore` bỏ qua vì chứa connection string, JWT secret và khóa webhook. **Không commit secret thật.**
-- Mặc định CORS chỉ cho phép `http://localhost:5173` và `http://127.0.0.1:5173`. Khi deploy frontend lên domain khác, thêm domain đó vào `CorsSettings.AllowedOrigins`.
+- CORS: backend chấp nhận các origin trong `CorsSettings.AllowedOrigins` **và** mọi `*.vercel.app`, mọi cổng `localhost`/`127.0.0.1` (xem `Program.cs`). Ngoài môi trường Development mà để trống `AllowedOrigins` thì app báo lỗi. Muốn giới hạn chặt hơn thì phải sửa code.
 - Không đăng mật khẩu, JWT, API key, CCCD hoặc ảnh giấy tờ thật lên Issues/PR.
 - Múi giờ nghiệp vụ: `Asia/Ho_Chi_Minh` (UTC+7). Tiền tệ: VND.
 
