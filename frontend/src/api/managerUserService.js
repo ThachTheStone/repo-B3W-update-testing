@@ -56,18 +56,8 @@ export const managerUserService = {
    * Thêm nhân viên mới vào cơ sở
    */
   async createStaff(payload) {
-    try {
-      const res = await apiClient.post("/manager/staffs", payload);
-      if (res?.success === true) return res.data;
-    } catch (err) {
-      if (err.status !== 404) throw err;
-    }
-
-    // Fallback: POST /api/manager/facilities/{facilityId}/staff
-    if (payload.facilityId) {
-      const res = await apiClient.post(`/manager/facilities/${encodeURIComponent(payload.facilityId)}/staff`, payload);
-      if (res?.success === true) return res.data;
-    }
+    const res = await apiClient.post("/manager/staffs", payload);
+    if (res?.success === true) return res.data;
 
     throw new Error("Không thể tạo nhân viên.");
   },
@@ -77,18 +67,8 @@ export const managerUserService = {
    * Sửa thông tin nhân viên
    */
   async updateStaff(id, payload) {
-    try {
-      const res = await apiClient.put(`/manager/staffs/${encodeURIComponent(id)}`, payload);
-      if (res?.success === true) return res.data;
-    } catch (err) {
-      if (err.status !== 404) throw err;
-    }
-
-    // Fallback nếu scoped theo cơ sở
-    if (payload.facilityId) {
-      const res = await apiClient.put(`/manager/facilities/${encodeURIComponent(payload.facilityId)}/staff/${encodeURIComponent(id)}`, payload);
-      if (res?.success === true) return res.data;
-    }
+    const res = await apiClient.put(`/manager/staffs/${encodeURIComponent(id)}`, payload);
+    if (res?.success === true) return res.data;
 
     throw new Error("Không thể cập nhật thông tin nhân viên.");
   },
@@ -100,15 +80,7 @@ export const managerUserService = {
   async updateStaffStatus(id, isActive) {
     const status = isActive ? "active" : "inactive";
     const payload = { status, isActive };
-    try {
-      const res = await apiClient.patch(`/manager/staffs/${encodeURIComponent(id)}/status`, payload);
-      if (res?.success === true) return res.data;
-    } catch (err) {
-      if (err.status !== 404) throw err;
-    }
-
-    // Fallback to PUT
-    const res = await apiClient.put(`/manager/staffs/${encodeURIComponent(id)}/status`, payload);
+    const res = await apiClient.patch(`/manager/staffs/${encodeURIComponent(id)}/status`, payload);
     if (res?.success === true) return res.data;
 
     throw new Error("Không thể cập nhật trạng thái nhân viên.");
@@ -137,20 +109,8 @@ export const managerUserService = {
       if (err.status !== 404) throw err;
     }
 
-    // Fallback 1: GET /api/manager/facilities/{facilityId}/customers
     if (facilityId) {
-      try {
-        const res = await apiClient.get(`/manager/facilities/${encodeURIComponent(facilityId)}/customers`, { params });
-        if (res?.success === true) {
-          const data = res.data;
-          if (Array.isArray(data)) return data;
-          if (Array.isArray(data?.items)) return data.items;
-        }
-      } catch (fErr) {
-        if (fErr.status !== 404) throw fErr;
-      }
-
-      // Fallback 2: Trích xuất từ /api/manager/facilities/{facilityId}/agreements
+      // Fallback: Trích xuất từ /api/manager/facilities/{facilityId}/agreements
       try {
         const agRes = await apiClient.get(`/manager/facilities/${encodeURIComponent(facilityId)}/agreements`, { params });
         const agreements = Array.isArray(agRes?.data) ? agRes.data : Array.isArray(agRes?.data?.items) ? agRes.data.items : [];
