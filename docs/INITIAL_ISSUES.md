@@ -46,10 +46,49 @@ Mức ưu tiên: **Cao** = chặn một chức năng bắt buộc (must-have) ho
 | 4.5 | **Thông báo lỗi trộn tiếng Việt và tiếng Anh.** Một số lỗi API bằng tiếng Việt, phần lớn bằng tiếng Anh, nên giao diện hiển thị không thống nhất. | `backend/SelfStorageSystem.Domain/Errors/*.cs` | Thấp |
 | 4.6 | **Cảnh báo nullable CS8602** (có thể truy cập tham chiếu null) khi build. | `FacilityManagerService.Agreements.cs:211` | Thấp |
 | 4.7 | **Log SQL quá nhiều khi chạy Development.** Các job nền ghi toàn bộ câu SQL mỗi 30–60 giây, làm lỗi thật bị chìm trong console. Không có mục `Logging` nào, nên EF Core ghi log ở mức mặc định `Information`. Thêm mục `Logging` đặt `Microsoft.EntityFrameworkCore.Database.Command` ở mức `Warning`. Phải thêm vào `appsettings.example.json`: `appsettings.json` bị Git bỏ qua và được `scripts/setup-local.ps1` sinh ra từ file example, nên sửa ở đó thì nhóm không nhận được. | `backend/SelfStorageSystem/appsettings.example.json` | Thấp |
-| 4.8 | **10 test tự động bị fail.** Chạy ngày 01/12/2026 và chạy lại 02/12/2026 cùng kết quả: 338 test, 325 pass, 13 fail. 3 test fail cần SQL Server thật (`LiveSqlServer_*`); **10 là lỗi thật** (ví dụ `ChangePinAsync_ShouldSucceedAndReturnPendingSyncStatus_WhenValid`, `EnumDbMapper_RoleCode_...`, `SelfStorageDbContext_ModelMatchesClean58TableSchemaAndConstraints`). Ngoài ra, 22/28 file test dùng EF InMemory, vốn không chạy trigger và không kiểm tra ràng buộc. | `backend/SelfStorageSystem.Tests` | Cao |
+| 4.8 | **13 test tự động bị fail.** Chạy ngày 01/12/2026 và chạy lại 02/12/2026 cùng kết quả: 338 test, 325 pass, 13 fail. 3 test `LiveSqlServer_*` fail vì sai đường dẫn tới script SQL, chưa đến bước kết nối SQL Server. 4 test đã cũ so với code hiện tại. 6 test còn lại cần xác định code sai hay test sai. Xem chi tiết từng test ở [mục 4.8 chi tiết](#48-chi-tiết-các-test-fail). Ngoài ra, 22/28 file test dùng EF InMemory, vốn không chạy trigger và không kiểm tra ràng buộc. | `backend/SelfStorageSystem.Tests` | Cao |
 | 4.9 | **Model EF và migration bị lệch nhau.** `dotnet ef migrations has-pending-model-changes` báo lỗi: "Changes have been made to the model since the last migration". Thay đổi `StorageUnit.Custom*` / `PricingConfig` chỉ có trong script viết tay `database/Migration_Add_StorageUnitCustomFields_And_PricingConfig.sql`; `PricingConfig` có trong `SelfStorageDbContext` nhưng không có trong model snapshot. CI backend (`backend-ci.yml`: restore, build, test) không kiểm tra điểm này, nên độ lệch không ai phát hiện. Cần thêm migration, và thêm bước `dotnet ef migrations has-pending-model-changes` vào CI. | `Infrastructure/Persistence/Migrations`, `database/*.sql` | Cao |
 | 4.10 | **35 trigger của database chỉ có trong script SQL, không có trong migration EF.** Migration có 0 lệnh trigger; `SelfStoragePRN222_SQLServer_CleanInstall.sql` có 35 (`trg_unit_allocation_no_overlap`, `trg_agreement_status_transition`, `trg_invoice_lines_refresh_totals`, `trg_payments_refresh_invoices`…). Database tạo bằng `dotnet ef database update` không chặn đặt trùng kho, không chặn chuyển trạng thái sai và không tính lại tổng tiền hóa đơn. Cần đưa trigger vào migration bằng `migrationBuilder.Sql(...)`, hoặc chuyển các quy tắc này sang C# rồi bỏ trigger. | `database/SelfStoragePRN222_SQLServer_CleanInstall.sql` | Cao |
 | 4.11 | **.NET 8 đã hết hỗ trợ** từ 10/11/2026 (không còn bản vá bảo mật). Nâng lên .NET 10 LTS trong một PR riêng, sau khi CI đã xanh. | `backend/*/*.csproj` | Thấp |
+
+### 4.8 chi tiết: các test fail
+
+Chạy ngày 02/12/2026 bằng `dotnet test` (SDK 10.0.401, runtime .NET 8.0.31, xUnit 2.9.2):
+
+```
+cd backend
+dotnet test SelfStorageSystem.Tests/SelfStorageSystem.Tests.csproj --logger "trx;LogFileName=results.trx"
+```
+
+Nếu backend đang chạy, build sẽ lỗi vì các file DLL trong `bin/` bị khóa. Khi đó có thể tắt backend, hoặc thêm `--artifacts-path <thư mục khác>` để build ra chỗ khác.
+
+**Nhóm A: sai đường dẫn (3 test).** Fixture `SqlServerCleanInstallFixture` (`Phase3Group1SkepticVerificationTests.cs:474`) tìm script ở `DB/SelfStoragePRN222_SQLServer_CleanInstall.sql`, nhưng repo đặt file trong thư mục `database/`. Test fail với lỗi `CleanInstall SQL script not found` trước khi kết nối SQL Server. Sửa đường dẫn xong thì có thể chạy với SQL Server local.
+
+| Test | Lỗi |
+|---|---|
+| `Phase3Group1SqlServerEndToEndTests.LiveSqlServer_TriggersAndConstraints_PassFullFlow1And2AndEdgeCases` | Không tìm thấy script SQL |
+| `Phase3Group2SqlServerEndToEndTests.LiveSqlServer_TriggersAndConstraints_PassFullFlow3AndFlow6Lifecycle` | Không tìm thấy script SQL |
+| `Phase3Group2SqlServerEndToEndTests.LiveSqlServer_ManagerLiquidation_PassesAllTriggersAndConstraints` | Không tìm thấy script SQL |
+
+**Nhóm B: test đã cũ so với code (4 test).** Các test này viết theo mô hình 3 vai trò và schema 58 bảng. Code hiện tại có vai trò Admin riêng và thêm bảng mới. Cần cập nhật test sau khi chốt mô hình vai trò (mục 1.1, 4.4) và migration (mục 4.9).
+
+| Test | Lỗi |
+|---|---|
+| `Phase2DomainAndSchemaTests.EnumDbMapper_RoleCode_MapsLegacyAndCanonicalRolesIntoThreeRoles(raw: "admin")` | Mong `Manager`, nhận `Admin` |
+| `Phase2DomainAndSchemaTests.EnumDbMapper_RoleCode_MapsLegacyAndCanonicalRolesIntoThreeRoles(raw: "system_administrator")` | Mong `Manager`, nhận `Admin` |
+| `Phase2DomainAndSchemaTests.DbSeeder_SeedsAllThreeRolesAndSevenFlowsIdempotently` | Seed ra 4 vai trò (thừa `system_administrator`), mong 3 |
+| `Phase2DomainAndSchemaTests.SelfStorageDbContext_ModelMatchesClean58TableSchemaAndConstraints` | Model có 60 bảng, mong 58 |
+
+**Nhóm C: cần đọc code để xác định code sai hay test sai (6 test).**
+
+| Test | Lỗi | Ghi chú |
+|---|---|---|
+| `FacilityStaffServiceTests.SubmitInspectionReport_WhenDamageExceedsDeposit_ZerosOutAgreementDepositBalance` | Số dư cọc `-500000`, mong `0` | Có thể là lỗi nghiệp vụ: số dư cọc bị âm khi thiệt hại vượt quá tiền cọc. Nên xem trước. |
+| `Cum1E2ETests.Cum1_FullFlow_RegisterProfile_ReservePay_CheckInSwapCccd_Pin_AutoTransfer_MoveOutNegativeDebt` | API trả về `500 InternalServerError` ở `Cum1E2ETests.cs:49` | Cần xem log server để tìm exception. Nên xem trước. |
+| `CustomerRentalServiceTests.ChangePinAsync_ShouldSucceedAndReturnPendingSyncStatus_WhenValid` | Mong `"pending"`, nhận `"synced"` | Logic đồng bộ PIN đã thay đổi. |
+| `FacilityManagerServiceTests.GetFacilityStaffsAsync_IncludesInactiveStaff_WithUserStatusInactive` | Mong 3 staff, nhận 2 | Không trả về staff đã ngừng hoạt động. |
+| `FacilityStaffServiceTests.LookupReservationsAndGetMoveOuts_FiltersByStaffFacilityAndBlocksCrossFacility` | Danh sách rỗng (`FacilityStaffServiceTests.cs:973`) | Lọc theo cơ sở của staff loại mất dữ liệu hợp lệ. |
+| `FacilityStaffServiceTests.ProcessCounterCashPayout_WithMoveOutRequestIdFallback_Succeeds` | Danh sách rỗng (`FacilityStaffServiceTests.cs:1606`) | Nhánh dự phòng tìm theo `MoveOutRequestId` không tạo bản ghi chi trả. |
 
 Giải thích về mặt công nghệ cho các mục trên: [TECH_STACK_ASSESSMENT.md](TECH_STACK_ASSESSMENT.md).
 
