@@ -183,7 +183,8 @@ public sealed class CheckInAndRentalServicePgTests
             RETURNING id
             """,
             PgWorld.U("AG"), pv, rsv);
-        var unit = await w.UnitAsync(site.FacilityId, site.UnitTypeId, status: "occupied");
+        // unlisted so a transfer that frees this unit can never make it a candidate for a concurrent transfer (race flake)
+        var unit = await w.UnitAsync(site.FacilityId, site.UnitTypeId, status: "occupied", listed: false);
         var alloc = await w.AllocationAsync(unit, null, ag, "rental", start, end);
         await tx.CommitAsync();
         return new Rented(customer, ag, unit, alloc);
