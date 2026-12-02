@@ -11,7 +11,7 @@
 
 ## 1. Mục tiêu và nguyên tắc
 
-- Chạy backend trên **PostgreSQL do Supabase host**, giữ nguyên toàn bộ nghiệp vụ, API và frontend.
+- Chuyển database của backend từ SQL Server sang **PostgreSQL do Supabase host**. Backend vẫn chạy trên Render; nghiệp vụ, API và frontend giữ nguyên.
 - Chuyển ảnh upload từ ổ đĩa server sang **Supabase Storage** để chuẩn bị deploy lên cloud (giai đoạn 8 trong [mục 4](#4-các-giai-đoạn)).
 - Dùng Supabase cho **Database và Storage**. Không dùng Supabase Auth và Realtime: backend đã tự làm JWT/OTP/Google login và SignalR.
 - Frontend **không** gọi Supabase trực tiếp; mọi thao tác vẫn đi qua API backend. Khoá `service_role` chỉ nằm ở backend.
