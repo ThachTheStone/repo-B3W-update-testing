@@ -73,7 +73,7 @@ git branch -D daily-task
 Kiểm tra trước khi push lên B:
 
 - [ ] Chỉ có đúng các file trong bảng phân công, không thiếu, không thừa.
-- [ ] Commit message giống hệt bảng phân công.
+- [ ] Commit message giống hệt bảng phân công, không thêm dòng `Co-Authored-By` hay ghi chú AI nào.
 - [ ] Đường dẫn đã đổi đúng theo mục 2 (`be/…` hoặc `fe/…`).
 - [ ] Nếu file đã tồn tại trên B: xem `git diff` để chắc chắn chỉ thay đổi phần được giao.
 - [ ] Nếu push bị từ chối vì người khác vừa push: `git fetch daily`, rebase worktree lên `daily/main`, rồi push lại. Không dùng `--force`.
@@ -85,6 +85,7 @@ Kiểm tra trước khi push lên B:
 - Không commit `node_modules/`, `bin/`, `obj/`, `dist/`, log, file upload.
 - Không `push --force` lên `main` của bất kỳ repo nào.
 - Agent chỉ commit/push khi được người dùng yêu cầu, và phải báo lại repo, nhánh, commit hash vừa push.
+- Không thêm `Co-Authored-By: Claude …` hay bất kỳ dòng ghi công AI nào vào commit message hoặc mô tả PR, trên cả hai repo.
 
 ## 7. Tài liệu liên quan
 
