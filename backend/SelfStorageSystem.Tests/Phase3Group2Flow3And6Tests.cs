@@ -647,7 +647,7 @@ public class Phase3Group2SqlServerEndToEndTests : IClassFixture<SqlServerCleanIn
             IdentityVerification = new IdentityVerificationInput
             {
                 Method = "government_id",
-                DocumentNumber = "079200008999",
+                DocumentNumber = await _fixture.GetIdentityNumberByEmailAsync("customer.one@example.test"),
                 FullNameMatched = true,
                 Notes = "CCCD verified"
             },
@@ -894,7 +894,7 @@ public class Phase3Group2SqlServerEndToEndTests : IClassFixture<SqlServerCleanIn
             IdentityVerification = new IdentityVerificationInput
             {
                 Method = "government_id",
-                DocumentNumber = "079200008888",
+                DocumentNumber = await _fixture.GetIdentityNumberByEmailAsync("customer.one@example.test"),
                 FullNameMatched = true,
                 Notes = "CCCD OK"
             },

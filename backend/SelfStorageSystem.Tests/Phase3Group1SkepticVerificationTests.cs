@@ -471,26 +471,12 @@ public sealed class SqlServerCleanInstallFixture : IAsyncLifetime
         TempDbName = $"SelfStorageTest_{Guid.NewGuid():N}";
         ConnectionString = $"Server=localhost;Database={TempDbName};Trusted_Connection=True;TrustServerCertificate=True;";
 
-        var sqlPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "DB", "SelfStoragePRN222_SQLServer_CleanInstall.sql"));
-        if (!File.Exists(sqlPath))
-            throw new FileNotFoundException("CleanInstall SQL script not found.", sqlPath);
+        var cleanInstallPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "database", "SelfStoragePRN222_SQLServer_CleanInstall.sql"));
+        var migrationPath = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "database", "Migration_Add_StorageUnitCustomFields_And_PricingConfig.sql"));
 
-        var script = await File.ReadAllTextAsync(sqlPath);
-        script = script.Replace("SelfStoragePRN222", TempDbName, StringComparison.Ordinal);
-
-        var batches = Regex.Split(script, @"^\s*GO\s*$", RegexOptions.Multiline | RegexOptions.IgnoreCase)
-            .Select(b => b.Trim())
-            .Where(b => !string.IsNullOrWhiteSpace(b));
-
-        await using var conn = new SqlConnection(MasterConnectionString);
-        await conn.OpenAsync();
-        foreach (var batch in batches)
-        {
-            await using var cmd = conn.CreateCommand();
-            cmd.CommandTimeout = 120;
-            cmd.CommandText = batch;
-            await cmd.ExecuteNonQueryAsync();
-        }
+        // Same order as scripts/setup-local.ps1: CleanInstall (creates the DB), then the migration (runs inside the temp DB).
+        await ExecuteSqlFileAsync(cleanInstallPath, MasterConnectionString);
+        await ExecuteSqlFileAsync(migrationPath, ConnectionString);
 
         // Set real BCrypt password hashes on seeded demo users 1..4 & add 1 extra UnitType 1 unit (A-103) + VAT rule so full Flow 1+2 runs cleanly
         var pwHash = BCrypt.Net.BCrypt.HashPassword("Pass@123");
@@ -506,6 +492,40 @@ public sealed class SqlServerCleanInstallFixture : IAsyncLifetime
             """;
         setupCmd.Parameters.AddWithValue("@pw", pwHash);
         await setupCmd.ExecuteNonQueryAsync();
+    }
+
+    /// <summary>Reads the customer's registered identity number from the temp DB (check-in requires an exact match).</summary>
+    public async Task<string> GetIdentityNumberByEmailAsync(string email)
+    {
+        await using var conn = new SqlConnection(ConnectionString);
+        await conn.OpenAsync();
+        await using var cmd = conn.CreateCommand();
+        cmd.CommandText = "SELECT cp.identity_number FROM [core].[customer_profiles] cp JOIN [core].[users] u ON u.id = cp.user_id WHERE u.email = @e";
+        cmd.Parameters.AddWithValue("@e", email);
+        return (string)(await cmd.ExecuteScalarAsync() ?? throw new InvalidOperationException($"No customer profile for {email}"));
+    }
+
+    private async Task ExecuteSqlFileAsync(string path, string connectionString)
+    {
+        if (!File.Exists(path))
+            throw new FileNotFoundException("SQL script not found.", path);
+
+        var script = await File.ReadAllTextAsync(path);
+        script = script.Replace("SelfStoragePRN222", TempDbName, StringComparison.Ordinal);
+
+        var batches = Regex.Split(script, @"^\s*GO\s*(?:--[^\r\n]*)?$", RegexOptions.Multiline | RegexOptions.IgnoreCase)
+            .Select(b => b.Trim())
+            .Where(b => !string.IsNullOrWhiteSpace(b));
+
+        await using var conn = new SqlConnection(connectionString);
+        await conn.OpenAsync();
+        foreach (var batch in batches)
+        {
+            await using var cmd = conn.CreateCommand();
+            cmd.CommandTimeout = 120;
+            cmd.CommandText = batch;
+            await cmd.ExecuteNonQueryAsync();
+        }
     }
 
     public async Task DisposeAsync()
@@ -718,7 +738,7 @@ public class Phase3Group1SqlServerEndToEndTests : IClassFixture<SqlServerCleanIn
         var confirmResp = await staffClient.PostAsJsonAsync("/api/v1/staff/check-ins/confirm", new ConfirmCheckInRequest
         {
             ReservationId = idemRsv1.ReservationId,
-            IdentityVerification = new IdentityVerificationInput { Method = "government_id", DocumentNumber = "079200009999", FullNameMatched = true, Notes = "KYC matched" },
+            IdentityVerification = new IdentityVerificationInput { Method = "government_id", DocumentNumber = await _fixture.GetIdentityNumberByEmailAsync("customer.one@example.test"), FullNameMatched = true, Notes = "KYC matched" },
             Inspection = new CheckInInspectionInput { OverallCondition = "good", Summary = "Clean", Items = [new CheckInInspectionItemInput { ItemName = "Door Lock", Condition = "good" }] },
             Notes = "Handover complete"
         });
