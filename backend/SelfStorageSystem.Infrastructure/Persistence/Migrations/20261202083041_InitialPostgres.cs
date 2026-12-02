@@ -789,8 +789,8 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     table.CheckConstraint("CK_reservations_cancelled_at", "(status = 'cancelled' AND cancelled_at IS NOT NULL) OR status <> 'cancelled'");
                     table.CheckConstraint("CK_reservations_dates", "end_date > start_date");
                     table.CheckConstraint("CK_reservations_status", "status IN ('pending', 'awaiting_deposit', 'confirmed', 'checked_in', 'converted', 'completed', 'no_show', 'cancelled', 'expired')");
-                    table.CheckConstraint("reservations_hold_max_15m_ck", "hold_until > created_at AND hold_until <= DATEADD(minute, 15, created_at)");
-                    table.CheckConstraint("reservations_rental_term_ck", "end_date >= DATEADD(month, 1, start_date) AND end_date <= DATEADD(month, 12, start_date)");
+                    table.CheckConstraint("reservations_hold_max_15m_ck", "hold_until > created_at AND hold_until <= created_at + interval '15 minutes'");
+                    table.CheckConstraint("reservations_rental_term_ck", "end_date >= (start_date + interval '1 month')::date AND end_date <= (start_date + interval '12 months')::date");
                     table.ForeignKey(
                         name: "FK__reservati__custo__6DCC4D03",
                         column: x => x.customer_id,

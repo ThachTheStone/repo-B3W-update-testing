@@ -3120,9 +3120,9 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_reservations_status", "status IN ('pending', 'awaiting_deposit', 'confirmed', 'checked_in', 'converted', 'completed', 'no_show', 'cancelled', 'expired')");
 
-                            t.HasCheckConstraint("reservations_hold_max_15m_ck", "hold_until > created_at AND hold_until <= DATEADD(minute, 15, created_at)");
+                            t.HasCheckConstraint("reservations_hold_max_15m_ck", "hold_until > created_at AND hold_until <= created_at + interval '15 minutes'");
 
-                            t.HasCheckConstraint("reservations_rental_term_ck", "end_date >= DATEADD(month, 1, start_date) AND end_date <= DATEADD(month, 12, start_date)");
+                            t.HasCheckConstraint("reservations_rental_term_ck", "end_date >= (start_date + interval '1 month')::date AND end_date <= (start_date + interval '12 months')::date");
                         });
                 });
 

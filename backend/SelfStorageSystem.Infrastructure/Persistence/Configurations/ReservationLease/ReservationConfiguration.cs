@@ -16,8 +16,8 @@ public sealed class ReservationConfiguration : IEntityTypeConfiguration<Reservat
             tb.HasTrigger("trg_reservations_validate_rate");
             tb.HasCheckConstraint("CK_reservations_status", EnumDbMapper.ToSqlCheckInClause<ReservationStatus>("status"));
             tb.HasCheckConstraint("CK_reservations_dates", "end_date > start_date");
-            tb.HasCheckConstraint("reservations_rental_term_ck", "end_date >= DATEADD(month, 1, start_date) AND end_date <= DATEADD(month, 12, start_date)");
-            tb.HasCheckConstraint("reservations_hold_max_15m_ck", "hold_until > created_at AND hold_until <= DATEADD(minute, 15, created_at)");
+            tb.HasCheckConstraint("reservations_rental_term_ck", "end_date >= (start_date + interval '1 month')::date AND end_date <= (start_date + interval '12 months')::date");
+            tb.HasCheckConstraint("reservations_hold_max_15m_ck", "hold_until > created_at AND hold_until <= created_at + interval '15 minutes'");
             tb.HasCheckConstraint("CK_reservations_amounts", "monthly_rate_snapshot >= 0 AND deposit_snapshot >= 0 AND booking_fee_snapshot >= 0 AND discount_snapshot >= 0 AND quoted_total >= 0");
             tb.HasCheckConstraint("CK_reservations_cancelled_at", "(status = 'cancelled' AND cancelled_at IS NOT NULL) OR status <> 'cancelled'");
         });
