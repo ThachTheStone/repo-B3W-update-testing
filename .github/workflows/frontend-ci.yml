@@ -2,14 +2,14 @@ name: Frontend CI
 
 on:
   push:
-    branches: ['**']
+    branches: [main, dev]
     paths: ['frontend/**', '.github/workflows/frontend-ci.yml']
   pull_request:
 
-# Group by branch name so a push and its PR event share one group:
-# the newer run cancels the older one instead of both running.
+# Feature branches get CI through their PR, so push runs only on main/dev.
+# One group per ref: a newer push to the same branch or PR cancels the older run.
 concurrency:
-  group: frontend-ci-${{ github.head_ref || github.ref_name }}
+  group: frontend-ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
