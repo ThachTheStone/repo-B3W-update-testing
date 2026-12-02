@@ -15,10 +15,12 @@ jobs:
       - name: Check source branch
         env:
           HEAD_REF: ${{ github.head_ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          BASE_REPO: ${{ github.repository }}
         run: |
-          if [ "$HEAD_REF" = "dev" ] || [[ "$HEAD_REF" == hotfix/* ]]; then
+          if [ "$HEAD_REPO" = "$BASE_REPO" ] && { [ "$HEAD_REF" = "dev" ] || [[ "$HEAD_REF" == hotfix/* ]]; }; then
             echo "OK: '$HEAD_REF' may target main."
           else
-            echo "::error::PRs into main must come from 'dev' or 'hotfix/*' (got: $HEAD_REF)"
+            echo "::error::PRs into main must come from 'dev' or 'hotfix/*' in this repository (got: $HEAD_REPO:$HEAD_REF)"
             exit 1
           fi
