@@ -17,7 +17,7 @@ Monorepo gồm Backend (.NET 8 + SQL Server) và Frontend (React 19 + Vite + Tai
 │   └── SelfStorageSystem.Tests/           Unit + HTTP integration + E2E tests
 ├── frontend/         React 19 + Vite ("vaultspace-fe")
 ├── database/         SQL Server scripts
-├── docs/             SRS, ROADMAP, TESTING, BASELINE_VERIFICATION, INITIAL_ISSUES, TECH_STACK_ASSESSMENT, DEPLOYMENT, SUPABASE_MIGRATION_PLAN
+├── docs/             SRS, ROADMAP, TESTING, BASELINE_VERIFICATION, INITIAL_ISSUES, TECH_STACK_ASSESSMENT, DEPLOY_PLAN, SUPABASE_MIGRATION_PLAN
 │   └── upstream/     API_CONTRACT, DB_SCHEMA, ROLES_AND_PERMISSIONS
 ├── scripts/          setup-local.ps1
 └── WORKFLOW.md       Quy trình làm việc với 2 repository (dành cho thành viên và AI agent)

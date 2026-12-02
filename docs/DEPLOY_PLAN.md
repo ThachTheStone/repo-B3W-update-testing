@@ -11,6 +11,43 @@ Ngày lập: 02/12/2026 · Hạn hoàn thành: khoảng 23/12/2026 (3 tuần)
 | Database | **Supabase (PostgreSQL)**, region Singapore | Phải chuyển từ SQL Server trước, theo [SUPABASE_MIGRATION_PLAN.md](SUPABASE_MIGRATION_PLAN.md) |
 | Ảnh upload | **Supabase Storage** | Giai đoạn 8 của kế hoạch chuyển đổi |
 
+## Vì sao chọn
+
+### Code đòi hỏi gì ở nơi host
+
+Tiêu chí chọn host lấy từ chính code, không phải từ sở thích. Đây là phần nên trình bày đầu tiên.
+
+| # | Yêu cầu | Lấy từ đâu trong code | Cách đáp ứng |
+|---|---|---|---|
+| R1 | **Chạy liên tục, không "ngủ"** | 3 tác vụ nền chạy chung tiến trình với API: `ReservationHoldExpiryWorker`, `TransferExpiryWorker`, `StorageLifecycleBackgroundService` | Render gói trả phí (gói free ngủ sau ~15 phút không có truy cập) |
+| R2 | **Chỉ chạy 1 bản backend** | Tác vụ nền không có khóa phân tán ([TECH_STACK_ASSESSMENT.md](TECH_STACK_ASSESSMENT.md) mục 2) | Render 1 instance, không bật autoscale |
+| R3 | **WebSockets** | SignalR `/hubs/notifications` | Render hỗ trợ sẵn |
+| R4 | **Nơi lưu ảnh bền vững** | `MediaService` ghi ảnh vào ổ đĩa (`wwwroot/uploads/media`); ổ đĩa container Render bị xóa mỗi lần deploy | Supabase Storage (GĐ8) |
+| R5 | **Chạy .NET 8** | 6 project `net8.0` | Render không có runtime .NET sẵn → đóng gói bằng [`backend/Dockerfile`](../backend/Dockerfile) |
+| R6 | **Database đúng loại** | SQL Server: 35 trigger, 5 sequence, 181 ràng buộc `CHECK` | Chuyển sang PostgreSQL theo [SUPABASE_MIGRATION_PLAN.md](SUPABASE_MIGRATION_PLAN.md) |
+| R7 | **HTTPS và URL công khai cố định** | Webhook SePay; Google Sign-In | Render và Vercel cấp HTTPS tự động |
+| R8 | **Máy chủ gần Việt Nam** | Người dùng ở Việt Nam | Render và Supabase cùng region Singapore |
+
+**Lưu ý về ảnh:** hiện `MediaService.BuildAbsoluteUrl` lưu vào database **URL đầy đủ kèm tên miền**, nên đổi tên miền là ảnh cũ hỏng link. Ảnh lại được phục vụ bằng `UseStaticFiles()`, ai có link cũng xem được mà không cần đăng nhập. GĐ8 sửa cả hai: lưu khóa file thay vì URL, ảnh riêng tư dùng link ký có hạn.
+
+### Các phương án đã cân nhắc
+
+| Phương án | Vì sao không chọn |
+|---|---|
+| Azure App Service + Azure SQL | Đáp ứng đủ R1–R8 mà không phải sửa database và có tín dụng sinh viên, nhưng giao diện phức tạp hơn; nhóm ưu tiên sự đơn giản khi vận hành của Render |
+| AWS (Elastic Beanstalk/Lightsail + RDS) | Cấu hình IAM, VPC, security group khó với người mới; chưa chắc có tín dụng miễn phí |
+| VPS tự quản lý (kể cả VPS tại Việt Nam) | Nhóm phải tự lo bảo mật, HTTPS, sao lưu; máy hỏng là dừng toàn bộ hệ thống, rủi ro cao trước ngày demo |
+| Railway, Fly.io | Không có SQL Server được quản lý sẵn; Railway tính tiền theo mức dùng, khó dự trù; Fly.io cấu hình bằng dòng lệnh |
+| MonsterASP.NET, Somee | App ngủ, WebSockets không ổn định → không đạt R1, R3 |
+| Vercel cho backend | Chỉ chạy hàm serverless ngắn hạn, không có runtime .NET, không giữ được WebSockets hay tác vụ nền |
+| Cloudflare Workers, Containers, D1 | Workers không chạy ASP.NET Core; Containers tự tắt và tự tăng số bản (trái R1, R2); D1 là SQLite |
+
+### Câu trả lời ngắn khi trình bày
+
+> Nhóm chọn host theo yêu cầu của code: tác vụ nền cần server chạy liên tục, SignalR cần WebSockets, ảnh cần nơi lưu bền. Backend chạy trên Render (gói trả phí, 1 instance) vì tự deploy từ GitHub, có HTTPS, WebSockets và máy chủ Singapore. Database chuyển sang PostgreSQL trên Supabase, ảnh lưu ở Supabase Storage nên không phụ thuộc ổ đĩa của Render. Frontend đặt trên Vercel vì dự án đã có sẵn cấu hình và CORS cho Vercel.
+
+---
+
 Trong tài liệu này, "GĐ" là các giai đoạn trong [SUPABASE_MIGRATION_PLAN.md](SUPABASE_MIGRATION_PLAN.md#4-các-giai-đoạn).
 
 Phân công giả định có 3 người phụ trách hạ tầng (A, B, C). Các thành viên còn lại tiếp tục code tính năng.
@@ -19,7 +56,7 @@ Phân công giả định có 3 người phụ trách hạ tầng (A, B, C). Cá
 
 ## Phase 0: Chuẩn bị (02–03/12)
 
-- [ ] **Hỏi giảng viên** có cho đổi SQL Server sang PostgreSQL không (SRS §2.4 đang ghi SQL Server). Nếu không được: dừng kế hoạch này, chuyển sang Azure App Service + Azure SQL.
+- [x] **Hỏi giảng viên** có cho đổi SQL Server sang PostgreSQL không (SRS §2.4 đang ghi SQL Server). Nếu không được: dừng kế hoạch này, chuyển sang Azure App Service + Azure SQL.
 - [ ] Gắn tag `last-sqlserver` trên `main`, tạo nhánh `feat/postgres`.
 - [ ] Tạo project Supabase ở Singapore: tắt Data API (hoặc không expose schema `core`/`api`/`auth_private`), tạo role riêng cho app, không dùng `anon`/`service_role` key trong backend.
 - [ ] Tạo tài khoản Render (gói trả phí) và Vercel.
@@ -71,7 +108,7 @@ Phân công giả định có 3 người phụ trách hạ tầng (A, B, C). Cá
 - [ ] Chuẩn bị dữ liệu demo, diễn tập luồng demo trên URL thật ít nhất 2 lần.
 - [ ] Kiểm tra Supabase không bị tạm dừng (gói free tự dừng sau khoảng 1 tuần không hoạt động) và gói Render còn hạn.
 - [ ] Sao lưu database trước ngày demo.
-- [ ] Cập nhật `README.md`, [DEPLOYMENT.md](DEPLOYMENT.md) và [SRS.md](SRS.md) (mục database).
+- [ ] Cập nhật `README.md` và [SRS.md](SRS.md) (mục database).
 
 ---
 
@@ -94,7 +131,37 @@ Phân công giả định có 3 người phụ trách hạ tầng (A, B, C). Cá
 - `GoogleAuthSettings__ClientId`, `GoogleAuthSettings__ClientSecret`: đăng nhập Google
 - `MediaSettings__PublicBaseUrl` = `https://<service>.onrender.com`
 
-**Không đặt:** `PORT` (Render tự cấp). Không đổi `ASPNETCORE_ENVIRONMENT` thành `Development`, vì khi đó CORS cho phép mọi tên miền.
+**Không đặt:** `PORT` (Render tự cấp). Không đổi `ASPNETCORE_ENVIRONMENT` thành `Development`, vì khi đó CORS cho phép mọi tên miền và Swagger được bật.
+
+Không commit `appsettings.json` thật; mọi cấu hình khai báo qua biến môi trường (dấu `__` thay cho dấu `:` của cấu hình .NET).
+
+## Biến môi trường trên Vercel
+
+Đặt **Root Directory = `frontend`**.
+
+| Biến | Giá trị |
+|---|---|
+| `VITE_API_URL` | `https://<service>.onrender.com/api` |
+| `VITE_GOOGLE_CLIENT_ID` | Cùng Client ID với backend |
+
+---
+
+## Danh sách kiểm tra khi deploy
+
+### Trước khi deploy
+
+- [ ] Đã khai báo đủ biến môi trường trên Render và Vercel.
+- [ ] **Không** chạy `database/Local_Test_Accounts.sql` (hoặc bản Postgres của nó) trên bản công khai, vì script đặt mật khẩu `1` cho mọi tài khoản. Tài khoản demo phải dùng mật khẩu mạnh.
+- [ ] `npm audit` không còn lỗ hổng mức high.
+- [ ] Biết rằng BR-07 (chuyển kho giải phóng kho cũ quá sớm) chưa sửa, hạn chế dùng chức năng chuyển kho trên bản công khai.
+
+### Sau khi deploy
+
+- [ ] Thêm tên miền frontend vào Google OAuth (Authorized JavaScript origins).
+- [ ] Trỏ webhook SePay về URL API thật.
+- [ ] Kiểm tra SignalR kết nối được (thông báo realtime hiện lên).
+- [ ] Upload thử một ảnh, deploy lại, kiểm tra ảnh vẫn còn và link là `https://`.
+- [ ] Chạy smoke test trong [TESTING.md](TESTING.md) trên bản đã deploy và ghi kết quả.
 
 ---
 
