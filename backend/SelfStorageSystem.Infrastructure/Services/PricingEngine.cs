@@ -69,7 +69,7 @@ public sealed class PricingEngine(
         if (!string.IsNullOrWhiteSpace(request.PromotionCode))
         {
             promotion = await EvaluatePromotionAsync(
-                request.PromotionCode.Trim(),
+                request.PromotionCode.Trim().ToUpperInvariant(),
                 request.FacilityId,
                 request.UnitTypeId,
                 request.DurationMonths,

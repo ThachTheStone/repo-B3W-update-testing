@@ -108,7 +108,7 @@ public partial class FacilityManagerService : IFacilityManagerService
 
 
 
-        var todayStart = new DateTimeOffset(today.ToDateTime(TimeOnly.MinValue), TimeSpan.FromHours(7));
+        var todayStart = new DateTimeOffset(today.ToDateTime(TimeOnly.MinValue), TimeSpan.FromHours(7)).ToUniversalTime();
         var todayEnd = todayStart.AddDays(1);
 
 

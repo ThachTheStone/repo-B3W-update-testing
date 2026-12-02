@@ -494,7 +494,7 @@ public sealed class CustomerCatalogService(SelfStorageDbContext db) : ICustomerC
                 .Include(p => p.PromotionRules)
                 .AsNoTracking()
                 .FirstOrDefaultAsync(p =>
-                    p.Code == request.VoucherCode.Trim() &&
+                    p.Code == request.VoucherCode.Trim().ToUpperInvariant() &&
                     p.IsActive &&
                     p.ValidFrom <= now &&
                     p.ValidTo >= now, ct);
