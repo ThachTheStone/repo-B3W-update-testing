@@ -15,4 +15,10 @@ public static class PostgresTriggerErrorCodes
 
     /// <summary>Replaces SQL Server THROW 51022 (maps to InvalidRequest).</summary>
     public const string InvalidRequest022 = "SS022";
+
+    /// <summary>Replaces SQL Server THROW 51006: unit_allocation overlaps on the same unit.</summary>
+    public const string UnitAllocationOverlap006 = "SS006";
+
+    /// <summary>Replaces SQL Server THROW 51007: unit_allocation overlaps on the same agreement.</summary>
+    public const string AgreementAllocationOverlap007 = "SS007";
 }

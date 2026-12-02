@@ -644,6 +644,11 @@ public partial class FacilityManagerService : IFacilityManagerService
             if (transaction != null) await transaction.RollbackAsync(cancellationToken);
             throw AppException.FromError(ManagerErrors.TargetUnitNotAvailable);
         }
+        catch (Exception ex) when (PostgresConflict.IsConcurrencyConflict(ex))
+        {
+            if (transaction != null) await transaction.RollbackAsync(cancellationToken);
+            throw AppException.FromError(ManagerErrors.TargetUnitNotAvailable);
+        }
         catch
         {
             if (transaction != null) await transaction.RollbackAsync(cancellationToken);

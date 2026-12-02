@@ -8,6 +8,7 @@ using SelfStorageSystem.Domain.Constants;
 using SelfStorageSystem.Domain.Entities;
 using SelfStorageSystem.Domain.Errors;
 using SelfStorageSystem.Domain.Exceptions;
+using SelfStorageSystem.Infrastructure.Persistence;
 
 namespace SelfStorageSystem.Infrastructure.Services;
 
@@ -324,6 +325,11 @@ public partial class FacilityStaffService
             if (transaction != null) await transaction.RollbackAsync(cancellationToken);
             throw AppException.FromError(StaffErrors.UnitNotAvailable);
         }
+        catch (Exception ex) when (PostgresConflict.IsConcurrencyConflict(ex))
+        {
+            if (transaction != null) await transaction.RollbackAsync(cancellationToken);
+            throw AppException.FromError(StaffErrors.UnitNotAvailable);
+        }
         catch
         {
             if (transaction != null) await transaction.RollbackAsync(cancellationToken);
@@ -636,6 +642,11 @@ public partial class FacilityStaffService
                 now);
         }
         catch (DbUpdateConcurrencyException)
+        {
+            if (transaction != null) await transaction.RollbackAsync(cancellationToken);
+            throw AppException.FromError(StaffErrors.UnitNotAvailable);
+        }
+        catch (Exception ex) when (PostgresConflict.IsConcurrencyConflict(ex))
         {
             if (transaction != null) await transaction.RollbackAsync(cancellationToken);
             throw AppException.FromError(StaffErrors.UnitNotAvailable);

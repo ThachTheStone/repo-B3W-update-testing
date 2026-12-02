@@ -97,8 +97,11 @@ public class CustomerReservationService : ICustomerReservationService
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(nowOffset, tz).DateTime);
         var holdUntil = nowOffset.AddMinutes(Math.Clamp(_reservationSettings.HoldDurationMinutes, 1, 15));
 
+        // READ COMMITTED (PostgreSQL default). Serializable would cause 40001 aborts under contention;
+        // double booking is prevented by FOR UPDATE SKIP LOCKED unit selection, the FOR UPDATE promotion
+        // lock, and the unit_allocation overlap trigger (which locks the storage_units row).
         IDbContextTransaction? transaction = _dbContext.Database.IsRelational()
-            ? await _dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken)
+            ? await _dbContext.Database.BeginTransactionAsync(cancellationToken)
             : null;
 
         StorageUnit? selectedUnit = null;
@@ -316,6 +319,18 @@ public class CustomerReservationService : ICustomerReservationService
                 if (existing != null) return existing;
             }
             _logger.LogWarning(ex, "Concurrency collision detected while reserving unit {UnitId}", selectedUnit?.Id);
+            throw AppException.FromError(ReservationErrors.UnitNotAvailable);
+        }
+        catch (Exception ex) when (ex is not IHasAppError && PostgresConflict.IsConcurrencyConflict(ex))
+        {
+            if (transaction != null) await transaction.RollbackAsync(cancellationToken);
+            if (idempotencyKey != null)
+            {
+                _dbContext.ChangeTracker.Clear();
+                var existing = await TryLoadByIdempotencyKeyAsync(idempotencyKey, cancellationToken);
+                if (existing != null) return existing;
+            }
+            _logger.LogWarning(ex, "PostgreSQL concurrency conflict detected while reserving unit {UnitId}", selectedUnit?.Id);
             throw AppException.FromError(ReservationErrors.UnitNotAvailable);
         }
         catch (AppConflictException) when (idempotencyKey != null)

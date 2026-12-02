@@ -2028,6 +2028,14 @@ public partial class CustomerRentalService : ICustomerRentalService
                 await transaction.CommitAsync(cancellationToken);
             }
         }
+        catch (Exception ex) when (PostgresConflict.IsConcurrencyConflict(ex))
+        {
+            if (transaction != null)
+            {
+                await transaction.RollbackAsync(cancellationToken);
+            }
+            throw AppException.FromError(RentalErrors.TargetUnitUnavailable);
+        }
         catch
         {
             if (transaction != null)
