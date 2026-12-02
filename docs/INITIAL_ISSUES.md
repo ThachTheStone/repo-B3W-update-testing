@@ -1,63 +1,63 @@
-# Initial issues — baseline review (01/12/2026)
+# Các vấn đề ban đầu — rà soát baseline (01/12/2026)
 
-This list comes from reading the code on the baseline (branch `main`, commit `c3bab26`) and starting it locally. It compares the code against the teacher's requirements (5 roles, Flows 1–7). None of the business flows have been run end to end yet. Use [TESTING.md](TESTING.md) to confirm each item.
+Danh sách này có được từ việc đọc code trên baseline (nhánh `main`, commit `c3bab26`) và chạy thử ở máy local, đối chiếu với yêu cầu của giảng viên (5 vai trò, Flow 1–7). Chưa có luồng nghiệp vụ nào được chạy trọn vẹn từ đầu đến cuối. Dùng [TESTING.md](TESTING.md) để xác nhận từng mục.
 
-Priority: **High** = blocks a required (must-have) feature or the demo. **Medium** = a feature is incomplete or a business rule is wrong. **Low** = code quality or maintenance.
+Mức ưu tiên: **Cao** = chặn một chức năng bắt buộc (must-have) hoặc buổi demo. **Trung bình** = chức năng chưa hoàn chỉnh hoặc quy tắc nghiệp vụ sai. **Thấp** = chất lượng code hoặc bảo trì.
 
-## 1. Gaps against the teacher's requirements
+## 1. Thiếu sót so với yêu cầu của giảng viên
 
-| # | Problem | Requirement affected | Where | Priority |
+| # | Vấn đề | Yêu cầu bị ảnh hưởng | Vị trí | Ưu tiên |
 |---|---|---|---|---|
-| 1.1 | The **Business Operations Manager role does not exist**. It was merged into Facility Manager (`[Obsolete]` constant). Its features are split between Manager and Admin. | Role 4, Flow 4 | `backend/SelfStorageSystem.Domain/Constants/RoleConstants.cs` | High |
-| 1.2 | **Rental policies cannot be managed.** Deposit, renewal, cancellation, return and overdue rules live only in config (`RentalSettings`, `ReservationSettings`), in constants (`RentalPolicyConstants`) or as seeded `PolicyVersion` rows. No API or screen creates or edits them. The fee catalog is the exception: Manager and Admin can create and edit fees through `PUT pricing/fees` (screen `ManagerPricing.jsx`), but the late fee is locked (see 1.3). | Role 4 "set general rental policies", Flow 4 | `Application/Settings/RentalSettings.cs`, `Domain/Constants/RentalConstants.cs`, `Domain/Entities/PolicyVersion.cs` | High |
-| 1.3 | **The late-fee rule is fixed in code** (must be 150% of daily rent). Managers cannot set a different overdue fee or waiver policy, except a waiver on individual delinquency cases. | Role 4 "manage overdue fees", Flow 4 | `Domain/Errors/OperationsErrors.cs` (`InvalidLateFee`) | Medium |
-| 1.4 | **Report export is limited.** One CSV export exists on the Admin dashboard (per-facility figures). There is no filtering or export by unit type or rental status. | Role 4 "view and export system-wide reports" | `frontend/src/pages/AdminDashboard.jsx` | Medium |
-| 1.5 | **Check-in appointments are not implemented.** An `Appointment` entity exists but no service uses it. Check-in is based on the reservation and QR code, not a scheduled appointment slot (see also BR-05). | Customer "check in based on the scheduled appointment", Flow 2 | `Domain/Entities/Appointment.cs` | Medium |
-| 1.6 | **The staff "daily list" is not filtered by day.** The staff dashboard lists check-ins, move-outs and tickets, but not "today's" customers to receive, return or support. | Staff "track the daily list" | `frontend/src/pages/StaffDashboard.jsx` | Low |
+| 1.1 | **Không có vai trò Business Operations Manager (BOM).** Vai trò này đã bị gộp vào Facility Manager (hằng số bị đánh dấu `[Obsolete]`). Chức năng của BOM bị chia ra giữa Manager và Admin. | Vai trò 4, Flow 4 | `backend/SelfStorageSystem.Domain/Constants/RoleConstants.cs` | Cao |
+| 1.2 | **Không quản lý được chính sách thuê.** Các quy tắc về cọc, gia hạn, hủy, trả kho và quá hạn chỉ nằm trong cấu hình (`RentalSettings`, `ReservationSettings`), trong hằng số (`RentalPolicyConstants`) hoặc trong các dòng `PolicyVersion` được seed sẵn. Không có API hay màn hình nào để tạo hoặc sửa. Ngoại lệ là danh mục phí: Manager và Admin tạo, sửa phí được qua `PUT pricing/fees` (màn hình `ManagerPricing.jsx`), nhưng phí trễ hạn bị khóa (xem 1.3). | Vai trò 4 "thiết lập chính sách thuê chung", Flow 4 | `Application/Settings/RentalSettings.cs`, `Domain/Constants/RentalConstants.cs`, `Domain/Entities/PolicyVersion.cs` | Cao |
+| 1.3 | **Quy tắc phí trễ hạn bị cố định trong code** (bắt buộc 150% tiền thuê ngày). Manager không đặt được mức phí quá hạn hay chính sách miễn giảm khác, ngoại trừ miễn giảm cho từng hồ sơ nợ quá hạn riêng lẻ. | Vai trò 4 "quản lý phí quá hạn", Flow 4 | `Domain/Errors/OperationsErrors.cs` (`InvalidLateFee`) | Trung bình |
+| 1.4 | **Xuất báo cáo còn hạn chế.** Chỉ có một nút xuất CSV trên dashboard Admin (số liệu theo từng cơ sở). Chưa lọc hoặc xuất được theo loại kho hay trạng thái thuê. | Vai trò 4 "xem và xuất báo cáo toàn hệ thống" | `frontend/src/pages/AdminDashboard.jsx` | Trung bình |
+| 1.5 | **Chưa có lịch hẹn check-in.** Có entity `Appointment` nhưng không service nào dùng. Check-in dựa trên reservation và mã QR, không dựa trên khung giờ hẹn (xem thêm BR-05). | Khách hàng "check-in theo lịch hẹn", Flow 2 | `Domain/Entities/Appointment.cs` | Trung bình |
+| 1.6 | **"Danh sách hằng ngày" của staff không lọc theo ngày.** Dashboard staff liệt kê check-in, move-out và ticket, nhưng không có danh sách khách "hôm nay" cần nhận kho, trả kho hoặc hỗ trợ. | Staff "theo dõi danh sách hằng ngày" | `frontend/src/pages/StaffDashboard.jsx` | Thấp |
 
-## 2. Environment limits that block testing
+## 2. Giới hạn môi trường làm chặn việc test
 
-| # | Problem | Effect | Priority |
+| # | Vấn đề | Ảnh hưởng | Ưu tiên |
 |---|---|---|---|
-| 2.1 | **Payment (SePay / VietQR) is not configured.** | No reservation can become paid, so check-in (Flow 2), rented-unit management (Flow 3), renewal (Flow 6) and most of Flow 7 cannot be tested end to end. We need a sandbox or a documented test-webhook procedure. | High |
-| 2.2 | **Email OTP and Google login are not configured.** | New customer registration with OTP cannot be tested; only demo accounts work. | Medium |
-| 2.3 | **There is no test data for active, overdue or expiring rentals.** | Flow 6 (overdue, delinquency, liquidation) depends on dates passing. Without seeded cases, testers are tempted to edit the database, which proves nothing. | Medium |
+| 2.1 | **Chưa cấu hình thanh toán (SePay / VietQR).** | Không reservation nào chuyển sang trạng thái đã thanh toán, nên không test trọn vẹn được check-in (Flow 2), quản lý kho đang thuê (Flow 3), gia hạn (Flow 6) và phần lớn Flow 7. Cần có sandbox hoặc quy trình giả lập webhook được ghi lại thành tài liệu. | Cao |
+| 2.2 | **Chưa cấu hình email OTP và Google login.** | Không test được đăng ký khách hàng mới bằng OTP; chỉ dùng được các tài khoản demo. | Trung bình |
+| 2.3 | **Không có dữ liệu test cho hợp đồng đang thuê, quá hạn hoặc sắp hết hạn.** | Flow 6 (quá hạn, nợ, thanh lý) phụ thuộc vào thời gian trôi qua. Nếu không có dữ liệu seed sẵn, tester dễ sửa thẳng database, và cách đó không chứng minh được gì. | Trung bình |
 
-## 3. Known business-rule bugs (from TESTING.md, not yet fixed)
+## 3. Lỗi quy tắc nghiệp vụ đã biết (từ TESTING.md, chưa sửa)
 
-| ID | Problem | Priority |
+| ID | Vấn đề | Ưu tiên |
 |---|---|---|
-| BR-07 | A unit transfer (free or paid branch) can complete immediately and **release the old unit before the real move-out/handover date**, while the customer's goods may still be inside. | High |
-| BR-06 | No flow to assess, approve and pay compensation for damaged goods; only rent/deposit refunds exist. | Medium |
-| BR-05 | Reservations are not tied to a staffed time slot, so nobody guarantees staff are present at check-in. | Medium |
-| BR-04 | Stored items are declared by the customer only; staff cannot confirm or reject quantities. | Medium |
-| BR-03 | Staff cannot request a shift swap; managers cannot approve one. | Low |
-| BR-02 | Access logs exist, but there is no statistics view by hour to plan shifts. | Low |
-| BR-01 | The transfer limit (default 2 per agreement) can only be changed in config, not by an admin screen. | Low |
+| BR-07 | Chuyển kho (nhánh miễn phí hoặc trả phí) có thể hoàn tất ngay và **giải phóng kho cũ trước ngày dọn đi/bàn giao thực tế**, trong khi hàng của khách có thể vẫn còn bên trong. | Cao |
+| BR-06 | Không có luồng đánh giá, duyệt và chi trả đền bù hàng hư hỏng; chỉ có hoàn tiền thuê/cọc. | Trung bình |
+| BR-05 | Reservation không gắn với khung giờ có nhân sự trực, nên không có gì đảm bảo staff có mặt lúc check-in. | Trung bình |
+| BR-04 | Hàng lưu kho chỉ do khách tự khai; staff không xác nhận hay từ chối được số lượng. | Trung bình |
+| BR-03 | Staff không gửi được yêu cầu đổi ca; manager không duyệt được. | Thấp |
+| BR-02 | Có access log nhưng không có thống kê theo giờ để xếp ca. | Thấp |
+| BR-01 | Giới hạn số lần chuyển kho (mặc định 2 lần mỗi hợp đồng) chỉ đổi được trong cấu hình, không có màn hình admin. | Thấp |
 
-## 4. Technical and code-quality issues
+## 4. Vấn đề kỹ thuật và chất lượng code
 
-| # | Problem | Where | Priority |
+| # | Vấn đề | Vị trí | Ưu tiên |
 |---|---|---|---|
-| 4.1 | **Decimal columns have no explicit precision.** EF Core warns at every startup. Values fall back to `decimal(18,2)`, so area/size values with more than 2 decimals are silently rounded. Fix with `.HasPrecision(...)` in the model configuration and a migration. Fields: `PricingConfig.PricePerSquareMeter`, `StorageCategory.SurchargeAmount`, `StorageUnit.BasePricePerSqm`, `CategorySurcharge`, `CustomAreaM2`, `CustomHeightM`, `CustomLengthM`, `CustomWidthM`, `CustomMonthlyRate`. | `backend/SelfStorageSystem.Infrastructure/Persistence` | Medium |
-| 4.2 | ~~**npm reports 5 high-severity vulnerabilities**~~ **Re-checked 01/12/2026:** `npm audit` now reports 0 vulnerabilities. Keep `npm audit` in CI to catch new ones. | `frontend/package.json` | Low |
-| 4.3 | **Two parallel API versions.** Part of the Staff and Manager features exist twice, under `/api/...` and `/api/v1/...`: `StaffController` has 36 endpoints and `StaffV1Controller` 19; `ManagerController` has 57 and `ManagerV1Controller` 7. Some routes overlap (e.g. `my-facility`, `units`). Overlapping fixes must be applied twice, and the two can drift apart. Decide which one the frontend uses and retire the other. | `backend/SelfStorageSystem/Controllers` | Medium |
-| 4.4 | **Duplicate role names.** Roles are checked both by code (`facility_manager`) and by display name (`Manager`). It works today because the JWT contains both, but it is easy to break. Use one set of constants everywhere. | `RoleConstants.cs`, `JwtTokenService.cs`, `[Authorize(Roles = "Manager")]` in V1 controllers | Low |
-| 4.5 | **Mixed Vietnamese and English error messages.** Some API errors are in Vietnamese, most are in English, so the UI shows inconsistent messages. | `backend/SelfStorageSystem.Domain/Errors/*.cs` | Low |
-| 4.6 | **Nullable warning CS8602** (possible null dereference) at build time. | `FacilityManagerService.Agreements.cs:211` | Low |
-| 4.7 | **Very verbose SQL logging in Development.** Background jobs log full SQL queries every 30–60 s, which buries real errors in the console. No `Logging` section exists, so EF Core logs at the default `Information` level. Add a `Logging` section that sets `Microsoft.EntityFrameworkCore.Database.Command` to `Warning`. Put it in `appsettings.example.json`: `appsettings.json` is ignored by Git and generated from the example by `scripts/setup-local.ps1`, so a change there would not reach the team. | `backend/SelfStorageSystem/appsettings.example.json` | Low |
-| 4.8 | **10 automated tests fail.** Run on 01/12/2026: 338 tests, 325 passed, 13 failed. 3 failures need a live SQL Server (`LiveSqlServer_*`); **10 are real failures** (e.g. `ChangePinAsync_ShouldSucceedAndReturnPendingSyncStatus_WhenValid`, `EnumDbMapper_RoleCode_...`, `SelfStorageDbContext_ModelMatchesClean58TableSchemaAndConstraints`). Also, 22 of 28 test files use EF InMemory, which does not run triggers or constraints. | `backend/SelfStorageSystem.Tests` | High |
-| 4.9 | **EF model and migrations are out of sync.** `dotnet ef migrations has-pending-model-changes` fails: "Changes have been made to the model since the last migration". The `StorageUnit.Custom*` / `PricingConfig` changes exist only in the hand-written `database/Migration_Add_StorageUnitCustomFields_And_PricingConfig.sql`; `PricingConfig` is in `SelfStorageDbContext` but not in the model snapshot. The backend CI (`backend-ci.yml`: restore, build, test) does not check this, so the drift goes unnoticed. Add a migration, and add a `dotnet ef migrations has-pending-model-changes` step to CI. | `Infrastructure/Persistence/Migrations`, `database/*.sql` | High |
-| 4.10 | **The 35 database triggers exist only in the SQL script, not in EF migrations.** The migration contains 0 trigger statements; `SelfStoragePRN222_SQLServer_CleanInstall.sql` has 35 (`trg_unit_allocation_no_overlap`, `trg_agreement_status_transition`, `trg_invoice_lines_refresh_totals`, `trg_payments_refresh_invoices`…). A database created with `dotnet ef database update` has no double-booking guard, no status-transition guard and no invoice total recalculation. Move the triggers into a migration with `migrationBuilder.Sql(...)`, or move the rules into C# and drop them. | `database/SelfStoragePRN222_SQLServer_CleanInstall.sql` | High |
-| 4.11 | **.NET 8 is out of support** since 10/11/2026 (no more security patches). Upgrade to .NET 10 LTS in a separate PR once CI is green. | `backend/*/*.csproj` | Low |
+| 4.1 | **Các cột decimal không khai báo precision.** EF Core cảnh báo mỗi lần khởi động. Giá trị rơi về mặc định `decimal(18,2)`, nên diện tích/kích thước có hơn 2 chữ số thập phân bị làm tròn âm thầm. Sửa bằng `.HasPrecision(...)` trong cấu hình model và thêm migration. Các trường: `PricingConfig.PricePerSquareMeter`, `StorageCategory.SurchargeAmount`, `StorageUnit.BasePricePerSqm`, `CategorySurcharge`, `CustomAreaM2`, `CustomHeightM`, `CustomLengthM`, `CustomWidthM`, `CustomMonthlyRate`. | `backend/SelfStorageSystem.Infrastructure/Persistence` | Trung bình |
+| 4.2 | ~~**npm báo 5 lỗ hổng mức high**~~ **Kiểm tra lại 01/12/2026 và 02/12/2026:** `npm audit` báo 0 lỗ hổng. Nên giữ `npm audit` trong CI để phát hiện lỗ hổng mới. | `frontend/package.json` | Thấp |
+| 4.3 | **Hai phiên bản API song song.** Một phần chức năng của Staff và Manager có hai bản, dưới `/api/...` và `/api/v1/...`: `StaffController` có 36 endpoint, `StaffV1Controller` có 19; `ManagerController` có 57, `ManagerV1Controller` có 7. Một số route trùng nhau (ví dụ `my-facility`, `units`). Lỗi ở phần trùng phải sửa hai lần, và hai bản dễ lệch nhau. Cần chốt frontend dùng bản nào và bỏ bản còn lại. | `backend/SelfStorageSystem/Controllers` | Trung bình |
+| 4.4 | **Tên vai trò bị trùng.** Vai trò được kiểm tra bằng cả mã (`facility_manager`) lẫn tên hiển thị (`Manager`). Hiện vẫn chạy vì JWT chứa cả hai, nhưng rất dễ hỏng. Nên dùng một bộ hằng số thống nhất ở mọi nơi. | `RoleConstants.cs`, `JwtTokenService.cs`, `[Authorize(Roles = "Manager")]` trong các controller V1 | Thấp |
+| 4.5 | **Thông báo lỗi trộn tiếng Việt và tiếng Anh.** Một số lỗi API bằng tiếng Việt, phần lớn bằng tiếng Anh, nên giao diện hiển thị không thống nhất. | `backend/SelfStorageSystem.Domain/Errors/*.cs` | Thấp |
+| 4.6 | **Cảnh báo nullable CS8602** (có thể truy cập tham chiếu null) khi build. | `FacilityManagerService.Agreements.cs:211` | Thấp |
+| 4.7 | **Log SQL quá nhiều khi chạy Development.** Các job nền ghi toàn bộ câu SQL mỗi 30–60 giây, làm lỗi thật bị chìm trong console. Không có mục `Logging` nào, nên EF Core ghi log ở mức mặc định `Information`. Thêm mục `Logging` đặt `Microsoft.EntityFrameworkCore.Database.Command` ở mức `Warning`. Phải thêm vào `appsettings.example.json`: `appsettings.json` bị Git bỏ qua và được `scripts/setup-local.ps1` sinh ra từ file example, nên sửa ở đó thì nhóm không nhận được. | `backend/SelfStorageSystem/appsettings.example.json` | Thấp |
+| 4.8 | **10 test tự động bị fail.** Chạy ngày 01/12/2026 và chạy lại 02/12/2026 cùng kết quả: 338 test, 325 pass, 13 fail. 3 test fail cần SQL Server thật (`LiveSqlServer_*`); **10 là lỗi thật** (ví dụ `ChangePinAsync_ShouldSucceedAndReturnPendingSyncStatus_WhenValid`, `EnumDbMapper_RoleCode_...`, `SelfStorageDbContext_ModelMatchesClean58TableSchemaAndConstraints`). Ngoài ra, 22/28 file test dùng EF InMemory, vốn không chạy trigger và không kiểm tra ràng buộc. | `backend/SelfStorageSystem.Tests` | Cao |
+| 4.9 | **Model EF và migration bị lệch nhau.** `dotnet ef migrations has-pending-model-changes` báo lỗi: "Changes have been made to the model since the last migration". Thay đổi `StorageUnit.Custom*` / `PricingConfig` chỉ có trong script viết tay `database/Migration_Add_StorageUnitCustomFields_And_PricingConfig.sql`; `PricingConfig` có trong `SelfStorageDbContext` nhưng không có trong model snapshot. CI backend (`backend-ci.yml`: restore, build, test) không kiểm tra điểm này, nên độ lệch không ai phát hiện. Cần thêm migration, và thêm bước `dotnet ef migrations has-pending-model-changes` vào CI. | `Infrastructure/Persistence/Migrations`, `database/*.sql` | Cao |
+| 4.10 | **35 trigger của database chỉ có trong script SQL, không có trong migration EF.** Migration có 0 lệnh trigger; `SelfStoragePRN222_SQLServer_CleanInstall.sql` có 35 (`trg_unit_allocation_no_overlap`, `trg_agreement_status_transition`, `trg_invoice_lines_refresh_totals`, `trg_payments_refresh_invoices`…). Database tạo bằng `dotnet ef database update` không chặn đặt trùng kho, không chặn chuyển trạng thái sai và không tính lại tổng tiền hóa đơn. Cần đưa trigger vào migration bằng `migrationBuilder.Sql(...)`, hoặc chuyển các quy tắc này sang C# rồi bỏ trigger. | `database/SelfStoragePRN222_SQLServer_CleanInstall.sql` | Cao |
+| 4.11 | **.NET 8 đã hết hỗ trợ** từ 10/11/2026 (không còn bản vá bảo mật). Nâng lên .NET 10 LTS trong một PR riêng, sau khi CI đã xanh. | `backend/*/*.csproj` | Thấp |
 
-Technology background for these items: [TECH_STACK_ASSESSMENT.md](TECH_STACK_ASSESSMENT.md).
+Giải thích về mặt công nghệ cho các mục trên: [TECH_STACK_ASSESSMENT.md](TECH_STACK_ASSESSMENT.md).
 
-## Suggested order
+## Thứ tự xử lý đề xuất
 
-1. Get a payment sandbox or a test-webhook procedure (2.1) so Flows 2, 3, 6 and 7 can be tested at all.
-2. Run the automated tests (4.8) and the manual smoke test to get a real baseline.
-3. Contain BR-07 (transfer releases the old unit early).
-4. Add the Business Operations Manager role (1.1) and policy management (1.2), because they are must-have for Flow 4.
-5. Then appointments (1.5 / BR-05), report export (1.4) and the remaining BR items.
-6. Clean up technical issues (section 4) along the way.
+1. Có sandbox thanh toán hoặc quy trình giả lập webhook (2.1), để test được Flow 2, 3, 6 và 7.
+2. Chạy test tự động (4.8) và smoke test thủ công để có baseline thật.
+3. Khoanh vùng BR-07 (chuyển kho giải phóng kho cũ quá sớm).
+4. Thêm vai trò Business Operations Manager (1.1) và quản lý chính sách (1.2), vì đây là yêu cầu bắt buộc của Flow 4.
+5. Sau đó làm lịch hẹn (1.5 / BR-05), xuất báo cáo (1.4) và các mục BR còn lại.
+6. Dọn các vấn đề kỹ thuật (mục 4) song song trong quá trình làm.
