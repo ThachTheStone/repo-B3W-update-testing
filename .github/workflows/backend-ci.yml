@@ -2,13 +2,15 @@ name: Backend CI
 
 on:
   push:
-    branches: [main]
+    branches: ['**']
     paths: ['backend/**', '.github/workflows/backend-ci.yml']
   pull_request:
     paths: ['backend/**', '.github/workflows/backend-ci.yml']
 
+# Group by branch name so a push and its PR event share one group:
+# the newer run cancels the older one instead of both running.
 concurrency:
-  group: backend-ci-${{ github.ref }}
+  group: backend-ci-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 
 jobs:
