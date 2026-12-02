@@ -10,6 +10,7 @@ using SelfStorageSystem.Contracts.Customer.Reservations;
 using SelfStorageSystem.Domain.Constants;
 using SelfStorageSystem.Domain.Entities;
 using SelfStorageSystem.Domain.Exceptions;
+using SelfStorageSystem.Infrastructure.Common;
 using SelfStorageSystem.Infrastructure.Persistence;
 using SelfStorageSystem.Infrastructure.Services;
 
@@ -59,7 +60,7 @@ public class DemoUatReservationFlowTests
     {
         await using var db = CreateDb();
         await SeedBookableScopeAsync(db, StorageUnitStatusConstants.Reserved);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = FacilityToday();
         var reservation = new Reservation
         {
             Id = 901,
@@ -112,7 +113,7 @@ public class DemoUatReservationFlowTests
     {
         await using var db = CreateDb();
         await SeedBookableScopeAsync(db, StorageUnitStatusConstants.Available);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = FacilityToday();
         db.Invoices.Add(new Invoice
         {
             Id = 902,
@@ -142,7 +143,7 @@ public class DemoUatReservationFlowTests
     {
         await using var db = CreateDb();
         await SeedBookableScopeAsync(db, StorageUnitStatusConstants.Available);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = FacilityToday();
         db.Invoices.Add(new Invoice
         {
             Id = 903,
@@ -180,7 +181,7 @@ public class DemoUatReservationFlowTests
     {
         await using var db = CreateDb();
         await SeedBookableScopeAsync(db, StorageUnitStatusConstants.Available);
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = FacilityToday();
         db.Invoices.AddRange(
             new Invoice { Id = 904, CustomerId = 7, InvoiceNo = "INV-CHG-OPEN", IssueDate = today, DueDate = today, Currency = "VND", TotalAmount = 200_000m, PaidAmount = 50_000m, Status = InvoiceStatusConstants.PartiallyPaid },
             new Invoice { Id = 905, CustomerId = 7, InvoiceNo = "INV-PAID", IssueDate = today, DueDate = today, Currency = "VND", TotalAmount = 100_000m, PaidAmount = 100_000m, Status = InvoiceStatusConstants.Paid },
@@ -214,12 +215,16 @@ public class DemoUatReservationFlowTests
         }),
         NullLogger<CustomerPaymentService>.Instance);
 
+    /// <summary>Facility-local "today" (Asia/Ho_Chi_Minh), computed like PricingEngine does.</summary>
+    private static DateOnly FacilityToday() =>
+        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, TimeZoneHelper.ResolveTimeZone("Asia/Ho_Chi_Minh")).DateTime);
+
     private static CreateReservationRequest Request(long unitId) => new()
     {
         FacilityId = 1,
         UnitTypeId = 1,
         StorageUnitId = unitId,
-        StartDate = DateOnly.FromDateTime(DateTime.UtcNow),
+        StartDate = FacilityToday(),
         DurationMonths = 1
     };
 
