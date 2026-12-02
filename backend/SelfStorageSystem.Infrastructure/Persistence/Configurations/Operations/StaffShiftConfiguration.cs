@@ -13,14 +13,14 @@ public sealed class StaffShiftConfiguration : IEntityTypeConfiguration<StaffShif
         entity.ToTable("staff_shifts", "core", tb =>
         {
             tb.HasCheckConstraint("CK_staff_shifts_status", EnumDbMapper.ToSqlCheckInClause<StaffShiftStatus>("status"));
-            tb.HasCheckConstraint("CK_staff_shifts_dates", "[ends_at] > [starts_at]");
+            tb.HasCheckConstraint("CK_staff_shifts_dates", "ends_at > starts_at");
         });
 
         entity.HasIndex(e => e.CreatedBy, "staff_shifts_created_by_idx");
         entity.HasIndex(e => new { e.FacilityId, e.StartsAt, e.EndsAt, e.Status }, "staff_shifts_facility_schedule_idx");
 
         entity.Property(e => e.Id).HasColumnName("id");
-        entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())").HasColumnName("created_at");
+        entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
         entity.Property(e => e.CreatedBy).HasColumnName("created_by");
         entity.Property(e => e.EndsAt).HasColumnName("ends_at");
         entity.Property(e => e.FacilityId).HasColumnName("facility_id");

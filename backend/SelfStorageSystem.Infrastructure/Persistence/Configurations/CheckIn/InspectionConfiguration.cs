@@ -15,20 +15,20 @@ public sealed class InspectionConfiguration : IEntityTypeConfiguration<Inspectio
             tb.HasTrigger("trg_inspections_validate_scope");
             tb.HasCheckConstraint("CK_inspections_type", EnumDbMapper.ToSqlCheckInClause<InspectionType>("inspection_type"));
             tb.HasCheckConstraint("CK_inspections_status", EnumDbMapper.ToSqlCheckInClause<InspectionStatus>("status"));
-            tb.HasCheckConstraint("CK_inspections_overall_condition", $"[overall_condition] IS NULL OR ({EnumDbMapper.ToSqlCheckInClause<OverallCondition>("overall_condition")})");
-            tb.HasCheckConstraint("CK_inspections_unit_required", "[inspection_type] NOT IN ('check_in', 'check_out', 'transfer') OR [storage_unit_id] IS NOT NULL");
-            tb.HasCheckConstraint("CK_inspections_inspected_at", "([status] = 'draft' AND [inspected_at] IS NULL) OR ([status] <> 'draft' AND [inspected_at] IS NOT NULL)");
+            tb.HasCheckConstraint("CK_inspections_overall_condition", $"overall_condition IS NULL OR ({EnumDbMapper.ToSqlCheckInClause<OverallCondition>("overall_condition")})");
+            tb.HasCheckConstraint("CK_inspections_unit_required", "inspection_type NOT IN ('check_in', 'check_out', 'transfer') OR storage_unit_id IS NOT NULL");
+            tb.HasCheckConstraint("CK_inspections_inspected_at", "(status = 'draft' AND inspected_at IS NULL) OR (status <> 'draft' AND inspected_at IS NOT NULL)");
         });
 
-        entity.HasIndex(e => e.AgreementId, "inspections_agreement_id_idx").HasFilter("([agreement_id] IS NOT NULL)");
+        entity.HasIndex(e => e.AgreementId, "inspections_agreement_id_idx").HasFilter("(agreement_id IS NOT NULL)");
         entity.HasIndex(e => new { e.FacilityId, e.InspectionType, e.CreatedAt }, "inspections_facility_type_date_idx").IsDescending(false, false, true);
         entity.HasIndex(e => e.InspectedBy, "inspections_inspected_by_idx");
-        entity.HasIndex(e => e.ReservationId, "inspections_reservation_id_idx").HasFilter("([reservation_id] IS NOT NULL)");
-        entity.HasIndex(e => e.StorageUnitId, "inspections_storage_unit_id_idx").HasFilter("([storage_unit_id] IS NOT NULL)");
+        entity.HasIndex(e => e.ReservationId, "inspections_reservation_id_idx").HasFilter("(reservation_id IS NOT NULL)");
+        entity.HasIndex(e => e.StorageUnitId, "inspections_storage_unit_id_idx").HasFilter("(storage_unit_id IS NOT NULL)");
 
         entity.Property(e => e.Id).HasColumnName("id");
         entity.Property(e => e.AgreementId).HasColumnName("agreement_id");
-        entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())").HasColumnName("created_at");
+        entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
         entity.Property(e => e.FacilityId).HasColumnName("facility_id");
         entity.Property(e => e.InspectedAt).HasColumnName("inspected_at");
         entity.Property(e => e.InspectedBy).HasColumnName("inspected_by");

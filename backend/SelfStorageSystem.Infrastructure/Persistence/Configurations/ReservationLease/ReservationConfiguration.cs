@@ -15,11 +15,11 @@ public sealed class ReservationConfiguration : IEntityTypeConfiguration<Reservat
             tb.HasTrigger("trg_reservation_status_transition");
             tb.HasTrigger("trg_reservations_validate_rate");
             tb.HasCheckConstraint("CK_reservations_status", EnumDbMapper.ToSqlCheckInClause<ReservationStatus>("status"));
-            tb.HasCheckConstraint("CK_reservations_dates", "[end_date] > [start_date]");
-            tb.HasCheckConstraint("reservations_rental_term_ck", "[end_date] >= DATEADD(month, 1, [start_date]) AND [end_date] <= DATEADD(month, 12, [start_date])");
-            tb.HasCheckConstraint("reservations_hold_max_15m_ck", "[hold_until] > [created_at] AND [hold_until] <= DATEADD(minute, 15, [created_at])");
-            tb.HasCheckConstraint("CK_reservations_amounts", "[monthly_rate_snapshot] >= 0 AND [deposit_snapshot] >= 0 AND [booking_fee_snapshot] >= 0 AND [discount_snapshot] >= 0 AND [quoted_total] >= 0");
-            tb.HasCheckConstraint("CK_reservations_cancelled_at", "([status] = 'cancelled' AND [cancelled_at] IS NOT NULL) OR [status] <> 'cancelled'");
+            tb.HasCheckConstraint("CK_reservations_dates", "end_date > start_date");
+            tb.HasCheckConstraint("reservations_rental_term_ck", "end_date >= DATEADD(month, 1, start_date) AND end_date <= DATEADD(month, 12, start_date)");
+            tb.HasCheckConstraint("reservations_hold_max_15m_ck", "hold_until > created_at AND hold_until <= DATEADD(minute, 15, created_at)");
+            tb.HasCheckConstraint("CK_reservations_amounts", "monthly_rate_snapshot >= 0 AND deposit_snapshot >= 0 AND booking_fee_snapshot >= 0 AND discount_snapshot >= 0 AND quoted_total >= 0");
+            tb.HasCheckConstraint("CK_reservations_cancelled_at", "(status = 'cancelled' AND cancelled_at IS NOT NULL) OR status <> 'cancelled'");
         });
 
         entity.HasIndex(e => new { e.Id, e.CustomerId, e.FacilityId, e.UnitTypeId }, "UQ__reservat__6DF00CF31E5AFD72").IsUnique();
@@ -27,7 +27,7 @@ public sealed class ReservationConfiguration : IEntityTypeConfiguration<Reservat
         entity.HasIndex(e => new { e.CustomerId, e.CreatedAt }, "reservations_customer_created_idx").IsDescending(false, true);
         entity.HasIndex(e => e.FacilityRateId, "reservations_facility_rate_id_idx");
         entity.HasIndex(e => new { e.FacilityId, e.Status, e.StartDate }, "reservations_facility_status_start_idx");
-        entity.HasIndex(e => e.HoldUntil, "reservations_open_hold_idx").HasFilter("([status] IN ('pending', 'awaiting_deposit'))");
+        entity.HasIndex(e => e.HoldUntil, "reservations_open_hold_idx").HasFilter("(status IN ('pending', 'awaiting_deposit'))");
         entity.HasIndex(e => e.UnitTypeId, "reservations_unit_type_id_idx");
 
         entity.Property(e => e.Id).HasColumnName("id");
@@ -35,7 +35,7 @@ public sealed class ReservationConfiguration : IEntityTypeConfiguration<Reservat
         entity.Property(e => e.CancellationReason).HasMaxLength(255).HasColumnName("cancellation_reason");
         entity.Property(e => e.CancelledAt).HasColumnName("cancelled_at");
         entity.Property(e => e.ConfirmedAt).HasColumnName("confirmed_at");
-        entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())").HasColumnName("created_at");
+        entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
         entity.Property(e => e.CustomerId).HasColumnName("customer_id");
         entity.Property(e => e.DepositSnapshot).HasColumnType("numeric(14, 2)").HasColumnName("deposit_snapshot");
         entity.Property(e => e.DiscountSnapshot).HasColumnType("numeric(14, 2)").HasColumnName("discount_snapshot");
@@ -49,7 +49,7 @@ public sealed class ReservationConfiguration : IEntityTypeConfiguration<Reservat
         entity.Property(e => e.StartDate).HasColumnName("start_date");
         entity.Property(e => e.Status).HasMaxLength(255).HasDefaultValue("pending").HasColumnName("status");
         entity.Property(e => e.UnitTypeId).HasColumnName("unit_type_id");
-        entity.Property(e => e.UpdatedAt).HasDefaultValueSql("(sysutcdatetime())").HasColumnName("updated_at");
+        entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()").HasColumnName("updated_at");
 
         entity.HasOne(d => d.Customer).WithMany(p => p.Reservations)
             .HasForeignKey(d => d.CustomerId)

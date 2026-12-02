@@ -15,9 +15,8 @@ public sealed class InvoiceLineConfiguration : IEntityTypeConfiguration<InvoiceL
             tb.HasTrigger("trg_invoice_lines_refresh_totals");
             tb.HasTrigger("trg_invoice_lines_guard");
             tb.HasCheckConstraint("CK_invoice_lines_line_type", EnumDbMapper.ToSqlCheckInClause<InvoiceLineType>("line_type"));
-            tb.HasCheckConstraint("CK_invoice_lines_quantity", "[quantity] > 0");
-            tb.HasCheckConstraint("CK_invoice_lines_metadata_json", "ISJSON([metadata]) = 1");
-            tb.HasCheckConstraint("CK_invoice_lines_unit_price", "([line_type] = 'discount' AND [unit_price] <= 0) OR ([line_type] <> 'discount' AND [unit_price] >= 0)");
+            tb.HasCheckConstraint("CK_invoice_lines_quantity", "quantity > 0");
+            tb.HasCheckConstraint("CK_invoice_lines_unit_price", "(line_type = 'discount' AND unit_price <= 0) OR (line_type <> 'discount' AND unit_price >= 0)");
         });
 
         entity.HasIndex(e => e.InvoiceId, "invoice_lines_invoice_id_idx");
@@ -26,11 +25,11 @@ public sealed class InvoiceLineConfiguration : IEntityTypeConfiguration<InvoiceL
         entity.Property(e => e.Description).HasMaxLength(255).HasColumnName("description");
         entity.Property(e => e.InvoiceId).HasColumnName("invoice_id");
         entity.Property(e => e.LineAmount)
-            .HasComputedColumnSql("(CONVERT([numeric](14,2),round([quantity]*[unit_price],(2))))", true)
+            .HasComputedColumnSql("round(quantity * unit_price, 2)", true)
             .HasColumnType("numeric(14, 2)")
             .HasColumnName("line_amount");
         entity.Property(e => e.LineType).HasMaxLength(255).HasColumnName("line_type");
-        entity.Property(e => e.Metadata).HasDefaultValue("{}").HasColumnName("metadata");
+        entity.Property(e => e.Metadata).HasDefaultValue("{}").HasColumnType("jsonb").HasColumnName("metadata");
         entity.Property(e => e.Quantity).HasDefaultValue(1m).HasColumnType("numeric(12, 3)").HasColumnName("quantity");
         entity.Property(e => e.UnitPrice).HasColumnType("numeric(14, 2)").HasColumnName("unit_price");
 

@@ -13,7 +13,7 @@ public sealed class AuthorizedAccessMemberConfiguration : IEntityTypeConfigurati
         entity.ToTable("authorized_access_members", "core", tb =>
         {
             tb.HasCheckConstraint("CK_authorized_access_members_status", EnumDbMapper.ToSqlCheckInClause<AuthorizedMemberStatus>("status"));
-            tb.HasCheckConstraint("CK_authorized_access_members_dates", "[valid_to] IS NULL OR [valid_to] > [valid_from]");
+            tb.HasCheckConstraint("CK_authorized_access_members_dates", "valid_to IS NULL OR valid_to > valid_from");
         });
 
         entity.HasIndex(e => new { e.AgreementId, e.Status }, "authorized_access_members_agreement_idx");
@@ -21,13 +21,13 @@ public sealed class AuthorizedAccessMemberConfiguration : IEntityTypeConfigurati
 
         entity.Property(e => e.Id).HasColumnName("id");
         entity.Property(e => e.AgreementId).HasColumnName("agreement_id");
-        entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())").HasColumnName("created_at");
+        entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
         entity.Property(e => e.CreatedBy).HasColumnName("created_by");
         entity.Property(e => e.FullName).HasMaxLength(255).HasColumnName("full_name");
         entity.Property(e => e.IdentityFingerprint).HasMaxLength(255).HasColumnName("identity_fingerprint");
         entity.Property(e => e.RelationshipToCustomer).HasMaxLength(255).HasColumnName("relationship_to_customer");
         entity.Property(e => e.Status).HasMaxLength(255).HasDefaultValue("active").HasColumnName("status");
-        entity.Property(e => e.ValidFrom).HasDefaultValueSql("(sysutcdatetime())").HasColumnName("valid_from");
+        entity.Property(e => e.ValidFrom).HasDefaultValueSql("now()").HasColumnName("valid_from");
         entity.Property(e => e.ValidTo).HasColumnName("valid_to");
 
         entity.HasOne(d => d.Agreement).WithMany(p => p.AuthorizedAccessMembers)

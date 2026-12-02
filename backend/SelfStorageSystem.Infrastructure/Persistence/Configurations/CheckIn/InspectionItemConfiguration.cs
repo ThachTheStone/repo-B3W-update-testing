@@ -13,7 +13,7 @@ public sealed class InspectionItemConfiguration : IEntityTypeConfiguration<Inspe
         entity.ToTable("inspection_items", "core", tb =>
         {
             tb.HasCheckConstraint("CK_inspection_items_condition", EnumDbMapper.ToSqlCheckInClause<InspectionItemCondition>("condition"));
-            tb.HasCheckConstraint("CK_inspection_items_charge", "[charge_amount] >= 0");
+            tb.HasCheckConstraint("CK_inspection_items_charge", "charge_amount >= 0");
         });
 
         entity.HasIndex(e => e.InspectionId, "inspection_items_inspection_id_idx");

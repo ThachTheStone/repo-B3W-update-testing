@@ -12,7 +12,7 @@ public sealed class PaymentAllocationConfiguration : IEntityTypeConfiguration<Pa
         entity.ToTable("payment_allocations", "core", tb =>
         {
             tb.HasTrigger("trg_payment_allocation_guard");
-            tb.HasCheckConstraint("CK_payment_allocations_amount", "[allocated_amount] > 0");
+            tb.HasCheckConstraint("CK_payment_allocations_amount", "allocated_amount > 0");
         });
 
         entity.HasIndex(e => new { e.InvoiceId, e.PaymentId }, "payment_allocations_invoice_id_idx");
@@ -20,7 +20,7 @@ public sealed class PaymentAllocationConfiguration : IEntityTypeConfiguration<Pa
         entity.Property(e => e.PaymentId).HasColumnName("payment_id");
         entity.Property(e => e.InvoiceId).HasColumnName("invoice_id");
         entity.Property(e => e.AllocatedAmount).HasColumnType("numeric(14, 2)").HasColumnName("allocated_amount");
-        entity.Property(e => e.AllocatedAt).HasDefaultValueSql("(sysutcdatetime())").HasColumnName("allocated_at");
+        entity.Property(e => e.AllocatedAt).HasDefaultValueSql("now()").HasColumnName("allocated_at");
 
         entity.HasOne(d => d.Invoice).WithMany(p => p.PaymentAllocations)
             .HasForeignKey(d => d.InvoiceId)

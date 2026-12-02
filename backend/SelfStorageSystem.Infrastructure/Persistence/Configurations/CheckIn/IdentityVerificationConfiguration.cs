@@ -25,7 +25,7 @@ public sealed class IdentityVerificationConfiguration : IEntityTypeConfiguration
         entity.Property(e => e.ReservationId).HasColumnName("reservation_id");
         entity.Property(e => e.Result).HasMaxLength(255).HasColumnName("result");
         entity.Property(e => e.VerificationMethod).HasMaxLength(255).HasColumnName("verification_method");
-        entity.Property(e => e.VerifiedAt).HasDefaultValueSql("(sysutcdatetime())").HasColumnName("verified_at");
+        entity.Property(e => e.VerifiedAt).HasDefaultValueSql("now()").HasColumnName("verified_at");
         entity.Property(e => e.VerifiedBy).HasColumnName("verified_by");
 
         entity.HasOne(d => d.Reservation).WithMany(p => p.IdentityVerifications)

@@ -11,8 +11,8 @@ public sealed class StoredItemConfiguration : IEntityTypeConfiguration<StoredIte
         entity.HasKey(e => e.Id);
         entity.ToTable("stored_items", "core", tb =>
         {
-            tb.HasCheckConstraint("CK_stored_items_quantity", "[quantity] > 0");
-            tb.HasCheckConstraint("CK_stored_items_estimated_value", "[estimated_value] IS NULL OR [estimated_value] >= 0");
+            tb.HasCheckConstraint("CK_stored_items_quantity", "quantity > 0");
+            tb.HasCheckConstraint("CK_stored_items_estimated_value", "estimated_value IS NULL OR estimated_value >= 0");
         });
 
         entity.HasIndex(e => new { e.AgreementId, e.Category }, "stored_items_agreement_id_idx");
@@ -27,8 +27,8 @@ public sealed class StoredItemConfiguration : IEntityTypeConfiguration<StoredIte
         entity.Property(e => e.RiskClassification).HasMaxLength(50).HasDefaultValue("standard").HasColumnName("risk_classification");
         entity.Property(e => e.PhotoUrl).HasMaxLength(500).HasColumnName("photo_url");
         entity.Property(e => e.LocationNote).HasMaxLength(255).HasColumnName("location_note");
-        entity.Property(e => e.DeclaredAt).HasDefaultValueSql("(sysutcdatetime())").HasColumnName("declared_at");
-        entity.Property(e => e.UpdatedAt).HasDefaultValueSql("(sysutcdatetime())").HasColumnName("updated_at");
+        entity.Property(e => e.DeclaredAt).HasDefaultValueSql("now()").HasColumnName("declared_at");
+        entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()").HasColumnName("updated_at");
 
         entity.HasOne(d => d.RentalAgreement)
             .WithMany(p => p.StoredItems)

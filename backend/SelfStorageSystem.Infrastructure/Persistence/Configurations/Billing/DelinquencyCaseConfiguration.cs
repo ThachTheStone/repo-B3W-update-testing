@@ -14,22 +14,22 @@ public sealed class DelinquencyCaseConfiguration : IEntityTypeConfiguration<Deli
         {
             tb.HasTrigger("trg_delinquency_cases_validate_scope");
             tb.HasCheckConstraint("CK_delinquency_cases_status", EnumDbMapper.ToSqlCheckInClause<DelinquencyCaseStatus>("status"));
-            tb.HasCheckConstraint("CK_delinquency_cases_outstanding", "[outstanding_snapshot] > 0");
-            tb.HasCheckConstraint("CK_delinquency_cases_dates", "[grace_ends_at] >= [opened_at] AND ([resolved_at] IS NULL OR [resolved_at] >= [opened_at])");
+            tb.HasCheckConstraint("CK_delinquency_cases_outstanding", "outstanding_snapshot > 0");
+            tb.HasCheckConstraint("CK_delinquency_cases_dates", "grace_ends_at >= opened_at AND (resolved_at IS NULL OR resolved_at >= opened_at)");
         });
 
         entity.HasIndex(e => new { e.AgreementId, e.Status, e.OpenedAt }, "delinquency_cases_agreement_idx").IsDescending(false, false, true);
         entity.HasIndex(e => e.InvoiceId, "delinquency_cases_invoice_id_idx");
         entity.HasIndex(e => e.InvoiceId, "delinquency_cases_one_open_invoice_uidx")
             .IsUnique()
-            .HasFilter("([resolved_at] IS NULL)");
+            .HasFilter("(resolved_at IS NULL)");
 
         entity.Property(e => e.Id).HasColumnName("id");
         entity.Property(e => e.AgreementId).HasColumnName("agreement_id");
         entity.Property(e => e.GraceEndsAt).HasColumnName("grace_ends_at");
         entity.Property(e => e.InvoiceId).HasColumnName("invoice_id");
         entity.Property(e => e.Notes).HasMaxLength(255).HasColumnName("notes");
-        entity.Property(e => e.OpenedAt).HasDefaultValueSql("(sysutcdatetime())").HasColumnName("opened_at");
+        entity.Property(e => e.OpenedAt).HasDefaultValueSql("now()").HasColumnName("opened_at");
         entity.Property(e => e.OutstandingSnapshot).HasColumnType("numeric(14, 2)").HasColumnName("outstanding_snapshot");
         entity.Property(e => e.ResolvedAt).HasColumnName("resolved_at");
         entity.Property(e => e.Status).HasMaxLength(255).HasDefaultValue("grace").HasColumnName("status");

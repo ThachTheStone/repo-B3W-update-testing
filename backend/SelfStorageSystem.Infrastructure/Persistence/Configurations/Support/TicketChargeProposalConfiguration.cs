@@ -12,7 +12,7 @@ public sealed class TicketChargeProposalConfiguration : IEntityTypeConfiguration
         entity.HasKey(e => e.Id).HasName("PK__ticket_c__3213E83F9CB5A852");
         entity.ToTable("ticket_charge_proposals", "core", tb =>
         {
-            tb.HasCheckConstraint("CK_ticket_charge_proposals_amount", "[amount] > 0");
+            tb.HasCheckConstraint("CK_ticket_charge_proposals_amount", "amount > 0");
             tb.HasCheckConstraint("CK_ticket_charge_proposals_status", EnumDbMapper.ToSqlCheckInClause<ProposalStatus>("status"));
         });
 
@@ -21,12 +21,12 @@ public sealed class TicketChargeProposalConfiguration : IEntityTypeConfiguration
 
         entity.Property(e => e.Id).HasColumnName("id");
         entity.Property(e => e.Amount).HasColumnType("numeric(14, 2)").HasColumnName("amount");
-        entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())").HasColumnName("created_at");
+        entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
         entity.Property(e => e.Description).HasMaxLength(255).HasColumnName("description");
         entity.Property(e => e.ProposedBy).HasColumnName("proposed_by");
         entity.Property(e => e.Status).HasMaxLength(255).HasDefaultValue("pending").HasColumnName("status");
         entity.Property(e => e.TicketId).HasColumnName("ticket_id");
-        entity.Property(e => e.UpdatedAt).HasDefaultValueSql("(sysutcdatetime())").HasColumnName("updated_at");
+        entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()").HasColumnName("updated_at");
 
         entity.HasOne(d => d.ProposedByNavigation).WithMany(p => p.TicketChargeProposals)
             .HasForeignKey(d => d.ProposedBy)

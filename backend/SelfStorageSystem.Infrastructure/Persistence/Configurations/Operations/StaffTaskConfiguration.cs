@@ -15,20 +15,20 @@ public sealed class StaffTaskConfiguration : IEntityTypeConfiguration<StaffTask>
             tb.HasTrigger("trg_staff_tasks_validate_scope");
             tb.HasCheckConstraint("CK_staff_tasks_task_type", EnumDbMapper.ToSqlCheckInClause<StaffTaskType>("task_type"));
             tb.HasCheckConstraint("CK_staff_tasks_status", EnumDbMapper.ToSqlCheckInClause<StaffTaskStatus>("status"));
-            tb.HasCheckConstraint("CK_staff_tasks_progress", "[progress_percent] BETWEEN 0 AND 100");
-            tb.HasCheckConstraint("CK_staff_tasks_done_progress", "([status] = 'done' AND [progress_percent] = 100) OR [status] <> 'done'");
+            tb.HasCheckConstraint("CK_staff_tasks_progress", "progress_percent BETWEEN 0 AND 100");
+            tb.HasCheckConstraint("CK_staff_tasks_done_progress", "(status = 'done' AND progress_percent = 100) OR status <> 'done'");
         });
 
-        entity.HasIndex(e => new { e.AssignedEmployeeId, e.Status, e.DueAt }, "staff_tasks_assigned_employee_id_idx").HasFilter("([assigned_employee_id] IS NOT NULL)");
+        entity.HasIndex(e => new { e.AssignedEmployeeId, e.Status, e.DueAt }, "staff_tasks_assigned_employee_id_idx").HasFilter("(assigned_employee_id IS NOT NULL)");
         entity.HasIndex(e => e.CreatedBy, "staff_tasks_created_by_idx");
         entity.HasIndex(e => new { e.FacilityId, e.Status, e.DueAt }, "staff_tasks_facility_queue_idx");
-        entity.HasIndex(e => e.MaintenanceWorkOrderId, "staff_tasks_maintenance_id_idx").HasFilter("([maintenance_work_order_id] IS NOT NULL)");
-        entity.HasIndex(e => e.ShiftId, "staff_tasks_shift_id_idx").HasFilter("([shift_id] IS NOT NULL)");
-        entity.HasIndex(e => e.TicketId, "staff_tasks_ticket_id_idx").HasFilter("([ticket_id] IS NOT NULL)");
+        entity.HasIndex(e => e.MaintenanceWorkOrderId, "staff_tasks_maintenance_id_idx").HasFilter("(maintenance_work_order_id IS NOT NULL)");
+        entity.HasIndex(e => e.ShiftId, "staff_tasks_shift_id_idx").HasFilter("(shift_id IS NOT NULL)");
+        entity.HasIndex(e => e.TicketId, "staff_tasks_ticket_id_idx").HasFilter("(ticket_id IS NOT NULL)");
 
         entity.Property(e => e.Id).HasColumnName("id");
         entity.Property(e => e.AssignedEmployeeId).HasColumnName("assigned_employee_id");
-        entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())").HasColumnName("created_at");
+        entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
         entity.Property(e => e.CreatedBy).HasColumnName("created_by");
         entity.Property(e => e.DueAt).HasColumnName("due_at");
         entity.Property(e => e.FacilityId).HasColumnName("facility_id");
@@ -39,7 +39,7 @@ public sealed class StaffTaskConfiguration : IEntityTypeConfiguration<StaffTask>
         entity.Property(e => e.TaskType).HasMaxLength(255).HasColumnName("task_type");
         entity.Property(e => e.TicketId).HasColumnName("ticket_id");
         entity.Property(e => e.Title).HasMaxLength(255).HasColumnName("title");
-        entity.Property(e => e.UpdatedAt).HasDefaultValueSql("(sysutcdatetime())").HasColumnName("updated_at");
+        entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()").HasColumnName("updated_at");
 
         entity.HasOne(d => d.AssignedEmployee).WithMany(p => p.StaffTasks)
             .HasForeignKey(d => d.AssignedEmployeeId)

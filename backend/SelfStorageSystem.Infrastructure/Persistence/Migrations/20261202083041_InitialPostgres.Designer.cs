@@ -2,9 +2,9 @@
 using System;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 using SelfStorageSystem.Infrastructure.Persistence;
 
 #nullable disable
@@ -12,8 +12,8 @@ using SelfStorageSystem.Infrastructure.Persistence;
 namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 {
     [DbContext(typeof(SelfStorageDbContext))]
-    [Migration("20261117111419_InitialCleanBaseline")]
-    partial class InitialCleanBaseline
+    [Migration("20261202083041_InitialPostgres")]
+    partial class InitialPostgres
     {
         /// <inheritdoc />
         protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -22,9 +22,9 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
             modelBuilder
                 .HasDefaultSchema("core")
                 .HasAnnotation("ProductVersion", "8.0.11")
-                .HasAnnotation("Relational:MaxIdentifierLength", 128);
+                .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
-            SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
+            NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
             modelBuilder.HasSequence("agreement_no_seq", "core")
                 .StartsAt(1001L);
@@ -48,7 +48,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<long>("AgreementId")
                         .HasColumnType("bigint")
@@ -60,54 +60,54 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<string>("CredentialType")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("credential_type");
 
                     b.Property<string>("DisplayHint")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("display_hint");
 
                     b.Property<DateTimeOffset?>("ExpiresAt")
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("expires_at");
 
                     b.Property<string>("ExternalSecretRef")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("external_secret_ref");
 
                     b.Property<DateTimeOffset>("IssuedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("issued_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<long?>("IssuedBy")
                         .HasColumnType("bigint")
                         .HasColumnName("issued_by");
 
                     b.Property<DateTimeOffset?>("RevokedAt")
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("revoked_at");
 
                     b.Property<string>("SecretDigest")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("secret_digest");
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasDefaultValue("pending")
                         .HasColumnName("status");
 
@@ -117,25 +117,23 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.HasIndex(new[] { "AgreementId", "Status" }, "access_credentials_agreement_idx");
 
                     b.HasIndex(new[] { "AuthorizedMemberId" }, "access_credentials_authorized_member_id_idx")
-                        .HasFilter("([authorized_member_id] IS NOT NULL)");
+                        .HasFilter("(authorized_member_id IS NOT NULL)");
 
                     b.HasIndex(new[] { "IssuedBy" }, "access_credentials_issued_by_idx")
-                        .HasFilter("([issued_by] IS NOT NULL)");
+                        .HasFilter("(issued_by IS NOT NULL)");
 
                     b.ToTable("access_credentials", "core", t =>
                         {
                             t.HasTrigger("trg_access_credentials_validate_scope");
 
-                            t.HasCheckConstraint("CK_access_credentials_expiry", "[expires_at] IS NULL OR [expires_at] > [issued_at]");
+                            t.HasCheckConstraint("CK_access_credentials_expiry", "expires_at IS NULL OR expires_at > issued_at");
 
-                            t.HasCheckConstraint("CK_access_credentials_revoked", "([status] = 'revoked' AND [revoked_at] IS NOT NULL) OR [status] <> 'revoked'");
+                            t.HasCheckConstraint("CK_access_credentials_revoked", "(status = 'revoked' AND revoked_at IS NOT NULL) OR status <> 'revoked'");
 
-                            t.HasCheckConstraint("CK_access_credentials_status", "[status] IN ('pending', 'active', 'suspended', 'revoked', 'expired')");
+                            t.HasCheckConstraint("CK_access_credentials_status", "status IN ('pending', 'active', 'suspended', 'revoked', 'expired')");
 
-                            t.HasCheckConstraint("CK_access_credentials_type", "[credential_type] IN ('pin', 'card', 'qr', 'key', 'mobile')");
+                            t.HasCheckConstraint("CK_access_credentials_type", "credential_type IN ('pin', 'card', 'qr', 'key', 'mobile')");
                         });
-
-                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("SelfStorageSystem.Domain.Entities.AccessEvent", b =>
@@ -145,7 +143,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<long>("AccessPointId")
                         .HasColumnType("bigint")
@@ -157,29 +155,29 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("ExternalEventId")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("external_event_id");
 
                     b.Property<string>("Metadata")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("nvarchar(max)")
+                        .HasColumnType("jsonb")
                         .HasDefaultValue("{}")
                         .HasColumnName("metadata");
 
                     b.Property<DateTimeOffset>("OccurredAt")
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("occurred_at");
 
                     b.Property<string>("Reason")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("reason");
 
                     b.Property<string>("Result")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("result");
 
                     b.HasKey("Id")
@@ -187,20 +185,18 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.HasIndex(new[] { "CredentialId", "OccurredAt" }, "access_events_credential_occurred_idx")
                         .IsDescending(false, true)
-                        .HasFilter("([credential_id] IS NOT NULL)");
+                        .HasFilter("(credential_id IS NOT NULL)");
 
                     b.HasIndex(new[] { "ExternalEventId" }, "access_events_external_event_id_uidx")
                         .IsUnique()
-                        .HasFilter("([external_event_id] IS NOT NULL)");
+                        .HasFilter("(external_event_id IS NOT NULL)");
 
                     b.HasIndex(new[] { "AccessPointId", "OccurredAt" }, "access_events_point_occurred_idx")
                         .IsDescending(false, true);
 
                     b.ToTable("access_events", "core", t =>
                         {
-                            t.HasCheckConstraint("CK_access_events_metadata_json", "ISJSON([metadata]) = 1");
-
-                            t.HasCheckConstraint("CK_access_events_result", "[result] IN ('granted', 'denied', 'error')");
+                            t.HasCheckConstraint("CK_access_events_result", "result IN ('granted', 'denied', 'error')");
                         });
                 });
 
@@ -211,23 +207,23 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<string>("AccessPointType")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("access_point_type");
 
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("code");
 
                     b.Property<string>("ExternalDeviceCode")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("external_device_code");
 
                     b.Property<long>("FacilityId")
@@ -237,14 +233,14 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("name");
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasDefaultValue("active")
                         .HasColumnName("status");
 
@@ -258,9 +254,9 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.ToTable("access_points", "core", t =>
                         {
-                            t.HasCheckConstraint("CK_access_points_status", "[status] IN ('active', 'offline', 'maintenance', 'retired')");
+                            t.HasCheckConstraint("CK_access_points_status", "status IN ('active', 'offline', 'maintenance', 'retired')");
 
-                            t.HasCheckConstraint("CK_access_points_type", "[access_point_type] IN ('gate', 'building_door', 'floor_door', 'unit_door')");
+                            t.HasCheckConstraint("CK_access_points_type", "access_point_type IN ('gate', 'building_door', 'floor_door', 'unit_door')");
                         });
                 });
 
@@ -271,7 +267,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<long?>("AgreementId")
                         .HasColumnType("bigint")
@@ -280,7 +276,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.Property<string>("AppointmentType")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("appointment_type");
 
                     b.Property<long?>("AssignedStaffId")
@@ -289,12 +285,12 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<DateTimeOffset>("EndsAt")
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("ends_at");
 
                     b.Property<long>("FacilityId")
@@ -303,7 +299,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Notes")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("notes");
 
                     b.Property<long?>("ReservationId")
@@ -311,51 +307,49 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnName("reservation_id");
 
                     b.Property<DateTimeOffset>("StartsAt")
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("starts_at");
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasDefaultValue("scheduled")
                         .HasColumnName("status");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.HasKey("Id")
                         .HasName("PK__appointm__3213E83F154E5845");
 
                     b.HasIndex(new[] { "AgreementId" }, "appointments_agreement_id_idx")
-                        .HasFilter("([agreement_id] IS NOT NULL)");
+                        .HasFilter("(agreement_id IS NOT NULL)");
 
                     b.HasIndex(new[] { "AssignedStaffId" }, "appointments_assigned_staff_id_idx")
-                        .HasFilter("([assigned_staff_id] IS NOT NULL)");
+                        .HasFilter("(assigned_staff_id IS NOT NULL)");
 
                     b.HasIndex(new[] { "FacilityId", "StartsAt", "Status" }, "appointments_facility_schedule_idx");
 
                     b.HasIndex(new[] { "ReservationId" }, "appointments_reservation_id_idx")
-                        .HasFilter("([reservation_id] IS NOT NULL)");
+                        .HasFilter("(reservation_id IS NOT NULL)");
 
                     b.ToTable("appointments", "core", t =>
                         {
                             t.HasTrigger("trg_appointments_validate_scope");
 
-                            t.HasCheckConstraint("CK_appointments_dates", "[ends_at] > [starts_at]");
+                            t.HasCheckConstraint("CK_appointments_dates", "ends_at > starts_at");
 
-                            t.HasCheckConstraint("CK_appointments_status", "[status] IN ('scheduled', 'confirmed', 'in_progress', 'completed', 'cancelled', 'no_show')");
+                            t.HasCheckConstraint("CK_appointments_status", "status IN ('scheduled', 'confirmed', 'in_progress', 'completed', 'cancelled', 'no_show')");
 
-                            t.HasCheckConstraint("CK_appointments_type", "[appointment_type] IN ('check_in', 'check_out', 'transfer', 'support', 'inspection')");
+                            t.HasCheckConstraint("CK_appointments_type", "appointment_type IN ('check_in', 'check_out', 'transfer', 'support', 'inspection')");
 
-                            t.HasCheckConstraint("CK_appointments_xor_target", "(CASE WHEN [reservation_id] IS NULL THEN 0 ELSE 1 END + CASE WHEN [agreement_id] IS NULL THEN 0 ELSE 1 END) = 1");
+                            t.HasCheckConstraint("CK_appointments_xor_target", "(CASE WHEN reservation_id IS NULL THEN 0 ELSE 1 END + CASE WHEN agreement_id IS NULL THEN 0 ELSE 1 END) = 1");
                         });
-
-                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("SelfStorageSystem.Domain.Entities.AuditLog", b =>
@@ -365,17 +359,17 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<string>("Action")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("action");
 
                     b.Property<string>("ActorRole")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("actor_role");
 
                     b.Property<long?>("ActorUserId")
@@ -385,45 +379,45 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.Property<string>("EntityId")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("entity_id");
 
                     b.Property<string>("EntitySchema")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasDefaultValue("core")
                         .HasColumnName("entity_schema");
 
                     b.Property<string>("EntityType")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("entity_type");
 
                     b.Property<string>("IpAddress")
                         .HasMaxLength(45)
-                        .HasColumnType("nvarchar(45)")
+                        .HasColumnType("character varying(45)")
                         .HasColumnName("ip_address");
 
                     b.Property<string>("NewValues")
-                        .HasColumnType("nvarchar(max)")
+                        .HasColumnType("text")
                         .HasColumnName("new_values");
 
                     b.Property<DateTimeOffset>("OccurredAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("occurred_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<string>("OldValues")
-                        .HasColumnType("nvarchar(max)")
+                        .HasColumnType("text")
                         .HasColumnName("old_values");
 
                     b.Property<string>("RequestId")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("request_id");
 
                     b.HasKey("Id")
@@ -431,13 +425,13 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.HasIndex(new[] { "ActorUserId", "OccurredAt" }, "audit_logs_actor_idx")
                         .IsDescending(false, true)
-                        .HasFilter("([actor_user_id] IS NOT NULL)");
+                        .HasFilter("(actor_user_id IS NOT NULL)");
 
                     b.HasIndex(new[] { "EntityType", "EntityId", "OccurredAt" }, "audit_logs_entity_idx")
                         .IsDescending(false, false, true);
 
                     b.HasIndex(new[] { "RequestId" }, "audit_logs_request_id_idx")
-                        .HasFilter("([request_id] IS NOT NULL)");
+                        .HasFilter("(request_id IS NOT NULL)");
 
                     b.ToTable("audit_logs", "core");
                 });
@@ -449,7 +443,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<long>("AgreementId")
                         .HasColumnType("bigint")
@@ -457,9 +451,9 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<long>("CreatedBy")
                         .HasColumnType("bigint")
@@ -468,35 +462,35 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.Property<string>("FullName")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("full_name");
 
                     b.Property<string>("IdentityFingerprint")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("identity_fingerprint");
 
                     b.Property<string>("RelationshipToCustomer")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("relationship_to_customer");
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasDefaultValue("active")
                         .HasColumnName("status");
 
                     b.Property<DateTimeOffset>("ValidFrom")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("valid_from")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<DateTimeOffset?>("ValidTo")
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("valid_to");
 
                     b.HasKey("Id")
@@ -508,9 +502,9 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.ToTable("authorized_access_members", "core", t =>
                         {
-                            t.HasCheckConstraint("CK_authorized_access_members_dates", "[valid_to] IS NULL OR [valid_to] > [valid_from]");
+                            t.HasCheckConstraint("CK_authorized_access_members_dates", "valid_to IS NULL OR valid_to > valid_from");
 
-                            t.HasCheckConstraint("CK_authorized_access_members_status", "[status] IN ('pending', 'active', 'revoked', 'expired')");
+                            t.HasCheckConstraint("CK_authorized_access_members_status", "status IN ('pending', 'active', 'revoked', 'expired')");
                         });
                 });
 
@@ -522,14 +516,14 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Address")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("address");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<DateOnly?>("DateOfBirth")
                         .HasColumnType("date")
@@ -537,54 +531,54 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("EmergencyContactName")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("emergency_contact_name");
 
                     b.Property<string>("EmergencyContactPhone")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("emergency_contact_phone");
 
                     b.Property<string>("FullName")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("full_name");
 
                     b.Property<string>("IdentityNumber")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("identity_number");
 
                     b.Property<int>("ProfileEditCount")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
+                        .HasColumnType("integer")
                         .HasDefaultValue(0)
                         .HasColumnName("profile_edit_count");
 
                     b.Property<string>("ProfileEditMonth")
                         .HasMaxLength(7)
                         .IsUnicode(false)
-                        .HasColumnType("char(7)")
+                        .HasColumnType("character(7)")
                         .HasColumnName("profile_edit_month")
                         .IsFixedLength();
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.HasKey("UserId")
                         .HasName("PK__customer__B9BE370F6AA710AD");
 
                     b.HasIndex(new[] { "IdentityNumber" }, "customer_profiles_identity_number_uidx")
                         .IsUnique()
-                        .HasFilter("([identity_number] IS NOT NULL)");
+                        .HasFilter("(identity_number IS NOT NULL)");
 
                     b.ToTable("customer_profiles", "core", t =>
                         {
-                            t.HasCheckConstraint("CK_customer_profiles_edit_count", "[profile_edit_count] >= 0 AND [profile_edit_count] <= 2");
+                            t.HasCheckConstraint("CK_customer_profiles_edit_count", "profile_edit_count >= 0 AND profile_edit_count <= 2");
                         });
                 });
 
@@ -595,12 +589,12 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<string>("ActionType")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("action_type");
 
                     b.Property<long>("DelinquencyCaseId")
@@ -610,15 +604,15 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.Property<string>("Details")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("nvarchar(max)")
+                        .HasColumnType("jsonb")
                         .HasDefaultValue("{}")
                         .HasColumnName("details");
 
                     b.Property<DateTimeOffset>("OccurredAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("occurred_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<long?>("PerformedBy")
                         .HasColumnType("bigint")
@@ -630,13 +624,11 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.HasIndex(new[] { "DelinquencyCaseId", "OccurredAt" }, "delinquency_actions_case_occurred_idx");
 
                     b.HasIndex(new[] { "PerformedBy" }, "delinquency_actions_performed_by_idx")
-                        .HasFilter("([performed_by] IS NOT NULL)");
+                        .HasFilter("(performed_by IS NOT NULL)");
 
                     b.ToTable("delinquency_actions", "core", t =>
                         {
-                            t.HasCheckConstraint("CK_delinquency_actions_details_json", "ISJSON([details]) = 1");
-
-                            t.HasCheckConstraint("CK_delinquency_actions_type", "[action_type] IN ('reminder_sent', 'late_fee_added', 'credential_suspended', 'customer_contacted', 'payment_plan', 'waived', 'termination_started', 'note')");
+                            t.HasCheckConstraint("CK_delinquency_actions_type", "action_type IN ('reminder_sent', 'late_fee_added', 'credential_suspended', 'customer_contacted', 'payment_plan', 'waived', 'termination_started', 'note')");
                         });
                 });
 
@@ -647,14 +639,14 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<long>("AgreementId")
                         .HasColumnType("bigint")
                         .HasColumnName("agreement_id");
 
                     b.Property<DateTimeOffset>("GraceEndsAt")
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("grace_ends_at");
 
                     b.Property<long>("InvoiceId")
@@ -663,28 +655,28 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Notes")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("notes");
 
                     b.Property<DateTimeOffset>("OpenedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("opened_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<decimal>("OutstandingSnapshot")
                         .HasColumnType("numeric(14, 2)")
                         .HasColumnName("outstanding_snapshot");
 
                     b.Property<DateTimeOffset?>("ResolvedAt")
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("resolved_at");
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasDefaultValue("grace")
                         .HasColumnName("status");
 
@@ -698,20 +690,18 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.HasIndex(new[] { "InvoiceId" }, "delinquency_cases_one_open_invoice_uidx")
                         .IsUnique()
-                        .HasFilter("([resolved_at] IS NULL)");
+                        .HasFilter("(resolved_at IS NULL)");
 
                     b.ToTable("delinquency_cases", "core", t =>
                         {
                             t.HasTrigger("trg_delinquency_cases_validate_scope");
 
-                            t.HasCheckConstraint("CK_delinquency_cases_dates", "[grace_ends_at] >= [opened_at] AND ([resolved_at] IS NULL OR [resolved_at] >= [opened_at])");
+                            t.HasCheckConstraint("CK_delinquency_cases_dates", "grace_ends_at >= opened_at AND (resolved_at IS NULL OR resolved_at >= opened_at)");
 
-                            t.HasCheckConstraint("CK_delinquency_cases_outstanding", "[outstanding_snapshot] > 0");
+                            t.HasCheckConstraint("CK_delinquency_cases_outstanding", "outstanding_snapshot > 0");
 
-                            t.HasCheckConstraint("CK_delinquency_cases_status", "[status] IN ('grace', 'delinquent', 'cured', 'waived', 'termination_started')");
+                            t.HasCheckConstraint("CK_delinquency_cases_status", "status IN ('grace', 'delinquent', 'cured', 'waived', 'termination_started')");
                         });
-
-                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("SelfStorageSystem.Domain.Entities.EmployeeProfile", b =>
@@ -722,28 +712,28 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<string>("EmployeeCode")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("employee_code");
 
                     b.Property<string>("EmploymentStatus")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasDefaultValue("active")
                         .HasColumnName("employment_status");
 
                     b.Property<string>("FullName")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("full_name");
 
                     b.Property<DateOnly>("HireDate")
@@ -752,9 +742,9 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.HasKey("UserId")
                         .HasName("PK__employee__B9BE370FE5C68310");
@@ -764,7 +754,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.ToTable("employee_profiles", "core", t =>
                         {
-                            t.HasCheckConstraint("CK_employee_profiles_employment_status", "[employment_status] IN ('active', 'leave', 'terminated')");
+                            t.HasCheckConstraint("CK_employee_profiles_employment_status", "employment_status IN ('active', 'leave', 'terminated')");
                         });
                 });
 
@@ -775,39 +765,39 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<string>("AddressLine")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("address_line");
 
                     b.Property<string>("City")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("city");
 
                     b.Property<TimeOnly?>("ClosingTime")
-                        .HasColumnType("time")
+                        .HasColumnType("time without time zone")
                         .HasColumnName("closing_time");
 
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("code");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<string>("District")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("district");
 
                     b.Property<decimal?>("Latitude")
@@ -821,18 +811,18 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("name");
 
                     b.Property<TimeOnly?>("OpeningTime")
-                        .HasColumnType("time")
+                        .HasColumnType("time without time zone")
                         .HasColumnName("opening_time");
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasDefaultValue("active")
                         .HasColumnName("status");
 
@@ -840,19 +830,19 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasDefaultValue("Asia/Ho_Chi_Minh")
                         .HasColumnName("timezone");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<string>("Ward")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("ward");
 
                     b.HasKey("Id")
@@ -865,13 +855,13 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.ToTable("facilities", "core", t =>
                         {
-                            t.HasCheckConstraint("CK_facilities_hours", "[closing_time] IS NULL OR [opening_time] IS NULL OR [closing_time] > [opening_time]");
+                            t.HasCheckConstraint("CK_facilities_hours", "closing_time IS NULL OR opening_time IS NULL OR closing_time > opening_time");
 
-                            t.HasCheckConstraint("CK_facilities_latitude", "[latitude] IS NULL OR ([latitude] >= -90 AND [latitude] <= 90)");
+                            t.HasCheckConstraint("CK_facilities_latitude", "latitude IS NULL OR (latitude >= -90 AND latitude <= 90)");
 
-                            t.HasCheckConstraint("CK_facilities_longitude", "[longitude] IS NULL OR ([longitude] >= -180 AND [longitude] <= 180)");
+                            t.HasCheckConstraint("CK_facilities_longitude", "longitude IS NULL OR (longitude >= -180 AND longitude <= 180)");
 
-                            t.HasCheckConstraint("CK_facilities_status", "[status] IN ('draft', 'active', 'inactive', 'maintenance', 'suspended_new_bookings', 'temporarily_closed', 'closed')");
+                            t.HasCheckConstraint("CK_facilities_status", "status IN ('draft', 'active', 'inactive', 'maintenance', 'suspended_new_bookings', 'temporarily_closed', 'closed')");
                         });
                 });
 
@@ -882,22 +872,22 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<string>("AreaType")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("area_type");
 
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("code");
 
                     b.Property<int>("DisplayOrder")
-                        .HasColumnType("int")
+                        .HasColumnType("integer")
                         .HasColumnName("display_order");
 
                     b.Property<long>("FacilityId")
@@ -906,21 +896,21 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("bit")
+                        .HasColumnType("boolean")
                         .HasDefaultValue(true)
                         .HasColumnName("is_active");
 
                     b.Property<string>("MapMetadata")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("nvarchar(max)")
+                        .HasColumnType("jsonb")
                         .HasDefaultValue("{}")
                         .HasColumnName("map_metadata");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("name");
 
                     b.Property<long?>("ParentAreaId")
@@ -939,15 +929,13 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.HasIndex(new[] { "ParentAreaId" }, "facility_areas_parent_area_id_idx")
-                        .HasFilter("([parent_area_id] IS NOT NULL)");
+                        .HasFilter("(parent_area_id IS NOT NULL)");
 
                     b.ToTable("facility_areas", "core", t =>
                         {
-                            t.HasCheckConstraint("CK_facility_areas_area_type", "[area_type] IN ('building', 'floor', 'zone', 'section')");
+                            t.HasCheckConstraint("CK_facility_areas_area_type", "area_type IN ('building', 'floor', 'zone', 'section')");
 
-                            t.HasCheckConstraint("CK_facility_areas_map_metadata_json", "ISJSON([map_metadata]) = 1");
-
-                            t.HasCheckConstraint("CK_facility_areas_no_self_parent", "[parent_area_id] IS NULL OR [parent_area_id] <> [id]");
+                            t.HasCheckConstraint("CK_facility_areas_no_self_parent", "parent_area_id IS NULL OR parent_area_id <> id");
                         });
                 });
 
@@ -958,7 +946,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<decimal>("BookingFee")
                         .HasColumnType("numeric(14, 2)")
@@ -966,9 +954,9 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<long?>("CreatedBy")
                         .HasColumnType("bigint")
@@ -1004,7 +992,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.HasIndex("FacilityId");
 
                     b.HasIndex(new[] { "CreatedBy" }, "facility_rates_created_by_idx")
-                        .HasFilter("([created_by] IS NOT NULL)");
+                        .HasFilter("(created_by IS NOT NULL)");
 
                     b.HasIndex(new[] { "UnitTypeId" }, "facility_rates_unit_type_id_idx");
 
@@ -1014,12 +1002,10 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                             t.HasTrigger("trg_facility_rates_validate_price_range");
 
-                            t.HasCheckConstraint("CK_facility_rates_amounts", "[monthly_rate] >= 0 AND [deposit_amount] >= 0 AND [booking_fee] >= 0");
+                            t.HasCheckConstraint("CK_facility_rates_amounts", "monthly_rate >= 0 AND deposit_amount >= 0 AND booking_fee >= 0");
 
-                            t.HasCheckConstraint("CK_facility_rates_dates", "[valid_to] IS NULL OR [valid_to] > [valid_from]");
+                            t.HasCheckConstraint("CK_facility_rates_dates", "valid_to IS NULL OR valid_to > valid_from");
                         });
-
-                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("SelfStorageSystem.Domain.Entities.FeeRule", b =>
@@ -1029,7 +1015,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<decimal?>("Amount")
                         .HasColumnType("numeric(14, 2)")
@@ -1038,27 +1024,27 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.Property<string>("CalculationMethod")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("calculation_method");
 
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("code");
 
                     b.Property<string>("Conditions")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("nvarchar(max)")
+                        .HasColumnType("jsonb")
                         .HasDefaultValue("{}")
                         .HasColumnName("conditions");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<long?>("CreatedBy")
                         .HasColumnType("bigint")
@@ -1071,16 +1057,16 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.Property<string>("FeeType")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("fee_type");
 
                     b.Property<int>("GraceDays")
-                        .HasColumnType("int")
+                        .HasColumnType("integer")
                         .HasColumnName("grace_days");
 
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("bit")
+                        .HasColumnType("boolean")
                         .HasDefaultValue(true)
                         .HasColumnName("is_active");
 
@@ -1100,10 +1086,10 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasName("PK__fee_rule__3213E83F5F89760E");
 
                     b.HasIndex(new[] { "CreatedBy" }, "fee_rules_created_by_idx")
-                        .HasFilter("([created_by] IS NOT NULL)");
+                        .HasFilter("(created_by IS NOT NULL)");
 
                     b.HasIndex(new[] { "FacilityId" }, "fee_rules_facility_id_idx")
-                        .HasFilter("([facility_id] IS NOT NULL)");
+                        .HasFilter("(facility_id IS NOT NULL)");
 
                     b.HasIndex(new[] { "FacilityId", "Code", "ValidFrom" }, "fee_rules_scope_code_start_uidx")
                         .IsUnique();
@@ -1112,24 +1098,20 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         {
                             t.HasTrigger("trg_fee_rule_no_overlap");
 
-                            t.HasCheckConstraint("CK_fee_rules_amount", "[amount] IS NULL OR [amount] >= 0");
+                            t.HasCheckConstraint("CK_fee_rules_amount", "amount IS NULL OR amount >= 0");
 
-                            t.HasCheckConstraint("CK_fee_rules_calculation_method", "[calculation_method] IN ('flat', 'percentage', 'per_day')");
+                            t.HasCheckConstraint("CK_fee_rules_calculation_method", "calculation_method IN ('flat', 'percentage', 'per_day')");
 
-                            t.HasCheckConstraint("CK_fee_rules_conditions_json", "ISJSON([conditions]) = 1");
+                            t.HasCheckConstraint("CK_fee_rules_dates", "valid_to IS NULL OR valid_to > valid_from");
 
-                            t.HasCheckConstraint("CK_fee_rules_dates", "[valid_to] IS NULL OR [valid_to] > [valid_from]");
+                            t.HasCheckConstraint("CK_fee_rules_fee_type", "fee_type IN ('late_fee', 'damage_fee', 'lost_key_fee', 'maintenance_fee', 'booking', 'booking_fee', 'tax', 'vat_tax', 'other')");
 
-                            t.HasCheckConstraint("CK_fee_rules_fee_type", "[fee_type] IN ('late_fee', 'damage_fee', 'lost_key_fee', 'maintenance_fee', 'booking', 'booking_fee', 'tax', 'vat_tax', 'other')");
+                            t.HasCheckConstraint("CK_fee_rules_grace_days", "grace_days >= 0");
 
-                            t.HasCheckConstraint("CK_fee_rules_grace_days", "[grace_days] >= 0");
+                            t.HasCheckConstraint("CK_fee_rules_method_value", "(calculation_method IN ('flat', 'per_day') AND amount IS NOT NULL) OR (calculation_method = 'percentage' AND rate_percent IS NOT NULL)");
 
-                            t.HasCheckConstraint("CK_fee_rules_method_value", "([calculation_method] IN ('flat', 'per_day') AND [amount] IS NOT NULL) OR ([calculation_method] = 'percentage' AND [rate_percent] IS NOT NULL)");
-
-                            t.HasCheckConstraint("CK_fee_rules_rate_percent", "[rate_percent] IS NULL OR ([rate_percent] > 0 AND [rate_percent] <= 1000)");
+                            t.HasCheckConstraint("CK_fee_rules_rate_percent", "rate_percent IS NULL OR (rate_percent > 0 AND rate_percent <= 1000)");
                         });
-
-                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("SelfStorageSystem.Domain.Entities.HandoverRecord", b =>
@@ -1139,7 +1121,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<long>("AgreementId")
                         .HasColumnType("bigint")
@@ -1147,17 +1129,17 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<string>("CustomerSignatureRef")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("customer_signature_ref");
 
                     b.Property<DateTimeOffset?>("CustomerSignedAt")
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("customer_signed_at");
 
                     b.Property<long>("HandledBy")
@@ -1167,7 +1149,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.Property<string>("HandoverType")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("handover_type");
 
                     b.Property<long>("InspectionId")
@@ -1176,16 +1158,16 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Notes")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("notes");
 
                     b.Property<string>("StaffSignatureRef")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("staff_signature_ref");
 
                     b.Property<DateTimeOffset?>("StaffSignedAt")
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("staff_signed_at");
 
                     b.Property<long>("UnitAllocationId")
@@ -1208,10 +1190,8 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         {
                             t.HasTrigger("trg_handover_records_validate_scope");
 
-                            t.HasCheckConstraint("CK_handover_records_type", "[handover_type] IN ('check_in', 'check_out', 'transfer')");
+                            t.HasCheckConstraint("CK_handover_records_type", "handover_type IN ('check_in', 'check_out', 'transfer')");
                         });
-
-                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("SelfStorageSystem.Domain.Entities.IdentityVerification", b =>
@@ -1221,16 +1201,16 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<string>("DocumentFingerprint")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("document_fingerprint");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("notes");
 
                     b.Property<long>("ReservationId")
@@ -1240,20 +1220,20 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.Property<string>("Result")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("result");
 
                     b.Property<string>("VerificationMethod")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("verification_method");
 
                     b.Property<DateTimeOffset>("VerifiedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("verified_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<long>("VerifiedBy")
                         .HasColumnType("bigint")
@@ -1269,9 +1249,9 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.ToTable("identity_verifications", "core", t =>
                         {
-                            t.HasCheckConstraint("CK_identity_verifications_method", "[verification_method] IN ('government_id', 'passport', 'digital_identity', 'manual')");
+                            t.HasCheckConstraint("CK_identity_verifications_method", "verification_method IN ('government_id', 'passport', 'digital_identity', 'manual')");
 
-                            t.HasCheckConstraint("CK_identity_verifications_result", "[result] IN ('verified', 'rejected')");
+                            t.HasCheckConstraint("CK_identity_verifications_result", "result IN ('verified', 'rejected')");
                         });
                 });
 
@@ -1282,7 +1262,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<long?>("AgreementId")
                         .HasColumnType("bigint")
@@ -1290,16 +1270,16 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<long>("FacilityId")
                         .HasColumnType("bigint")
                         .HasColumnName("facility_id");
 
                     b.Property<DateTimeOffset?>("InspectedAt")
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("inspected_at");
 
                     b.Property<long>("InspectedBy")
@@ -1309,12 +1289,12 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.Property<string>("InspectionType")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("inspection_type");
 
                     b.Property<string>("OverallCondition")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("overall_condition");
 
                     b.Property<long?>("ReservationId")
@@ -1325,7 +1305,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasDefaultValue("draft")
                         .HasColumnName("status");
 
@@ -1335,14 +1315,14 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Summary")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("summary");
 
                     b.HasKey("Id")
                         .HasName("PK__inspecti__3213E83F24198D74");
 
                     b.HasIndex(new[] { "AgreementId" }, "inspections_agreement_id_idx")
-                        .HasFilter("([agreement_id] IS NOT NULL)");
+                        .HasFilter("(agreement_id IS NOT NULL)");
 
                     b.HasIndex(new[] { "FacilityId", "InspectionType", "CreatedAt" }, "inspections_facility_type_date_idx")
                         .IsDescending(false, false, true);
@@ -1350,27 +1330,25 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.HasIndex(new[] { "InspectedBy" }, "inspections_inspected_by_idx");
 
                     b.HasIndex(new[] { "ReservationId" }, "inspections_reservation_id_idx")
-                        .HasFilter("([reservation_id] IS NOT NULL)");
+                        .HasFilter("(reservation_id IS NOT NULL)");
 
                     b.HasIndex(new[] { "StorageUnitId" }, "inspections_storage_unit_id_idx")
-                        .HasFilter("([storage_unit_id] IS NOT NULL)");
+                        .HasFilter("(storage_unit_id IS NOT NULL)");
 
                     b.ToTable("inspections", "core", t =>
                         {
                             t.HasTrigger("trg_inspections_validate_scope");
 
-                            t.HasCheckConstraint("CK_inspections_inspected_at", "([status] = 'draft' AND [inspected_at] IS NULL) OR ([status] <> 'draft' AND [inspected_at] IS NOT NULL)");
+                            t.HasCheckConstraint("CK_inspections_inspected_at", "(status = 'draft' AND inspected_at IS NULL) OR (status <> 'draft' AND inspected_at IS NOT NULL)");
 
-                            t.HasCheckConstraint("CK_inspections_overall_condition", "[overall_condition] IS NULL OR ([overall_condition] IN ('good', 'acceptable', 'damaged', 'unsafe'))");
+                            t.HasCheckConstraint("CK_inspections_overall_condition", "overall_condition IS NULL OR (overall_condition IN ('good', 'acceptable', 'damaged', 'unsafe'))");
 
-                            t.HasCheckConstraint("CK_inspections_status", "[status] IN ('draft', 'completed', 'failed')");
+                            t.HasCheckConstraint("CK_inspections_status", "status IN ('draft', 'completed', 'failed')");
 
-                            t.HasCheckConstraint("CK_inspections_type", "[inspection_type] IN ('check_in', 'check_out', 'transfer', 'security', 'fire_safety', 'routine', 'incident')");
+                            t.HasCheckConstraint("CK_inspections_type", "inspection_type IN ('check_in', 'check_out', 'transfer', 'security', 'fire_safety', 'routine', 'incident')");
 
-                            t.HasCheckConstraint("CK_inspections_unit_required", "[inspection_type] NOT IN ('check_in', 'check_out', 'transfer') OR [storage_unit_id] IS NOT NULL");
+                            t.HasCheckConstraint("CK_inspections_unit_required", "inspection_type NOT IN ('check_in', 'check_out', 'transfer') OR storage_unit_id IS NOT NULL");
                         });
-
-                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("SelfStorageSystem.Domain.Entities.InspectionItem", b =>
@@ -1380,7 +1358,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<decimal>("ChargeAmount")
                         .HasColumnType("numeric(14, 2)")
@@ -1389,7 +1367,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.Property<string>("Condition")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("condition");
 
                     b.Property<long>("InspectionId")
@@ -1399,17 +1377,17 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.Property<string>("ItemName")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("item_name");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("notes");
 
                     b.Property<string>("PhotoUrl")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("photo_url");
 
                     b.HasKey("Id")
@@ -1419,9 +1397,9 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.ToTable("inspection_items", "core", t =>
                         {
-                            t.HasCheckConstraint("CK_inspection_items_charge", "[charge_amount] >= 0");
+                            t.HasCheckConstraint("CK_inspection_items_charge", "charge_amount >= 0");
 
-                            t.HasCheckConstraint("CK_inspection_items_condition", "[condition] IN ('good', 'acceptable', 'damaged', 'missing', 'not_applicable')");
+                            t.HasCheckConstraint("CK_inspection_items_condition", "condition IN ('good', 'acceptable', 'damaged', 'missing', 'not_applicable')");
                         });
                 });
 
@@ -1432,51 +1410,51 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<string>("ErrorMessage")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("error_message");
 
                     b.Property<string>("EventType")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("event_type");
 
                     b.Property<string>("ExternalEventId")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("external_event_id");
 
                     b.Property<string>("Payload")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)")
+                        .HasColumnType("jsonb")
                         .HasColumnName("payload");
 
                     b.Property<DateTimeOffset?>("ProcessedAt")
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("processed_at");
 
                     b.Property<DateTimeOffset>("ReceivedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("received_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<string>("Source")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("source");
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasDefaultValue("received")
                         .HasColumnName("status");
 
@@ -1487,13 +1465,11 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.HasIndex(new[] { "ReceivedAt", "Id" }, "integration_events_processing_queue_idx")
-                        .HasFilter("([status] IN ('received', 'failed'))");
+                        .HasFilter("(status IN ('received', 'failed'))");
 
                     b.ToTable("integration_events", "core", t =>
                         {
-                            t.HasCheckConstraint("CK_integration_events_payload_json", "ISJSON([payload]) = 1");
-
-                            t.HasCheckConstraint("CK_integration_events_status", "[status] IN ('received', 'processed', 'failed', 'ignored')");
+                            t.HasCheckConstraint("CK_integration_events_status", "status IN ('received', 'processed', 'failed', 'ignored')");
                         });
                 });
 
@@ -1504,7 +1480,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<long?>("AgreementId")
                         .HasColumnType("bigint")
@@ -1512,21 +1488,21 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("BillingPeriod")
                         .HasMaxLength(64)
-                        .HasColumnType("nvarchar(64)")
+                        .HasColumnType("character varying(64)")
                         .HasColumnName("billing_period");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<string>("Currency")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(3)
                         .IsUnicode(false)
-                        .HasColumnType("char(3)")
+                        .HasColumnType("character(3)")
                         .HasDefaultValue("VND")
                         .HasColumnName("currency")
                         .IsFixedLength();
@@ -1546,7 +1522,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.Property<string>("InvoiceNo")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("invoice_no");
 
                     b.Property<DateOnly>("IssueDate")
@@ -1554,7 +1530,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnName("issue_date");
 
                     b.Property<DateTimeOffset?>("OpenedAt")
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("opened_at");
 
                     b.Property<decimal>("PaidAmount")
@@ -1569,7 +1545,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasDefaultValue("draft")
                         .HasColumnName("status");
 
@@ -1591,12 +1567,12 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<DateTimeOffset?>("VoidedAt")
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("voided_at");
 
                     b.HasKey("Id")
@@ -1607,22 +1583,22 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.HasIndex(new[] { "AgreementId", "BillingPeriod" }, "invoices_agreement_billing_period_uidx")
                         .IsUnique()
-                        .HasFilter("([agreement_id] IS NOT NULL AND [billing_period] IS NOT NULL AND [status]<>'voided')");
+                        .HasFilter("(agreement_id IS NOT NULL AND billing_period IS NOT NULL AND status<>'voided')");
 
                     b.HasIndex(new[] { "AgreementId" }, "invoices_agreement_id_idx")
-                        .HasFilter("([agreement_id] IS NOT NULL)");
+                        .HasFilter("(agreement_id IS NOT NULL)");
 
                     b.HasIndex(new[] { "CustomerId", "Status", "DueDate" }, "invoices_customer_status_due_idx");
 
                     b.HasIndex(new[] { "DueDate" }, "invoices_open_due_idx")
-                        .HasFilter("([status] IN ('open', 'partially_paid', 'overdue'))");
+                        .HasFilter("(status IN ('open', 'partially_paid', 'overdue'))");
 
                     b.HasIndex(new[] { "ReservationId" }, "invoices_reservation_id_idx")
-                        .HasFilter("([reservation_id] IS NOT NULL)");
+                        .HasFilter("(reservation_id IS NOT NULL)");
 
                     b.HasIndex(new[] { "TicketChargeProposalId" }, "invoices_ticket_charge_proposal_id_uidx")
                         .IsUnique()
-                        .HasFilter("([ticket_charge_proposal_id] IS NOT NULL)");
+                        .HasFilter("(ticket_charge_proposal_id IS NOT NULL)");
 
                     b.HasIndex(new[] { "Status", "TotalAmount", "PaidAmount" }, "ix_invoices_status_amounts");
 
@@ -1634,18 +1610,16 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                             t.HasTrigger("trg_invoices_validate_scope");
 
-                            t.HasCheckConstraint("CK_invoices_amounts", "[subtotal_amount] >= 0 AND [discount_amount] >= 0 AND [tax_amount] >= 0 AND [total_amount] >= 0 AND [paid_amount] >= 0 AND [paid_amount] <= [total_amount]");
+                            t.HasCheckConstraint("CK_invoices_amounts", "subtotal_amount >= 0 AND discount_amount >= 0 AND tax_amount >= 0 AND total_amount >= 0 AND paid_amount >= 0 AND paid_amount <= total_amount");
 
-                            t.HasCheckConstraint("CK_invoices_currency_upper", "[currency] = upper([currency])");
+                            t.HasCheckConstraint("CK_invoices_currency_upper", "currency = upper(currency)");
 
-                            t.HasCheckConstraint("CK_invoices_due_date", "[due_date] >= [issue_date]");
+                            t.HasCheckConstraint("CK_invoices_due_date", "due_date >= issue_date");
 
-                            t.HasCheckConstraint("CK_invoices_status", "[status] IN ('draft', 'open', 'partially_paid', 'paid', 'overdue', 'voided')");
+                            t.HasCheckConstraint("CK_invoices_status", "status IN ('draft', 'open', 'partially_paid', 'paid', 'overdue', 'voided')");
 
-                            t.HasCheckConstraint("CK_invoices_target_link", "(CASE WHEN [reservation_id] IS NULL THEN 0 ELSE 1 END + CASE WHEN [agreement_id] IS NULL THEN 0 ELSE 1 END + CASE WHEN [ticket_charge_proposal_id] IS NULL THEN 0 ELSE 1 END) >= 1");
+                            t.HasCheckConstraint("CK_invoices_target_link", "(CASE WHEN reservation_id IS NULL THEN 0 ELSE 1 END + CASE WHEN agreement_id IS NULL THEN 0 ELSE 1 END + CASE WHEN ticket_charge_proposal_id IS NULL THEN 0 ELSE 1 END) >= 1");
                         });
-
-                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("SelfStorageSystem.Domain.Entities.InvoiceLine", b =>
@@ -1655,12 +1629,12 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("description");
 
                     b.Property<long>("InvoiceId")
@@ -1671,18 +1645,18 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("numeric(14, 2)")
                         .HasColumnName("line_amount")
-                        .HasComputedColumnSql("(CONVERT([numeric](14,2),round([quantity]*[unit_price],(2))))", true);
+                        .HasComputedColumnSql("round(quantity * unit_price, 2)", true);
 
                     b.Property<string>("LineType")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("line_type");
 
                     b.Property<string>("Metadata")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("nvarchar(max)")
+                        .HasColumnType("jsonb")
                         .HasDefaultValue("{}")
                         .HasColumnName("metadata");
 
@@ -1707,16 +1681,12 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                             t.HasTrigger("trg_invoice_lines_refresh_totals");
 
-                            t.HasCheckConstraint("CK_invoice_lines_line_type", "[line_type] IN ('deposit', 'rent', 'renewal', 'late_fee', 'damage', 'maintenance', 'booking_fee', 'discount', 'penalty', 'service', 'fee', 'tax', 'other')");
+                            t.HasCheckConstraint("CK_invoice_lines_line_type", "line_type IN ('deposit', 'rent', 'renewal', 'late_fee', 'damage', 'maintenance', 'booking_fee', 'discount', 'penalty', 'service', 'fee', 'tax', 'other')");
 
-                            t.HasCheckConstraint("CK_invoice_lines_metadata_json", "ISJSON([metadata]) = 1");
+                            t.HasCheckConstraint("CK_invoice_lines_quantity", "quantity > 0");
 
-                            t.HasCheckConstraint("CK_invoice_lines_quantity", "[quantity] > 0");
-
-                            t.HasCheckConstraint("CK_invoice_lines_unit_price", "([line_type] = 'discount' AND [unit_price] <= 0) OR ([line_type] <> 'discount' AND [unit_price] >= 0)");
+                            t.HasCheckConstraint("CK_invoice_lines_unit_price", "(line_type = 'discount' AND unit_price <= 0) OR (line_type <> 'discount' AND unit_price >= 0)");
                         });
-
-                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("SelfStorageSystem.Domain.Entities.LoginHistory", b =>
@@ -1726,33 +1696,33 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<string>("AttemptedEmail")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("attempted_email");
 
                     b.Property<string>("IpAddress")
                         .HasMaxLength(45)
-                        .HasColumnType("nvarchar(45)")
+                        .HasColumnType("character varying(45)")
                         .HasColumnName("ip_address");
 
                     b.Property<DateTimeOffset>("OccurredAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("occurred_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<string>("Result")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("result");
 
                     b.Property<string>("UserAgent")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("user_agent");
 
                     b.Property<long?>("UserId")
@@ -1764,15 +1734,15 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.HasIndex(new[] { "AttemptedEmail", "OccurredAt" }, "login_history_email_occurred_idx")
                         .IsDescending(false, true)
-                        .HasFilter("([attempted_email] IS NOT NULL)");
+                        .HasFilter("(attempted_email IS NOT NULL)");
 
                     b.HasIndex(new[] { "UserId", "OccurredAt" }, "login_history_user_occurred_idx")
                         .IsDescending(false, true)
-                        .HasFilter("([user_id] IS NOT NULL)");
+                        .HasFilter("(user_id IS NOT NULL)");
 
                     b.ToTable("login_history", "core", t =>
                         {
-                            t.HasCheckConstraint("CK_login_history_result", "[result] IN ('succeeded', 'failed', 'locked', 'blocked')");
+                            t.HasCheckConstraint("CK_login_history_result", "result IN ('succeeded', 'failed', 'locked', 'blocked')");
                         });
                 });
 
@@ -1783,7 +1753,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<decimal?>("ActualCost")
                         .HasColumnType("numeric(14, 2)")
@@ -1795,24 +1765,24 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.Property<bool>("BlocksBooking")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("bit")
+                        .HasColumnType("boolean")
                         .HasDefaultValue(true)
                         .HasColumnName("blocks_booking");
 
                     b.Property<DateTimeOffset?>("CompletedAt")
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("completed_at");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("description");
 
                     b.Property<decimal?>("EstimatedCost")
@@ -1831,7 +1801,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasDefaultValue("normal")
                         .HasColumnName("priority");
 
@@ -1844,14 +1814,14 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnName("source_ticket_id");
 
                     b.Property<DateTimeOffset?>("StartedAt")
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("started_at");
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasDefaultValue("open")
                         .HasColumnName("status");
 
@@ -1862,14 +1832,14 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("title");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<long?>("VerifiedBy")
                         .HasColumnType("bigint")
@@ -1878,7 +1848,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.Property<string>("WorkOrderNo")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("work_order_no");
 
                     b.HasKey("Id")
@@ -1888,40 +1858,38 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.HasIndex(new[] { "AssignedEmployeeId" }, "maintenance_work_orders_assigned_employee_id_idx")
-                        .HasFilter("([assigned_employee_id] IS NOT NULL)");
+                        .HasFilter("(assigned_employee_id IS NOT NULL)");
 
                     b.HasIndex(new[] { "FacilityId", "Status", "Priority", "CreatedAt" }, "maintenance_work_orders_facility_queue_idx");
 
                     b.HasIndex(new[] { "OpenedBy" }, "maintenance_work_orders_opened_by_idx");
 
                     b.HasIndex(new[] { "SourceInspectionId" }, "maintenance_work_orders_source_inspection_id_idx")
-                        .HasFilter("([source_inspection_id] IS NOT NULL)");
+                        .HasFilter("(source_inspection_id IS NOT NULL)");
 
                     b.HasIndex(new[] { "SourceTicketId" }, "maintenance_work_orders_source_ticket_id_idx")
-                        .HasFilter("([source_ticket_id] IS NOT NULL)");
+                        .HasFilter("(source_ticket_id IS NOT NULL)");
 
                     b.HasIndex(new[] { "StorageUnitId", "Status" }, "maintenance_work_orders_storage_unit_id_idx")
-                        .HasFilter("([storage_unit_id] IS NOT NULL)");
+                        .HasFilter("(storage_unit_id IS NOT NULL)");
 
                     b.HasIndex(new[] { "VerifiedBy" }, "maintenance_work_orders_verified_by_idx")
-                        .HasFilter("([verified_by] IS NOT NULL)");
+                        .HasFilter("(verified_by IS NOT NULL)");
 
                     b.ToTable("maintenance_work_orders", "core", t =>
                         {
                             t.HasTrigger("trg_maintenance_work_orders_validate_scope");
 
-                            t.HasCheckConstraint("CK_maintenance_work_orders_completed", "([status] = 'completed' AND [completed_at] IS NOT NULL) OR [status] <> 'completed'");
+                            t.HasCheckConstraint("CK_maintenance_work_orders_completed", "(status = 'completed' AND completed_at IS NOT NULL) OR status <> 'completed'");
 
-                            t.HasCheckConstraint("CK_maintenance_work_orders_costs", "([estimated_cost] IS NULL OR [estimated_cost] >= 0) AND ([actual_cost] IS NULL OR [actual_cost] >= 0)");
+                            t.HasCheckConstraint("CK_maintenance_work_orders_costs", "(estimated_cost IS NULL OR estimated_cost >= 0) AND (actual_cost IS NULL OR actual_cost >= 0)");
 
-                            t.HasCheckConstraint("CK_maintenance_work_orders_priority", "[priority] IN ('low', 'normal', 'high', 'urgent')");
+                            t.HasCheckConstraint("CK_maintenance_work_orders_priority", "priority IN ('low', 'normal', 'high', 'urgent')");
 
-                            t.HasCheckConstraint("CK_maintenance_work_orders_status", "[status] IN ('open', 'assigned', 'in_progress', 'on_hold', 'awaiting_verification', 'completed', 'cancelled')");
+                            t.HasCheckConstraint("CK_maintenance_work_orders_status", "status IN ('open', 'assigned', 'in_progress', 'on_hold', 'awaiting_verification', 'completed', 'cancelled')");
 
-                            t.HasCheckConstraint("CK_maintenance_work_orders_times", "[completed_at] IS NULL OR ([started_at] IS NOT NULL AND [completed_at] >= [started_at])");
+                            t.HasCheckConstraint("CK_maintenance_work_orders_times", "completed_at IS NULL OR (started_at IS NOT NULL AND completed_at >= started_at)");
                         });
-
-                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("SelfStorageSystem.Domain.Entities.MoveOutRequest", b =>
@@ -1931,7 +1899,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<long>("AgreementId")
                         .HasColumnType("bigint")
@@ -1943,28 +1911,28 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("BankAccountHolder")
                         .HasMaxLength(128)
-                        .HasColumnType("nvarchar(128)")
+                        .HasColumnType("character varying(128)")
                         .HasColumnName("bank_account_holder");
 
                     b.Property<string>("BankAccountNo")
                         .HasMaxLength(64)
-                        .HasColumnType("nvarchar(64)")
+                        .HasColumnType("character varying(64)")
                         .HasColumnName("bank_account_no");
 
                     b.Property<string>("BankName")
                         .HasMaxLength(128)
-                        .HasColumnType("nvarchar(128)")
+                        .HasColumnType("character varying(128)")
                         .HasColumnName("bank_name");
 
                     b.Property<DateTimeOffset?>("BankSubmittedAt")
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("bank_submitted_at");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<decimal>("DamageDeductionAmount")
                         .ValueGeneratedOnAdd()
@@ -1973,7 +1941,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnName("damage_deduction_amount");
 
                     b.Property<DateTimeOffset?>("FinalizedAt")
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("finalized_at");
 
                     b.Property<decimal?>("NetRefundAmount")
@@ -1988,7 +1956,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Reason")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("reason");
 
                     b.Property<long>("RequestedBy")
@@ -2003,15 +1971,15 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasDefaultValue("requested")
                         .HasColumnName("status");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.HasKey("Id")
                         .HasName("PK__move_out__3213E83F18F51BD9");
@@ -2020,19 +1988,19 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .IsDescending(false, false, true);
 
                     b.HasIndex(new[] { "AppointmentId" }, "move_out_requests_appointment_id_idx")
-                        .HasFilter("([appointment_id] IS NOT NULL)");
+                        .HasFilter("(appointment_id IS NOT NULL)");
 
                     b.HasIndex(new[] { "AgreementId" }, "move_out_requests_one_open_uidx")
                         .IsUnique()
-                        .HasFilter("([status]<>'completed' AND [status]<>'cancelled')");
+                        .HasFilter("(status<>'completed' AND status<>'cancelled')");
 
                     b.HasIndex(new[] { "RequestedBy" }, "move_out_requests_requested_by_idx");
 
                     b.ToTable("move_out_requests", "core", t =>
                         {
-                            t.HasCheckConstraint("CK_move_out_requests_finalized_at", "([status] IN ('completed', 'cancelled') AND [finalized_at] IS NOT NULL) OR ([status] NOT IN ('completed', 'cancelled') AND [finalized_at] IS NULL)");
+                            t.HasCheckConstraint("CK_move_out_requests_finalized_at", "(status IN ('completed', 'cancelled') AND finalized_at IS NOT NULL) OR (status NOT IN ('completed', 'cancelled') AND finalized_at IS NULL)");
 
-                            t.HasCheckConstraint("CK_move_out_requests_status", "[status] IN ('requested', 'scheduled', 'in_progress', 'inspection_pending', 'settlement_pending', 'completed', 'cancelled')");
+                            t.HasCheckConstraint("CK_move_out_requests_status", "status IN ('requested', 'scheduled', 'in_progress', 'inspection_pending', 'settlement_pending', 'completed', 'cancelled')");
                         });
                 });
 
@@ -2043,7 +2011,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<short>("Attempts")
                         .HasColumnType("smallint")
@@ -2052,59 +2020,59 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.Property<string>("Channel")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("channel");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<string>("DeduplicationKey")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("deduplication_key");
 
                     b.Property<string>("LastError")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("last_error");
 
                     b.Property<string>("Payload")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("nvarchar(max)")
+                        .HasColumnType("jsonb")
                         .HasDefaultValue("{}")
                         .HasColumnName("payload");
 
                     b.Property<DateTimeOffset>("ScheduledAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("scheduled_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<DateTimeOffset?>("SentAt")
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("sent_at");
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasDefaultValue("pending")
                         .HasColumnName("status");
 
                     b.Property<string>("Subject")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("subject");
 
                     b.Property<string>("TemplateCode")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("template_code");
 
                     b.Property<long>("UserId")
@@ -2116,23 +2084,21 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.HasIndex(new[] { "DeduplicationKey" }, "notifications_deduplication_key_uidx")
                         .IsUnique()
-                        .HasFilter("([deduplication_key] IS NOT NULL)");
+                        .HasFilter("(deduplication_key IS NOT NULL)");
 
                     b.HasIndex(new[] { "ScheduledAt", "Id" }, "notifications_delivery_queue_idx")
-                        .HasFilter("([status] IN ('pending', 'failed'))");
+                        .HasFilter("(status IN ('pending', 'failed'))");
 
                     b.HasIndex(new[] { "UserId", "CreatedAt" }, "notifications_user_created_idx")
                         .IsDescending(false, true);
 
                     b.ToTable("notifications", "core", t =>
                         {
-                            t.HasCheckConstraint("CK_notifications_attempts", "[attempts] >= 0");
+                            t.HasCheckConstraint("CK_notifications_attempts", "attempts >= 0");
 
-                            t.HasCheckConstraint("CK_notifications_channel", "[channel] IN ('in_app', 'email', 'sms', 'push')");
+                            t.HasCheckConstraint("CK_notifications_channel", "channel IN ('in_app', 'email', 'sms', 'push')");
 
-                            t.HasCheckConstraint("CK_notifications_payload_json", "ISJSON([payload]) = 1");
-
-                            t.HasCheckConstraint("CK_notifications_status", "[status] IN ('pending', 'processing', 'sent', 'failed', 'cancelled')");
+                            t.HasCheckConstraint("CK_notifications_status", "status IN ('pending', 'processing', 'sent', 'failed', 'cancelled')");
                         });
                 });
 
@@ -2143,7 +2109,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<decimal>("Amount")
                         .HasColumnType("numeric(14, 2)")
@@ -2151,16 +2117,16 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<string>("Currency")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(3)
                         .IsUnicode(false)
-                        .HasColumnType("char(3)")
+                        .HasColumnType("character(3)")
                         .HasDefaultValue("VND")
                         .HasColumnName("currency")
                         .IsFixedLength();
@@ -2171,48 +2137,48 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("FailureReason")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("failure_reason");
 
                     b.Property<string>("IdempotencyKey")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("idempotency_key");
 
                     b.Property<string>("Metadata")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("nvarchar(max)")
+                        .HasColumnType("jsonb")
                         .HasDefaultValue("{}")
                         .HasColumnName("metadata");
 
                     b.Property<string>("Method")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("method");
 
                     b.Property<DateTimeOffset?>("PaidAt")
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("paid_at");
 
                     b.Property<string>("Provider")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("provider");
 
                     b.Property<string>("ProviderTransactionId")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("provider_transaction_id");
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasDefaultValue("initiated")
                         .HasColumnName("status");
 
@@ -2222,9 +2188,9 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.HasKey("Id")
                         .HasName("PK__payments__3213E83F1EE84ED7");
@@ -2239,7 +2205,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.HasIndex(new[] { "Provider", "ProviderTransactionId" }, "payments_provider_transaction_uidx")
                         .IsUnique()
-                        .HasFilter("([provider_transaction_id] IS NOT NULL)");
+                        .HasFilter("(provider_transaction_id IS NOT NULL)");
 
                     b.HasIndex(new[] { "TargetInvoiceId" }, "payments_target_invoice_id_idx");
 
@@ -2249,20 +2215,16 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                             t.HasTrigger("trg_payments_validate_target");
 
-                            t.HasCheckConstraint("CK_payments_amount", "[amount] > 0");
+                            t.HasCheckConstraint("CK_payments_amount", "amount > 0");
 
-                            t.HasCheckConstraint("CK_payments_currency_upper", "[currency] = upper([currency])");
+                            t.HasCheckConstraint("CK_payments_currency_upper", "currency = upper(currency)");
 
-                            t.HasCheckConstraint("CK_payments_metadata_json", "ISJSON([metadata]) = 1");
+                            t.HasCheckConstraint("CK_payments_method", "method IN ('cash', 'bank_transfer', 'credit_card', 'vnpay', 'payos', 'stripe', 'other')");
 
-                            t.HasCheckConstraint("CK_payments_method", "[method] IN ('cash', 'bank_transfer', 'credit_card', 'vnpay', 'payos', 'stripe', 'other')");
+                            t.HasCheckConstraint("CK_payments_paid_at", "(status = 'succeeded' AND paid_at IS NOT NULL) OR status <> 'succeeded'");
 
-                            t.HasCheckConstraint("CK_payments_paid_at", "([status] = 'succeeded' AND [paid_at] IS NOT NULL) OR [status] <> 'succeeded'");
-
-                            t.HasCheckConstraint("CK_payments_status", "[status] IN ('initiated', 'pending', 'succeeded', 'failed', 'cancelled', 'partially_refunded', 'refunded')");
+                            t.HasCheckConstraint("CK_payments_status", "status IN ('initiated', 'pending', 'succeeded', 'failed', 'cancelled', 'partially_refunded', 'refunded')");
                         });
-
-                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("SelfStorageSystem.Domain.Entities.PaymentAllocation", b =>
@@ -2281,9 +2243,9 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTimeOffset>("AllocatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("allocated_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.HasKey("PaymentId", "InvoiceId")
                         .HasName("PK__payment___6247163E1D5CC991");
@@ -2294,10 +2256,8 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         {
                             t.HasTrigger("trg_payment_allocation_guard");
 
-                            t.HasCheckConstraint("CK_payment_allocations_amount", "[allocated_amount] > 0");
+                            t.HasCheckConstraint("CK_payment_allocations_amount", "allocated_amount > 0");
                         });
-
-                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("SelfStorageSystem.Domain.Entities.PolicyVersion", b =>
@@ -2307,18 +2267,18 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<string>("Content")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)")
+                        .HasColumnType("jsonb")
                         .HasColumnName("content");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<long?>("CreatedBy")
                         .HasColumnType("bigint")
@@ -2327,7 +2287,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.Property<string>("PolicyType")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("policy_type");
 
                     b.Property<DateOnly>("ValidFrom")
@@ -2341,7 +2301,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.Property<string>("Version")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("version");
 
                     b.HasKey("Id")
@@ -2351,20 +2311,16 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.HasIndex(new[] { "CreatedBy" }, "policy_versions_created_by_idx")
-                        .HasFilter("([created_by] IS NOT NULL)");
+                        .HasFilter("(created_by IS NOT NULL)");
 
                     b.ToTable("policy_versions", "core", t =>
                         {
                             t.HasTrigger("trg_policy_version_no_overlap");
 
-                            t.HasCheckConstraint("CK_policy_versions_content_json", "ISJSON([content]) = 1");
+                            t.HasCheckConstraint("CK_policy_versions_dates", "valid_to IS NULL OR valid_to > valid_from");
 
-                            t.HasCheckConstraint("CK_policy_versions_dates", "[valid_to] IS NULL OR [valid_to] > [valid_from]");
-
-                            t.HasCheckConstraint("CK_policy_versions_policy_type", "[policy_type] IN ('rental_terms', 'deposit', 'cancellation', 'renewal', 'move_out', 'overdue')");
+                            t.HasCheckConstraint("CK_policy_versions_policy_type", "policy_type IN ('rental_terms', 'deposit', 'cancellation', 'renewal', 'move_out', 'overdue')");
                         });
-
-                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("SelfStorageSystem.Domain.Entities.PriceRange", b =>
@@ -2374,13 +2330,13 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<long?>("CreatedBy")
                         .HasColumnType("bigint")
@@ -2412,18 +2368,38 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.HasIndex("UnitTypeId");
 
                     b.HasIndex(new[] { "CreatedBy" }, "price_ranges_created_by_idx")
-                        .HasFilter("([created_by] IS NOT NULL)");
+                        .HasFilter("(created_by IS NOT NULL)");
 
                     b.ToTable("price_ranges", "core", t =>
                         {
                             t.HasTrigger("trg_price_range_no_overlap");
 
-                            t.HasCheckConstraint("CK_price_ranges_dates", "[valid_to] IS NULL OR [valid_to] > [valid_from]");
+                            t.HasCheckConstraint("CK_price_ranges_dates", "valid_to IS NULL OR valid_to > valid_from");
 
-                            t.HasCheckConstraint("CK_price_ranges_rates", "[min_monthly_rate] >= 0 AND [max_monthly_rate] >= [min_monthly_rate]");
+                            t.HasCheckConstraint("CK_price_ranges_rates", "min_monthly_rate >= 0 AND max_monthly_rate >= min_monthly_rate");
                         });
+                });
 
-                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            modelBuilder.Entity("SelfStorageSystem.Domain.Entities.PricingConfig", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<decimal>("PricePerSquareMeter")
+                        .HasColumnType("numeric")
+                        .HasColumnName("price_per_square_meter");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("pricing_configs", "core");
                 });
 
             modelBuilder.Entity("SelfStorageSystem.Domain.Entities.Promotion", b =>
@@ -2433,19 +2409,19 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("code");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<long?>("CreatedBy")
                         .HasColumnType("bigint")
@@ -2453,13 +2429,13 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Description")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("description");
 
                     b.Property<string>("DiscountType")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("discount_type");
 
                     b.Property<decimal>("DiscountValue")
@@ -2468,7 +2444,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("bit")
+                        .HasColumnType("boolean")
                         .HasDefaultValue(true)
                         .HasColumnName("is_active");
 
@@ -2479,23 +2455,23 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("name");
 
                     b.Property<int?>("PerCustomerLimit")
-                        .HasColumnType("int")
+                        .HasColumnType("integer")
                         .HasColumnName("per_customer_limit");
 
                     b.Property<int?>("UsageLimit")
-                        .HasColumnType("int")
+                        .HasColumnType("integer")
                         .HasColumnName("usage_limit");
 
                     b.Property<DateTimeOffset>("ValidFrom")
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("valid_from");
 
                     b.Property<DateTimeOffset>("ValidTo")
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("valid_to");
 
                     b.HasKey("Id")
@@ -2505,22 +2481,22 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.HasIndex(new[] { "ValidFrom", "ValidTo" }, "promotions_active_period_idx")
-                        .HasFilter("([is_active]=(1))");
+                        .HasFilter("(is_active = true)");
 
                     b.HasIndex(new[] { "CreatedBy" }, "promotions_created_by_idx")
-                        .HasFilter("([created_by] IS NOT NULL)");
+                        .HasFilter("(created_by IS NOT NULL)");
 
                     b.ToTable("promotions", "core", t =>
                         {
-                            t.HasCheckConstraint("CK_promotions_dates", "[valid_to] > [valid_from]");
+                            t.HasCheckConstraint("CK_promotions_dates", "valid_to > valid_from");
 
-                            t.HasCheckConstraint("CK_promotions_discount_type", "[discount_type] IN ('fixed', 'percentage', 'free_days')");
+                            t.HasCheckConstraint("CK_promotions_discount_type", "discount_type IN ('fixed', 'percentage', 'free_days')");
 
-                            t.HasCheckConstraint("CK_promotions_limits", "([usage_limit] IS NULL OR [usage_limit] > 0) AND ([per_customer_limit] IS NULL OR [per_customer_limit] > 0)");
+                            t.HasCheckConstraint("CK_promotions_limits", "(usage_limit IS NULL OR usage_limit > 0) AND (per_customer_limit IS NULL OR per_customer_limit > 0)");
 
-                            t.HasCheckConstraint("CK_promotions_percentage_cap", "[discount_type] <> 'percentage' OR [discount_value] <= 100");
+                            t.HasCheckConstraint("CK_promotions_percentage_cap", "discount_type <> 'percentage' OR discount_value <= 100");
 
-                            t.HasCheckConstraint("CK_promotions_values", "[discount_value] > 0 AND ([max_discount_amount] IS NULL OR [max_discount_amount] > 0)");
+                            t.HasCheckConstraint("CK_promotions_values", "discount_value > 0 AND (max_discount_amount IS NULL OR max_discount_amount > 0)");
                         });
                 });
 
@@ -2531,7 +2507,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<long>("CustomerId")
                         .HasColumnType("bigint")
@@ -2551,9 +2527,9 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTimeOffset>("RedeemedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("redeemed_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<long?>("ReservationId")
                         .HasColumnType("bigint")
@@ -2563,7 +2539,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasDefaultValue("reserved")
                         .HasColumnName("status");
 
@@ -2573,37 +2549,35 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.HasIndex(new[] { "CustomerId", "PromotionId", "Status" }, "promotion_redemptions_customer_idx");
 
                     b.HasIndex(new[] { "InvoiceId" }, "promotion_redemptions_invoice_id_idx")
-                        .HasFilter("([invoice_id] IS NOT NULL)");
+                        .HasFilter("(invoice_id IS NOT NULL)");
 
                     b.HasIndex(new[] { "InvoiceId" }, "promotion_redemptions_one_per_invoice_uidx")
                         .IsUnique()
-                        .HasFilter("([invoice_id] IS NOT NULL AND [status]<>'released')");
+                        .HasFilter("(invoice_id IS NOT NULL AND status<>'released')");
 
                     b.HasIndex(new[] { "ReservationId" }, "promotion_redemptions_one_per_reservation_uidx")
                         .IsUnique()
-                        .HasFilter("([reservation_id] IS NOT NULL AND [status]<>'released')");
+                        .HasFilter("(reservation_id IS NOT NULL AND status<>'released')");
 
                     b.HasIndex(new[] { "PromotionId", "Status", "RedeemedAt" }, "promotion_redemptions_promotion_idx");
 
                     b.HasIndex(new[] { "ReservationId" }, "promotion_redemptions_reservation_id_idx")
-                        .HasFilter("([reservation_id] IS NOT NULL)");
+                        .HasFilter("(reservation_id IS NOT NULL)");
 
                     b.HasIndex(new[] { "PromotionId", "ReservationId" }, "promotion_redemptions_reservation_uidx")
                         .IsUnique()
-                        .HasFilter("([reservation_id] IS NOT NULL AND [status]<>'released')");
+                        .HasFilter("(reservation_id IS NOT NULL AND status<>'released')");
 
                     b.ToTable("promotion_redemptions", "core", t =>
                         {
                             t.HasTrigger("trg_promotion_redemptions_validate_scope");
 
-                            t.HasCheckConstraint("CK_promotion_redemptions_amount", "[discount_amount] >= 0");
+                            t.HasCheckConstraint("CK_promotion_redemptions_amount", "discount_amount >= 0");
 
-                            t.HasCheckConstraint("CK_promotion_redemptions_status", "[status] IN ('reserved', 'applied', 'released')");
+                            t.HasCheckConstraint("CK_promotion_redemptions_status", "status IN ('reserved', 'applied', 'released')");
 
-                            t.HasCheckConstraint("CK_promotion_redemptions_target", "(CASE WHEN [reservation_id] IS NULL THEN 0 ELSE 1 END + CASE WHEN [invoice_id] IS NULL THEN 0 ELSE 1 END) >= 1");
+                            t.HasCheckConstraint("CK_promotion_redemptions_target", "(CASE WHEN reservation_id IS NULL THEN 0 ELSE 1 END + CASE WHEN invoice_id IS NULL THEN 0 ELSE 1 END) >= 1");
                         });
-
-                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("SelfStorageSystem.Domain.Entities.PromotionRule", b =>
@@ -2613,13 +2587,13 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<string>("Operator")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasDefaultValue("eq")
                         .HasColumnName("operator");
 
@@ -2630,12 +2604,12 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.Property<string>("RuleType")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("rule_type");
 
                     b.Property<string>("RuleValue")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)")
+                        .HasColumnType("text")
                         .HasColumnName("rule_value");
 
                     b.HasKey("Id")
@@ -2648,9 +2622,9 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.ToTable("promotion_rules", "core", t =>
                         {
-                            t.HasCheckConstraint("CK_promotion_rules_operator", "[operator] IN ('eq', 'gte', 'lte', 'in')");
+                            t.HasCheckConstraint("CK_promotion_rules_operator", "operator IN ('eq', 'gte', 'lte', 'in')");
 
-                            t.HasCheckConstraint("CK_promotion_rules_rule_type", "[rule_type] IN ('minimum_months', 'month', 'minimum_amount', 'facility', 'unit_type', 'new_customer')");
+                            t.HasCheckConstraint("CK_promotion_rules_rule_type", "rule_type IN ('minimum_months', 'month', 'minimum_amount', 'facility', 'unit_type', 'new_customer')");
                         });
                 });
 
@@ -2661,7 +2635,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<long?>("AgreementId")
                         .HasColumnType("bigint")
@@ -2673,16 +2647,16 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<string>("Currency")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(3)
                         .IsUnicode(false)
-                        .HasColumnType("char(3)")
+                        .HasColumnType("character(3)")
                         .HasDefaultValue("VND")
                         .HasColumnName("currency")
                         .IsFixedLength();
@@ -2690,7 +2664,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.Property<string>("IdempotencyKey")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("idempotency_key");
 
                     b.Property<long>("PaymentId")
@@ -2700,22 +2674,22 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.Property<string>("Provider")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("provider");
 
                     b.Property<string>("ProviderRefundId")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("provider_refund_id");
 
                     b.Property<string>("Reason")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("reason");
 
                     b.Property<DateTimeOffset?>("RefundedAt")
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("refunded_at");
 
                     b.Property<long?>("RequestedBy")
@@ -2726,15 +2700,15 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasDefaultValue("requested")
                         .HasColumnName("status");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.HasKey("Id")
                         .HasName("PK__refunds__3213E83F6C90B5ED");
@@ -2743,13 +2717,13 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.HasIndex(new[] { "AgreementId" }, "refunds_agreement_id_idx")
-                        .HasFilter("([agreement_id] IS NOT NULL)");
+                        .HasFilter("(agreement_id IS NOT NULL)");
 
                     b.HasIndex(new[] { "PaymentId" }, "refunds_payment_id_idx");
 
                     b.HasIndex(new[] { "Provider", "ProviderRefundId" }, "refunds_provider_refund_uidx")
                         .IsUnique()
-                        .HasFilter("([provider_refund_id] IS NOT NULL)");
+                        .HasFilter("(provider_refund_id IS NOT NULL)");
 
                     b.HasIndex(new[] { "RequestedBy" }, "refunds_requested_by_idx");
 
@@ -2757,16 +2731,14 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         {
                             t.HasTrigger("trg_refunds_guard");
 
-                            t.HasCheckConstraint("CK_refunds_amount", "[amount] > 0");
+                            t.HasCheckConstraint("CK_refunds_amount", "amount > 0");
 
-                            t.HasCheckConstraint("CK_refunds_currency_upper", "[currency] = upper([currency])");
+                            t.HasCheckConstraint("CK_refunds_currency_upper", "currency = upper(currency)");
 
-                            t.HasCheckConstraint("CK_refunds_refunded_at", "([status] IN ('succeeded', 'completed') AND [refunded_at] IS NOT NULL) OR [status] NOT IN ('succeeded', 'completed')");
+                            t.HasCheckConstraint("CK_refunds_refunded_at", "(status IN ('succeeded', 'completed') AND refunded_at IS NOT NULL) OR status NOT IN ('succeeded', 'completed')");
 
-                            t.HasCheckConstraint("CK_refunds_status", "[status] IN ('requested', 'pending', 'approved', 'processing', 'succeeded', 'completed', 'failed', 'rejected', 'pending_manager_payout', 'pending_counter_payout')");
+                            t.HasCheckConstraint("CK_refunds_status", "status IN ('requested', 'pending', 'approved', 'processing', 'succeeded', 'completed', 'failed', 'rejected', 'pending_manager_payout', 'pending_counter_payout')");
                         });
-
-                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("SelfStorageSystem.Domain.Entities.RefundApproval", b =>
@@ -2777,9 +2749,9 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTimeOffset>("DecidedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("decided_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<long>("DecidedBy")
                         .HasColumnType("bigint")
@@ -2788,12 +2760,12 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.Property<string>("Decision")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("decision");
 
                     b.Property<string>("Reason")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("reason");
 
                     b.HasKey("RefundId")
@@ -2803,7 +2775,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.ToTable("refund_approvals", "core", t =>
                         {
-                            t.HasCheckConstraint("CK_refund_approvals_decision", "[decision] IN ('approved', 'rejected')");
+                            t.HasCheckConstraint("CK_refund_approvals_decision", "decision IN ('approved', 'rejected')");
                         });
                 });
 
@@ -2814,7 +2786,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<DateOnly?>("ActualEndDate")
                         .HasColumnType("date")
@@ -2823,22 +2795,22 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.Property<string>("AgreementNo")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("agreement_no");
 
                     b.Property<DateTimeOffset?>("CheckedInAt")
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("checked_in_at");
 
                     b.Property<DateTimeOffset?>("CheckedOutAt")
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("checked_out_at");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<long>("CustomerId")
                         .HasColumnType("bigint")
@@ -2865,11 +2837,11 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnName("monthly_rate_snapshot");
 
                     b.Property<DateTimeOffset?>("NegativeDebtNotifiedAt")
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("negative_debt_notified_at");
 
                     b.Property<DateTimeOffset?>("OverdueBankReminderSentAt")
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("overdue_bank_reminder_sent_at");
 
                     b.Property<long>("PolicyVersionId")
@@ -2881,7 +2853,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnName("reservation_id");
 
                     b.Property<DateTimeOffset?>("SignedAt")
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("signed_at");
 
                     b.Property<DateOnly>("StartDate")
@@ -2892,15 +2864,15 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasDefaultValue("draft")
                         .HasColumnName("status");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.HasKey("Id")
                         .HasName("PK__rental_a__3213E83F74E7BFF0");
@@ -2926,16 +2898,14 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                             t.HasTrigger("trg_rental_agreements_validate_reservation");
 
-                            t.HasCheckConstraint("CK_rental_agreements_amounts", "[monthly_rate_snapshot] >= 0 AND [deposit_snapshot] >= 0");
+                            t.HasCheckConstraint("CK_rental_agreements_amounts", "monthly_rate_snapshot >= 0 AND deposit_snapshot >= 0");
 
-                            t.HasCheckConstraint("CK_rental_agreements_checkout", "([checked_out_at] IS NULL) OR ([checked_in_at] IS NOT NULL AND [checked_out_at] >= [checked_in_at])");
+                            t.HasCheckConstraint("CK_rental_agreements_checkout", "(checked_out_at IS NULL) OR (checked_in_at IS NOT NULL AND checked_out_at >= checked_in_at)");
 
-                            t.HasCheckConstraint("CK_rental_agreements_dates", "[end_date] > [start_date]");
+                            t.HasCheckConstraint("CK_rental_agreements_dates", "end_date > start_date");
 
-                            t.HasCheckConstraint("CK_rental_agreements_status", "[status] IN ('draft', 'scheduled', 'active', 'expiring_soon', 'extended', 'overdue', 'defaulted', 'move_out_scheduled', 'checkout_pending', 'expired', 'terminated', 'completed', 'closed', 'cancelled')");
+                            t.HasCheckConstraint("CK_rental_agreements_status", "status IN ('draft', 'scheduled', 'active', 'expiring_soon', 'extended', 'overdue', 'defaulted', 'move_out_scheduled', 'checkout_pending', 'expired', 'terminated', 'completed', 'closed', 'cancelled')");
                         });
-
-                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("SelfStorageSystem.Domain.Entities.RentalRenewal", b =>
@@ -2945,7 +2915,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<long>("AgreementId")
                         .HasColumnType("bigint")
@@ -2957,9 +2927,9 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<decimal?>("NewMonthlyRate")
                         .HasColumnType("numeric(14, 2)")
@@ -2982,7 +2952,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnName("requested_end_date");
 
                     b.Property<DateTimeOffset?>("ReviewedAt")
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("reviewed_at");
 
                     b.Property<long?>("ReviewedBy")
@@ -2993,7 +2963,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasDefaultValue("pending_payment")
                         .HasColumnName("status");
 
@@ -3005,20 +2975,20 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.HasIndex(new[] { "AgreementId" }, "rental_renewals_one_open_uidx")
                         .IsUnique()
-                        .HasFilter("([status] IN ('pending_payment', 'paid'))");
+                        .HasFilter("(status IN ('pending_payment', 'paid'))");
 
                     b.HasIndex(new[] { "RequestedBy" }, "rental_renewals_requested_by_idx");
 
                     b.HasIndex(new[] { "ReviewedBy" }, "rental_renewals_reviewed_by_idx")
-                        .HasFilter("([reviewed_by] IS NOT NULL)");
+                        .HasFilter("(reviewed_by IS NOT NULL)");
 
                     b.ToTable("rental_renewals", "core", t =>
                         {
-                            t.HasCheckConstraint("CK_rental_renewals_dates", "[requested_end_date] > [old_end_date] AND ([approved_end_date] IS NULL OR [approved_end_date] > [old_end_date])");
+                            t.HasCheckConstraint("CK_rental_renewals_dates", "requested_end_date > old_end_date AND (approved_end_date IS NULL OR approved_end_date > old_end_date)");
 
-                            t.HasCheckConstraint("CK_rental_renewals_rates", "[old_monthly_rate] >= 0 AND ([new_monthly_rate] IS NULL OR [new_monthly_rate] >= 0)");
+                            t.HasCheckConstraint("CK_rental_renewals_rates", "old_monthly_rate >= 0 AND (new_monthly_rate IS NULL OR new_monthly_rate >= 0)");
 
-                            t.HasCheckConstraint("CK_rental_renewals_status", "[status] IN ('pending_payment', 'paid', 'approved', 'rejected', 'cancelled')");
+                            t.HasCheckConstraint("CK_rental_renewals_status", "status IN ('pending_payment', 'paid', 'approved', 'rejected', 'cancelled')");
                         });
                 });
 
@@ -3029,7 +2999,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<decimal>("BookingFeeSnapshot")
                         .HasColumnType("numeric(14, 2)")
@@ -3037,22 +3007,22 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("CancellationReason")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("cancellation_reason");
 
                     b.Property<DateTimeOffset?>("CancelledAt")
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("cancelled_at");
 
                     b.Property<DateTimeOffset?>("ConfirmedAt")
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("confirmed_at");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<long>("CustomerId")
                         .HasColumnType("bigint")
@@ -3079,7 +3049,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnName("facility_rate_id");
 
                     b.Property<DateTimeOffset>("HoldUntil")
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("hold_until");
 
                     b.Property<decimal>("MonthlyRateSnapshot")
@@ -3093,7 +3063,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.Property<string>("ReservationCode")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("reservation_code");
 
                     b.Property<DateOnly>("StartDate")
@@ -3104,7 +3074,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasDefaultValue("pending")
                         .HasColumnName("status");
 
@@ -3114,9 +3084,9 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.HasKey("Id")
                         .HasName("PK__reservat__3213E83FB121B783");
@@ -3135,7 +3105,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.HasIndex(new[] { "FacilityId", "Status", "StartDate" }, "reservations_facility_status_start_idx");
 
                     b.HasIndex(new[] { "HoldUntil" }, "reservations_open_hold_idx")
-                        .HasFilter("([status] IN ('pending', 'awaiting_deposit'))");
+                        .HasFilter("(status IN ('pending', 'awaiting_deposit'))");
 
                     b.HasIndex(new[] { "UnitTypeId" }, "reservations_unit_type_id_idx");
 
@@ -3145,20 +3115,18 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                             t.HasTrigger("trg_reservations_validate_rate");
 
-                            t.HasCheckConstraint("CK_reservations_amounts", "[monthly_rate_snapshot] >= 0 AND [deposit_snapshot] >= 0 AND [booking_fee_snapshot] >= 0 AND [discount_snapshot] >= 0 AND [quoted_total] >= 0");
+                            t.HasCheckConstraint("CK_reservations_amounts", "monthly_rate_snapshot >= 0 AND deposit_snapshot >= 0 AND booking_fee_snapshot >= 0 AND discount_snapshot >= 0 AND quoted_total >= 0");
 
-                            t.HasCheckConstraint("CK_reservations_cancelled_at", "([status] = 'cancelled' AND [cancelled_at] IS NOT NULL) OR [status] <> 'cancelled'");
+                            t.HasCheckConstraint("CK_reservations_cancelled_at", "(status = 'cancelled' AND cancelled_at IS NOT NULL) OR status <> 'cancelled'");
 
-                            t.HasCheckConstraint("CK_reservations_dates", "[end_date] > [start_date]");
+                            t.HasCheckConstraint("CK_reservations_dates", "end_date > start_date");
 
-                            t.HasCheckConstraint("CK_reservations_status", "[status] IN ('pending', 'awaiting_deposit', 'confirmed', 'checked_in', 'converted', 'completed', 'no_show', 'cancelled', 'expired')");
+                            t.HasCheckConstraint("CK_reservations_status", "status IN ('pending', 'awaiting_deposit', 'confirmed', 'checked_in', 'converted', 'completed', 'no_show', 'cancelled', 'expired')");
 
-                            t.HasCheckConstraint("reservations_hold_max_15m_ck", "[hold_until] > [created_at] AND [hold_until] <= DATEADD(minute, 15, [created_at])");
+                            t.HasCheckConstraint("reservations_hold_max_15m_ck", "hold_until > created_at AND hold_until <= DATEADD(minute, 15, created_at)");
 
-                            t.HasCheckConstraint("reservations_rental_term_ck", "[end_date] >= DATEADD(month, 1, [start_date]) AND [end_date] <= DATEADD(month, 12, [start_date])");
+                            t.HasCheckConstraint("reservations_rental_term_ck", "end_date >= DATEADD(month, 1, start_date) AND end_date <= DATEADD(month, 12, start_date)");
                         });
-
-                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("SelfStorageSystem.Domain.Entities.Role", b =>
@@ -3168,23 +3136,23 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("smallint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<short>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<short>("Id"));
 
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("code");
 
                     b.Property<string>("Description")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("description");
 
                     b.Property<string>("DisplayName")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("display_name");
 
                     b.HasKey("Id")
@@ -3195,7 +3163,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.ToTable("roles", "core", t =>
                         {
-                            t.HasCheckConstraint("CK_roles_code", "[code] IN ('storage_customer', 'facility_staff', 'facility_manager', 'system_administrator')");
+                            t.HasCheckConstraint("CK_roles_code", "code IN ('storage_customer', 'facility_staff', 'facility_manager', 'system_administrator')");
                         });
                 });
 
@@ -3207,14 +3175,14 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Comment")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("comment");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<long>("CustomerId")
                         .HasColumnType("bigint")
@@ -3233,10 +3201,8 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         {
                             t.HasTrigger("trg_service_ratings_validate_scope");
 
-                            t.HasCheckConstraint("CK_service_ratings_score", "[score] BETWEEN 1 AND 5");
+                            t.HasCheckConstraint("CK_service_ratings_score", "score BETWEEN 1 AND 5");
                         });
-
-                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("SelfStorageSystem.Domain.Entities.ShiftAssignment", b =>
@@ -3250,24 +3216,24 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnName("employee_id");
 
                     b.Property<DateTimeOffset?>("CheckInAt")
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("check_in_at");
 
                     b.Property<DateTimeOffset?>("CheckOutAt")
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("check_out_at");
 
                     b.Property<string>("DutyRole")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("duty_role");
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasDefaultValue("scheduled")
                         .HasColumnName("status");
 
@@ -3280,14 +3246,12 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         {
                             t.HasTrigger("trg_shift_assignments_validate_scope");
 
-                            t.HasCheckConstraint("CK_shift_assignments_check_times", "[check_out_at] IS NULL OR ([check_in_at] IS NOT NULL AND [check_out_at] >= [check_in_at])");
+                            t.HasCheckConstraint("CK_shift_assignments_check_times", "check_out_at IS NULL OR (check_in_at IS NOT NULL AND check_out_at >= check_in_at)");
 
-                            t.HasCheckConstraint("CK_shift_assignments_duty_role", "[duty_role] IN ('staff', 'shift_lead', 'manager_on_call')");
+                            t.HasCheckConstraint("CK_shift_assignments_duty_role", "duty_role IN ('staff', 'shift_lead', 'manager_on_call')");
 
-                            t.HasCheckConstraint("CK_shift_assignments_status", "[status] IN ('scheduled', 'checked_in', 'checked_out', 'absent')");
+                            t.HasCheckConstraint("CK_shift_assignments_status", "status IN ('scheduled', 'checked_in', 'checked_out', 'absent')");
                         });
-
-                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("SelfStorageSystem.Domain.Entities.StaffFacilityAssignment", b =>
@@ -3297,7 +3261,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<long?>("AssignedBy")
                         .HasColumnType("bigint")
@@ -3306,21 +3270,21 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.Property<string>("AssignmentRole")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("assignment_role");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<long>("EmployeeId")
                         .HasColumnType("bigint")
                         .HasColumnName("employee_id");
 
                     b.Property<DateTimeOffset?>("EndsAt")
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("ends_at");
 
                     b.Property<long>("FacilityId")
@@ -3328,7 +3292,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnName("facility_id");
 
                     b.Property<DateTimeOffset>("StartsAt")
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("starts_at");
 
                     b.HasKey("Id")
@@ -3337,7 +3301,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.HasIndex(new[] { "EmployeeId", "FacilityId", "EndsAt" }, "ix_staff_facility_assignments_lookup");
 
                     b.HasIndex(new[] { "AssignedBy" }, "staff_facility_assignments_assigned_by_idx")
-                        .HasFilter("([assigned_by] IS NOT NULL)");
+                        .HasFilter("(assigned_by IS NOT NULL)");
 
                     b.HasIndex(new[] { "FacilityId", "AssignmentRole", "StartsAt", "EndsAt" }, "staff_facility_assignments_facility_idx");
 
@@ -3345,12 +3309,10 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         {
                             t.HasTrigger("trg_staff_facility_assignment_no_overlap");
 
-                            t.HasCheckConstraint("CK_staff_facility_assignments_period", "[ends_at] IS NULL OR [ends_at] > [starts_at]");
+                            t.HasCheckConstraint("CK_staff_facility_assignments_period", "ends_at IS NULL OR ends_at > starts_at");
 
-                            t.HasCheckConstraint("CK_staff_facility_assignments_role", "[assignment_role] IN ('facility_staff', 'facility_manager')");
+                            t.HasCheckConstraint("CK_staff_facility_assignments_role", "assignment_role IN ('facility_staff', 'facility_manager')");
                         });
-
-                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("SelfStorageSystem.Domain.Entities.StaffShift", b =>
@@ -3360,20 +3322,20 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<long>("CreatedBy")
                         .HasColumnType("bigint")
                         .HasColumnName("created_by");
 
                     b.Property<DateTimeOffset>("EndsAt")
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("ends_at");
 
                     b.Property<long>("FacilityId")
@@ -3383,18 +3345,18 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.Property<string>("ShiftName")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("shift_name");
 
                     b.Property<DateTimeOffset>("StartsAt")
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("starts_at");
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasDefaultValue("planned")
                         .HasColumnName("status");
 
@@ -3407,9 +3369,9 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.ToTable("staff_shifts", "core", t =>
                         {
-                            t.HasCheckConstraint("CK_staff_shifts_dates", "[ends_at] > [starts_at]");
+                            t.HasCheckConstraint("CK_staff_shifts_dates", "ends_at > starts_at");
 
-                            t.HasCheckConstraint("CK_staff_shifts_status", "[status] IN ('planned', 'open', 'completed', 'cancelled')");
+                            t.HasCheckConstraint("CK_staff_shifts_status", "status IN ('planned', 'open', 'completed', 'cancelled')");
                         });
                 });
 
@@ -3420,7 +3382,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<long?>("AssignedEmployeeId")
                         .HasColumnType("bigint")
@@ -3428,16 +3390,16 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<long>("CreatedBy")
                         .HasColumnType("bigint")
                         .HasColumnName("created_by");
 
                     b.Property<DateTimeOffset?>("DueAt")
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("due_at");
 
                     b.Property<long>("FacilityId")
@@ -3460,14 +3422,14 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasDefaultValue("todo")
                         .HasColumnName("status");
 
                     b.Property<string>("TaskType")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("task_type");
 
                     b.Property<long?>("TicketId")
@@ -3477,48 +3439,77 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.Property<string>("Title")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("title");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.HasKey("Id")
                         .HasName("PK__staff_ta__3213E83FFDB96EA1");
 
                     b.HasIndex(new[] { "AssignedEmployeeId", "Status", "DueAt" }, "staff_tasks_assigned_employee_id_idx")
-                        .HasFilter("([assigned_employee_id] IS NOT NULL)");
+                        .HasFilter("(assigned_employee_id IS NOT NULL)");
 
                     b.HasIndex(new[] { "CreatedBy" }, "staff_tasks_created_by_idx");
 
                     b.HasIndex(new[] { "FacilityId", "Status", "DueAt" }, "staff_tasks_facility_queue_idx");
 
                     b.HasIndex(new[] { "MaintenanceWorkOrderId" }, "staff_tasks_maintenance_id_idx")
-                        .HasFilter("([maintenance_work_order_id] IS NOT NULL)");
+                        .HasFilter("(maintenance_work_order_id IS NOT NULL)");
 
                     b.HasIndex(new[] { "ShiftId" }, "staff_tasks_shift_id_idx")
-                        .HasFilter("([shift_id] IS NOT NULL)");
+                        .HasFilter("(shift_id IS NOT NULL)");
 
                     b.HasIndex(new[] { "TicketId" }, "staff_tasks_ticket_id_idx")
-                        .HasFilter("([ticket_id] IS NOT NULL)");
+                        .HasFilter("(ticket_id IS NOT NULL)");
 
                     b.ToTable("staff_tasks", "core", t =>
                         {
                             t.HasTrigger("trg_staff_tasks_validate_scope");
 
-                            t.HasCheckConstraint("CK_staff_tasks_done_progress", "([status] = 'done' AND [progress_percent] = 100) OR [status] <> 'done'");
+                            t.HasCheckConstraint("CK_staff_tasks_done_progress", "(status = 'done' AND progress_percent = 100) OR status <> 'done'");
 
-                            t.HasCheckConstraint("CK_staff_tasks_progress", "[progress_percent] BETWEEN 0 AND 100");
+                            t.HasCheckConstraint("CK_staff_tasks_progress", "progress_percent BETWEEN 0 AND 100");
 
-                            t.HasCheckConstraint("CK_staff_tasks_status", "[status] IN ('todo', 'in_progress', 'blocked', 'done', 'cancelled')");
+                            t.HasCheckConstraint("CK_staff_tasks_status", "status IN ('todo', 'in_progress', 'blocked', 'done', 'cancelled')");
 
-                            t.HasCheckConstraint("CK_staff_tasks_task_type", "[task_type] IN ('check_in', 'check_out', 'inspection', 'maintenance', 'support', 'other')");
+                            t.HasCheckConstraint("CK_staff_tasks_task_type", "task_type IN ('check_in', 'check_out', 'inspection', 'maintenance', 'support', 'other')");
                         });
+                });
 
-                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
+            modelBuilder.Entity("SelfStorageSystem.Domain.Entities.StorageCategory", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("name");
+
+                    b.Property<decimal>("SurchargeAmount")
+                        .HasColumnType("numeric")
+                        .HasColumnName("surcharge_amount");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("storage_categories", "core");
                 });
 
             modelBuilder.Entity("SelfStorageSystem.Domain.Entities.StorageUnit", b =>
@@ -3528,17 +3519,45 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<long?>("AreaId")
                         .HasColumnType("bigint")
                         .HasColumnName("area_id");
 
+                    b.Property<decimal?>("BasePricePerSqm")
+                        .HasColumnType("numeric")
+                        .HasColumnName("base_price_per_sqm");
+
+                    b.Property<decimal?>("CategorySurcharge")
+                        .HasColumnType("numeric")
+                        .HasColumnName("category_surcharge");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<decimal?>("CustomAreaM2")
+                        .HasColumnType("numeric")
+                        .HasColumnName("custom_area_m2");
+
+                    b.Property<decimal?>("CustomHeightM")
+                        .HasColumnType("numeric")
+                        .HasColumnName("custom_height_m");
+
+                    b.Property<decimal?>("CustomLengthM")
+                        .HasColumnType("numeric")
+                        .HasColumnName("custom_length_m");
+
+                    b.Property<decimal?>("CustomMonthlyRate")
+                        .HasColumnType("numeric")
+                        .HasColumnName("custom_monthly_rate");
+
+                    b.Property<decimal?>("CustomWidthM")
+                        .HasColumnType("numeric")
+                        .HasColumnName("custom_width_m");
 
                     b.Property<long>("FacilityId")
                         .HasColumnType("bigint")
@@ -3546,18 +3565,38 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("FloorLabel")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("floor_label");
+
+                    b.Property<int?>("GridCol")
+                        .HasColumnType("integer")
+                        .HasColumnName("grid_col");
+
+                    b.Property<int>("GridColSpan")
+                        .HasColumnType("integer")
+                        .HasColumnName("grid_col_span");
+
+                    b.Property<int?>("GridRow")
+                        .HasColumnType("integer")
+                        .HasColumnName("grid_row");
+
+                    b.Property<int>("GridRowSpan")
+                        .HasColumnType("integer")
+                        .HasColumnName("grid_row_span");
+
+                    b.Property<string>("ImageUrl")
+                        .HasColumnType("text")
+                        .HasColumnName("image_url");
 
                     b.Property<bool>("IsListed")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("bit")
+                        .HasColumnType("boolean")
                         .HasDefaultValue(true)
                         .HasColumnName("is_listed");
 
                     b.Property<string>("Notes")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("notes");
 
                     b.Property<string>("PhysicalStatus")
@@ -3565,14 +3604,18 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasDefaultValue("available")
                         .HasColumnName("physical_status");
+
+                    b.Property<string>("StorageCategory")
+                        .HasColumnType("text")
+                        .HasColumnName("storage_category");
 
                     b.Property<string>("UnitCode")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("unit_code");
 
                     b.Property<long>("UnitTypeId")
@@ -3581,13 +3624,13 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<string>("ZoneLabel")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("zone_label");
 
                     b.HasKey("Id")
@@ -3603,10 +3646,10 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.HasIndex(new[] { "AreaId" }, "storage_units_area_id_idx")
-                        .HasFilter("([area_id] IS NOT NULL)");
+                        .HasFilter("(area_id IS NOT NULL)");
 
                     b.HasIndex(new[] { "FacilityId", "UnitTypeId", "PhysicalStatus" }, "storage_units_catalog_idx")
-                        .HasFilter("([is_listed]=(1))");
+                        .HasFilter("(is_listed = true)");
 
                     b.HasIndex(new[] { "UnitTypeId" }, "storage_units_unit_type_id_idx");
 
@@ -3616,10 +3659,8 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                             t.HasTrigger("trg_storage_units_validate_area");
 
-                            t.HasCheckConstraint("CK_storage_units_physical_status", "[physical_status] IN ('available', 'reserved', 'occupied', 'pending_inspection', 'cleaning', 'maintenance', 'damaged', 'out_of_service')");
+                            t.HasCheckConstraint("CK_storage_units_physical_status", "physical_status IN ('available', 'reserved', 'occupied', 'pending_inspection', 'cleaning', 'maintenance', 'damaged', 'out_of_service')");
                         });
-
-                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("SelfStorageSystem.Domain.Entities.StoredItem", b =>
@@ -3629,7 +3670,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<long>("AgreementId")
                         .HasColumnType("bigint")
@@ -3637,17 +3678,17 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("Category")
                         .HasMaxLength(100)
-                        .HasColumnType("nvarchar(100)")
+                        .HasColumnType("character varying(100)")
                         .HasColumnName("category");
 
                     b.Property<DateTimeOffset>("DeclaredAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("declared_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<string>("Description")
-                        .HasColumnType("nvarchar(max)")
+                        .HasColumnType("text")
                         .HasColumnName("description");
 
                     b.Property<decimal?>("EstimatedValue")
@@ -3657,22 +3698,22 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.Property<string>("ItemName")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("item_name");
 
                     b.Property<string>("LocationNote")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("location_note");
 
                     b.Property<string>("PhotoUrl")
                         .HasMaxLength(500)
-                        .HasColumnType("nvarchar(500)")
+                        .HasColumnType("character varying(500)")
                         .HasColumnName("photo_url");
 
                     b.Property<int>("Quantity")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
+                        .HasColumnType("integer")
                         .HasDefaultValue(1)
                         .HasColumnName("quantity");
 
@@ -3680,15 +3721,15 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(50)
-                        .HasColumnType("nvarchar(50)")
+                        .HasColumnType("character varying(50)")
                         .HasDefaultValue("standard")
                         .HasColumnName("risk_classification");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.HasKey("Id");
 
@@ -3696,9 +3737,9 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.ToTable("stored_items", "core", t =>
                         {
-                            t.HasCheckConstraint("CK_stored_items_estimated_value", "[estimated_value] IS NULL OR [estimated_value] >= 0");
+                            t.HasCheckConstraint("CK_stored_items_estimated_value", "estimated_value IS NULL OR estimated_value >= 0");
 
-                            t.HasCheckConstraint("CK_stored_items_quantity", "[quantity] > 0");
+                            t.HasCheckConstraint("CK_stored_items_quantity", "quantity > 0");
                         });
                 });
 
@@ -3709,7 +3750,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<long?>("AgreementId")
                         .HasColumnType("bigint")
@@ -3718,14 +3759,14 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.Property<string>("Category")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("category");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<long>("CustomerId")
                         .HasColumnType("bigint")
@@ -3734,7 +3775,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("description");
 
                     b.Property<long>("FacilityId")
@@ -3745,24 +3786,24 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasDefaultValue("normal")
                         .HasColumnName("priority");
 
                     b.Property<string>("Resolution")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("resolution");
 
                     b.Property<DateTimeOffset?>("ResolvedAt")
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("resolved_at");
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasDefaultValue("open")
                         .HasColumnName("status");
 
@@ -3773,20 +3814,20 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.Property<string>("Subject")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("subject");
 
                     b.Property<string>("TicketNo")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("ticket_no");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.HasKey("Id")
                         .HasName("PK__support___3213E83F1DA69E75");
@@ -3795,7 +3836,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.HasIndex(new[] { "AgreementId" }, "support_tickets_agreement_id_idx")
-                        .HasFilter("([agreement_id] IS NOT NULL)");
+                        .HasFilter("(agreement_id IS NOT NULL)");
 
                     b.HasIndex(new[] { "CustomerId", "CreatedAt" }, "support_tickets_customer_created_idx")
                         .IsDescending(false, true);
@@ -3803,26 +3844,24 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.HasIndex(new[] { "FacilityId", "Status", "Priority", "CreatedAt" }, "support_tickets_facility_queue_idx");
 
                     b.HasIndex(new[] { "StorageUnitId" }, "support_tickets_storage_unit_id_idx")
-                        .HasFilter("([storage_unit_id] IS NOT NULL)");
+                        .HasFilter("(storage_unit_id IS NOT NULL)");
 
                     b.ToTable("support_tickets", "core", t =>
                         {
                             t.HasTrigger("trg_support_tickets_validate_scope");
 
-                            t.HasCheckConstraint("CK_support_tickets_category", "[category] IN ('unit', 'access', 'payment', 'stored_item', 'maintenance', 'other')");
+                            t.HasCheckConstraint("CK_support_tickets_category", "category IN ('unit', 'access', 'payment', 'stored_item', 'maintenance', 'other')");
 
-                            t.HasCheckConstraint("CK_support_tickets_description_non_empty", "LTRIM(RTRIM([description])) <> ''");
+                            t.HasCheckConstraint("CK_support_tickets_description_non_empty", "btrim(description) <> ''");
 
-                            t.HasCheckConstraint("CK_support_tickets_priority", "[priority] IN ('low', 'normal', 'high', 'urgent')");
+                            t.HasCheckConstraint("CK_support_tickets_priority", "priority IN ('low', 'normal', 'high', 'urgent')");
 
-                            t.HasCheckConstraint("CK_support_tickets_resolved_consistency", "([status] IN ('resolved', 'closed') AND [resolved_at] IS NOT NULL AND [resolution] IS NOT NULL) OR [status] NOT IN ('resolved', 'closed')");
+                            t.HasCheckConstraint("CK_support_tickets_resolved_consistency", "(status IN ('resolved', 'closed') AND resolved_at IS NOT NULL AND resolution IS NOT NULL) OR status NOT IN ('resolved', 'closed')");
 
-                            t.HasCheckConstraint("CK_support_tickets_status", "[status] IN ('open', 'pending_manager_review', 'assigned', 'in_progress', 'waiting_for_customer', 'waiting_for_maintenance', 'severe_need_relocation', 'assessed', 'resolved', 'closed', 'cancelled')");
+                            t.HasCheckConstraint("CK_support_tickets_status", "status IN ('open', 'pending_manager_review', 'assigned', 'in_progress', 'waiting_for_customer', 'waiting_for_maintenance', 'severe_need_relocation', 'assessed', 'resolved', 'closed', 'cancelled')");
 
-                            t.HasCheckConstraint("CK_support_tickets_subject_non_empty", "LTRIM(RTRIM([subject])) <> ''");
+                            t.HasCheckConstraint("CK_support_tickets_subject_non_empty", "btrim(subject) <> ''");
                         });
-
-                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("SelfStorageSystem.Domain.Entities.TicketAssignment", b =>
@@ -3832,13 +3871,13 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<DateTimeOffset>("AssignedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("assigned_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<long?>("AssignedBy")
                         .HasColumnType("bigint")
@@ -3850,11 +3889,11 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.Property<string>("EndReason")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("end_reason");
 
                     b.Property<DateTimeOffset?>("EndedAt")
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("ended_at");
 
                     b.Property<long>("TicketId")
@@ -3865,13 +3904,13 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasName("PK__ticket_a__3213E83FD8FED18D");
 
                     b.HasIndex(new[] { "AssignedBy" }, "ticket_assignments_assigned_by_idx")
-                        .HasFilter("([assigned_by] IS NOT NULL)");
+                        .HasFilter("(assigned_by IS NOT NULL)");
 
                     b.HasIndex(new[] { "EmployeeId", "EndedAt" }, "ticket_assignments_employee_id_idx");
 
                     b.HasIndex(new[] { "TicketId" }, "ticket_assignments_one_active_uidx")
                         .IsUnique()
-                        .HasFilter("([ended_at] IS NULL)");
+                        .HasFilter("(ended_at IS NULL)");
 
                     b.HasIndex(new[] { "TicketId", "AssignedAt" }, "ticket_assignments_ticket_history_idx")
                         .IsDescending(false, true);
@@ -3880,10 +3919,8 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         {
                             t.HasTrigger("trg_ticket_assignments_validate_scope");
 
-                            t.HasCheckConstraint("CK_ticket_assignments_dates", "[ended_at] IS NULL OR [ended_at] >= [assigned_at]");
+                            t.HasCheckConstraint("CK_ticket_assignments_dates", "ended_at IS NULL OR ended_at >= assigned_at");
                         });
-
-                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("SelfStorageSystem.Domain.Entities.TicketAttachment", b =>
@@ -3893,18 +3930,18 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<string>("FileName")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("file_name");
 
                     b.Property<long>("FileSizeBytes")
@@ -3918,18 +3955,18 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.Property<string>("MimeType")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("mime_type");
 
                     b.Property<string>("ObjectUrl")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("object_url");
 
                     b.Property<string>("Sha256")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("sha256");
 
                     b.Property<long>("TicketId")
@@ -3946,7 +3983,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.HasIndex("MessageId", "TicketId");
 
                     b.HasIndex(new[] { "MessageId" }, "ticket_attachments_message_id_idx")
-                        .HasFilter("([message_id] IS NOT NULL)");
+                        .HasFilter("(message_id IS NOT NULL)");
 
                     b.HasIndex(new[] { "TicketId", "CreatedAt" }, "ticket_attachments_ticket_id_idx");
 
@@ -3954,9 +3991,9 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.ToTable("ticket_attachments", "core", t =>
                         {
-                            t.HasCheckConstraint("CK_ticket_attachments_non_empty", "LTRIM(RTRIM([file_name])) <> '' AND LTRIM(RTRIM([mime_type])) <> '' AND LTRIM(RTRIM([object_url])) <> ''");
+                            t.HasCheckConstraint("CK_ticket_attachments_non_empty", "btrim(file_name) <> '' AND btrim(mime_type) <> '' AND btrim(object_url) <> ''");
 
-                            t.HasCheckConstraint("CK_ticket_attachments_size", "[file_size_bytes] > 0");
+                            t.HasCheckConstraint("CK_ticket_attachments_size", "file_size_bytes > 0");
                         });
                 });
 
@@ -3968,9 +4005,9 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTimeOffset>("DecidedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("decided_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<long>("DecidedBy")
                         .HasColumnType("bigint")
@@ -3979,12 +4016,12 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.Property<string>("Decision")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("decision");
 
                     b.Property<string>("Reason")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("reason");
 
                     b.HasKey("ProposalId")
@@ -3994,7 +4031,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.ToTable("ticket_charge_approvals", "core", t =>
                         {
-                            t.HasCheckConstraint("CK_ticket_charge_approvals_decision", "[decision] IN ('approved', 'rejected')");
+                            t.HasCheckConstraint("CK_ticket_charge_approvals_decision", "decision IN ('approved', 'rejected')");
                         });
                 });
 
@@ -4005,7 +4042,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<decimal>("Amount")
                         .HasColumnType("numeric(14, 2)")
@@ -4013,14 +4050,14 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("description");
 
                     b.Property<long>("ProposedBy")
@@ -4031,7 +4068,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasDefaultValue("pending")
                         .HasColumnName("status");
 
@@ -4041,9 +4078,9 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.HasKey("Id")
                         .HasName("PK__ticket_c__3213E83F9CB5A852");
@@ -4055,9 +4092,9 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.ToTable("ticket_charge_proposals", "core", t =>
                         {
-                            t.HasCheckConstraint("CK_ticket_charge_proposals_amount", "[amount] > 0");
+                            t.HasCheckConstraint("CK_ticket_charge_proposals_amount", "amount > 0");
 
-                            t.HasCheckConstraint("CK_ticket_charge_proposals_status", "[status] IN ('pending', 'approved', 'rejected', 'invoiced', 'cancelled')");
+                            t.HasCheckConstraint("CK_ticket_charge_proposals_status", "status IN ('pending', 'approved', 'rejected', 'invoiced', 'cancelled')");
                         });
                 });
 
@@ -4068,7 +4105,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<long?>("AuthorUserId")
                         .HasColumnType("bigint")
@@ -4077,17 +4114,17 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.Property<string>("Body")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("body");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<bool>("IsInternal")
-                        .HasColumnType("bit")
+                        .HasColumnType("boolean")
                         .HasColumnName("is_internal");
 
                     b.Property<long>("TicketId")
@@ -4101,13 +4138,13 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.HasIndex(new[] { "AuthorUserId" }, "ticket_messages_author_user_id_idx")
-                        .HasFilter("([author_user_id] IS NOT NULL)");
+                        .HasFilter("(author_user_id IS NOT NULL)");
 
                     b.HasIndex(new[] { "TicketId", "CreatedAt" }, "ticket_messages_ticket_created_idx");
 
                     b.ToTable("ticket_messages", "core", t =>
                         {
-                            t.HasCheckConstraint("CK_ticket_messages_body_non_empty", "LTRIM(RTRIM([body])) <> ''");
+                            t.HasCheckConstraint("CK_ticket_messages_body_non_empty", "btrim(body) <> ''");
                         });
                 });
 
@@ -4118,7 +4155,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<long?>("AgreementId")
                         .HasColumnType("bigint")
@@ -4131,7 +4168,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.Property<string>("AllocationKind")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("allocation_kind");
 
                     b.Property<DateOnly>("AllocationStartDate")
@@ -4144,17 +4181,17 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<DateTimeOffset?>("EndedAt")
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("ended_at");
 
                     b.Property<string>("Reason")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("reason");
 
                     b.Property<long?>("ReservationId")
@@ -4165,7 +4202,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasDefaultValue("active")
                         .HasColumnName("status");
 
@@ -4177,17 +4214,17 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasName("PK__unit_all__3213E83F3E8D7AD4");
 
                     b.HasIndex(new[] { "AgreementId", "AllocationStartDate", "AllocationEndDate" }, "unit_allocations_agreement_period_idx")
-                        .HasFilter("([agreement_id] IS NOT NULL)");
+                        .HasFilter("(agreement_id IS NOT NULL)");
 
                     b.HasIndex(new[] { "AssignedBy" }, "unit_allocations_assigned_by_idx")
-                        .HasFilter("([assigned_by] IS NOT NULL)");
+                        .HasFilter("(assigned_by IS NOT NULL)");
 
                     b.HasIndex(new[] { "StorageUnitId", "Status", "AllocationStartDate", "AllocationEndDate" }, "unit_allocations_availability_idx")
-                        .HasFilter("([status]='active')");
+                        .HasFilter("(status='active')");
 
                     b.HasIndex(new[] { "ReservationId" }, "unit_allocations_one_active_reservation_uidx")
                         .IsUnique()
-                        .HasFilter("([status]='active' AND [reservation_id] IS NOT NULL)");
+                        .HasFilter("(status='active' AND reservation_id IS NOT NULL)");
 
                     b.HasIndex(new[] { "StorageUnitId", "AllocationStartDate", "AllocationEndDate" }, "unit_allocations_unit_period_idx");
 
@@ -4197,18 +4234,16 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                             t.HasTrigger("trg_unit_allocations_validate_scope");
 
-                            t.HasCheckConstraint("CK_unit_allocations_dates", "[allocation_end_date] > [allocation_start_date]");
+                            t.HasCheckConstraint("CK_unit_allocations_dates", "allocation_end_date > allocation_start_date");
 
-                            t.HasCheckConstraint("CK_unit_allocations_ended_at", "([status] = 'active' AND [ended_at] IS NULL) OR ([status] <> 'active' AND [ended_at] IS NOT NULL)");
+                            t.HasCheckConstraint("CK_unit_allocations_ended_at", "(status = 'active' AND ended_at IS NULL) OR (status <> 'active' AND ended_at IS NOT NULL)");
 
-                            t.HasCheckConstraint("CK_unit_allocations_kind", "[allocation_kind] IN ('reservation_hold', 'rental', 'transfer')");
+                            t.HasCheckConstraint("CK_unit_allocations_kind", "allocation_kind IN ('reservation_hold', 'rental', 'transfer')");
 
-                            t.HasCheckConstraint("CK_unit_allocations_status", "[status] IN ('active', 'consumed', 'released', 'expired')");
+                            t.HasCheckConstraint("CK_unit_allocations_status", "status IN ('active', 'consumed', 'released', 'expired')");
 
-                            t.HasCheckConstraint("CK_unit_allocations_xor_target", "(CASE WHEN [reservation_id] IS NULL THEN 0 ELSE 1 END + CASE WHEN [agreement_id] IS NULL THEN 0 ELSE 1 END) = 1");
+                            t.HasCheckConstraint("CK_unit_allocations_xor_target", "(CASE WHEN reservation_id IS NULL THEN 0 ELSE 1 END + CASE WHEN agreement_id IS NULL THEN 0 ELSE 1 END) = 1");
                         });
-
-                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("SelfStorageSystem.Domain.Entities.UnitMapPosition", b =>
@@ -4228,7 +4263,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.Property<string>("Metadata")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("nvarchar(max)")
+                        .HasColumnType("jsonb")
                         .HasDefaultValue("{}")
                         .HasColumnName("metadata");
 
@@ -4257,12 +4292,8 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         {
                             t.HasTrigger("trg_unit_map_positions_validate_scope");
 
-                            t.HasCheckConstraint("CK_unit_map_positions_dimensions", "[width] > 0 AND [height] > 0");
-
-                            t.HasCheckConstraint("CK_unit_map_positions_metadata_json", "ISJSON([metadata]) = 1");
+                            t.HasCheckConstraint("CK_unit_map_positions_dimensions", "width > 0 AND height > 0");
                         });
-
-                    b.HasAnnotation("SqlServer:UseSqlOutputClause", false);
                 });
 
             modelBuilder.Entity("SelfStorageSystem.Domain.Entities.UnitStatusHistory", b =>
@@ -4272,13 +4303,13 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<DateTimeOffset>("ChangedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("changed_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<long?>("ChangedBy")
                         .HasColumnType("bigint")
@@ -4287,17 +4318,17 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.Property<string>("NewStatus")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("new_status");
 
                     b.Property<string>("OldStatus")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("old_status");
 
                     b.Property<string>("Reason")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("reason");
 
                     b.Property<long>("StorageUnitId")
@@ -4308,7 +4339,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasName("PK__unit_sta__3213E83F20E95C47");
 
                     b.HasIndex(new[] { "ChangedBy" }, "unit_status_history_changed_by_idx")
-                        .HasFilter("([changed_by] IS NOT NULL)");
+                        .HasFilter("(changed_by IS NOT NULL)");
 
                     b.HasIndex(new[] { "StorageUnitId", "ChangedAt" }, "unit_status_history_unit_changed_idx")
                         .IsDescending(false, true);
@@ -4323,7 +4354,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<long>("AgreementId")
                         .HasColumnType("bigint")
@@ -4336,14 +4367,14 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnName("cleaning_fee");
 
                     b.Property<DateTimeOffset?>("CompletedAt")
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("completed_at");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<decimal>("CreditAmount")
                         .HasColumnType("decimal(18, 2)")
@@ -4376,7 +4407,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.Property<string>("Reason")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("reason");
 
                     b.Property<long>("RequestedBy")
@@ -4396,11 +4427,11 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnName("requested_unit_type_id");
 
                     b.Property<int>("RescheduleCount")
-                        .HasColumnType("int")
+                        .HasColumnType("integer")
                         .HasColumnName("reschedule_count");
 
                     b.Property<DateTimeOffset?>("ReviewedAt")
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("reviewed_at");
 
                     b.Property<long?>("ReviewedBy")
@@ -4411,7 +4442,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasDefaultValue("pending_payment")
                         .HasColumnName("status");
 
@@ -4431,7 +4462,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(32)
-                        .HasColumnType("nvarchar(32)")
+                        .HasColumnType("character varying(32)")
                         .HasDefaultValue("upgrade")
                         .HasColumnName("transfer_type");
 
@@ -4445,7 +4476,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.HasIndex(new[] { "AgreementId" }, "unit_transfer_requests_one_open_uidx")
                         .IsUnique()
-                        .HasFilter("([status] IN ('pending_payment', 'paid', 'moved_out_in_transit', 'pending', 'approved', 'scheduled'))");
+                        .HasFilter("(status IN ('pending_payment', 'paid', 'moved_out_in_transit', 'pending', 'approved', 'scheduled'))");
 
                     b.HasIndex(new[] { "RequestedBy" }, "unit_transfer_requests_requested_by_idx");
 
@@ -4454,19 +4485,19 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.HasIndex(new[] { "RequestedUnitTypeId" }, "unit_transfer_requests_requested_unit_type_id_idx");
 
                     b.HasIndex(new[] { "ReviewedBy" }, "unit_transfer_requests_reviewed_by_idx")
-                        .HasFilter("([reviewed_by] IS NOT NULL)");
+                        .HasFilter("(reviewed_by IS NOT NULL)");
 
                     b.HasIndex(new[] { "TargetInvoiceId" }, "unit_transfer_requests_target_invoice_id_idx")
-                        .HasFilter("([target_invoice_id] IS NOT NULL)");
+                        .HasFilter("(target_invoice_id IS NOT NULL)");
 
                     b.HasIndex(new[] { "ToUnitId" }, "unit_transfer_requests_to_unit_id_idx")
-                        .HasFilter("([to_unit_id] IS NOT NULL)");
+                        .HasFilter("(to_unit_id IS NOT NULL)");
 
                     b.ToTable("unit_transfer_requests", "core", t =>
                         {
-                            t.HasCheckConstraint("CK_unit_transfer_requests_status", "[status] IN ('pending_payment', 'paid', 'moved_out_in_transit', 'cancelled_overdue_move_out', 'pending', 'approved', 'scheduled', 'completed', 'rejected', 'cancelled')");
+                            t.HasCheckConstraint("CK_unit_transfer_requests_status", "status IN ('pending_payment', 'paid', 'moved_out_in_transit', 'cancelled_overdue_move_out', 'pending', 'approved', 'scheduled', 'completed', 'rejected', 'cancelled')");
 
-                            t.HasCheckConstraint("CK_unit_transfer_requests_type", "[transfer_type] IN ('upgrade', 'downgrade', 'same_tier', 'relocation')");
+                            t.HasCheckConstraint("CK_unit_transfer_requests_type", "transfer_type IN ('upgrade', 'downgrade', 'same_tier', 'relocation')");
                         });
                 });
 
@@ -4477,33 +4508,33 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<decimal?>("AreaM2")
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("numeric(10, 2)")
                         .HasColumnName("area_m2")
-                        .HasComputedColumnSql("(CONVERT([numeric](10,2),[width_m]*[length_m]))", true);
+                        .HasComputedColumnSql("round(width_m * length_m, 2)", true);
 
                     b.Property<bool>("ClimateControlled")
-                        .HasColumnType("bit")
+                        .HasColumnType("boolean")
                         .HasColumnName("climate_controlled");
 
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("code");
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<string>("Description")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("description");
 
                     b.Property<decimal>("HeightM")
@@ -4512,7 +4543,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("bit")
+                        .HasColumnType("boolean")
                         .HasDefaultValue(true)
                         .HasColumnName("is_active");
 
@@ -4527,20 +4558,20 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("name");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<decimal?>("VolumeM3")
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("numeric(12, 2)")
                         .HasColumnName("volume_m3")
-                        .HasComputedColumnSql("(CONVERT([numeric](12,2),([width_m]*[length_m])*[height_m]))", true);
+                        .HasComputedColumnSql("round(width_m * length_m * height_m, 2)", true);
 
                     b.Property<decimal>("WidthM")
                         .HasColumnType("numeric(8, 2)")
@@ -4554,9 +4585,9 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.ToTable("unit_types", "core", t =>
                         {
-                            t.HasCheckConstraint("CK_unit_types_dimensions", "[width_m] > 0 AND [length_m] > 0 AND [height_m] > 0");
+                            t.HasCheckConstraint("CK_unit_types_dimensions", "width_m > 0 AND length_m > 0 AND height_m > 0");
 
-                            t.HasCheckConstraint("CK_unit_types_max_weight", "[max_weight_kg] IS NULL OR [max_weight_kg] > 0");
+                            t.HasCheckConstraint("CK_unit_types_max_weight", "max_weight_kg IS NULL OR max_weight_kg > 0");
                         });
                 });
 
@@ -4567,48 +4598,48 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("id");
 
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<long>("Id"));
 
                     b.Property<DateTimeOffset>("CreatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("email");
 
                     b.Property<DateTimeOffset?>("LastLoginAt")
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("last_login_at");
 
                     b.Property<string>("PasswordHash")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("password_hash");
 
                     b.Property<string>("PhoneNumber")
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasColumnName("phone_number");
 
                     b.Property<string>("Status")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
                         .HasMaxLength(255)
-                        .HasColumnType("nvarchar(255)")
+                        .HasColumnType("character varying(255)")
                         .HasDefaultValue("active")
                         .HasColumnName("status");
 
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.HasKey("Id")
                         .HasName("PK__users__3213E83F69F02F0F");
@@ -4618,9 +4649,9 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.ToTable("users", "core", t =>
                         {
-                            t.HasCheckConstraint("CK_users_status", "[status] IN ('active', 'locked', 'disabled')");
+                            t.HasCheckConstraint("CK_users_status", "status IN ('active', 'locked', 'disabled')");
 
-                            t.HasCheckConstraint("users_email_normalized", "[email] = lower(LTRIM(RTRIM([email])))");
+                            t.HasCheckConstraint("users_email_normalized", "email = lower(btrim(email))");
                         });
                 });
 
@@ -4636,9 +4667,9 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
 
                     b.Property<DateTimeOffset>("GrantedAt")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("datetimeoffset")
+                        .HasColumnType("timestamp with time zone")
                         .HasColumnName("granted_at")
-                        .HasDefaultValueSql("(sysutcdatetime())");
+                        .HasDefaultValueSql("now()");
 
                     b.Property<long?>("GrantedBy")
                         .HasColumnType("bigint")
@@ -4648,7 +4679,7 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                         .HasName("PK__user_rol__6EDEA1530C21B709");
 
                     b.HasIndex(new[] { "GrantedBy" }, "user_roles_granted_by_idx")
-                        .HasFilter("([granted_by] IS NOT NULL)");
+                        .HasFilter("(granted_by IS NOT NULL)");
 
                     b.HasIndex(new[] { "RoleId", "UserId" }, "user_roles_role_id_idx");
 

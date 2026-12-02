@@ -780,7 +780,7 @@ public static class EnumDbMapper
     public static string ToSqlCheckInClause<TEnum>(string columnName) where TEnum : struct, Enum
     {
         var values = GetAllDbValues<TEnum>().Select(v => $"'{v}'");
-        return $"[{columnName}] IN ({string.Join(", ", values)})";
+        return $"{columnName} IN ({string.Join(", ", values)})";
     }
 
     private static string ToDbValueDynamic<TEnum>(TEnum value) where TEnum : struct, Enum => value switch

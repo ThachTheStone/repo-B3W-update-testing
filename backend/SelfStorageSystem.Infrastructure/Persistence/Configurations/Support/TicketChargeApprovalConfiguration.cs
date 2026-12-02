@@ -16,7 +16,7 @@ public sealed class TicketChargeApprovalConfiguration : IEntityTypeConfiguration
         entity.HasIndex(e => e.DecidedBy, "ticket_charge_approvals_decided_by_idx");
 
         entity.Property(e => e.ProposalId).ValueGeneratedNever().HasColumnName("proposal_id");
-        entity.Property(e => e.DecidedAt).HasDefaultValueSql("(sysutcdatetime())").HasColumnName("decided_at");
+        entity.Property(e => e.DecidedAt).HasDefaultValueSql("now()").HasColumnName("decided_at");
         entity.Property(e => e.DecidedBy).HasColumnName("decided_by");
         entity.Property(e => e.Decision).HasMaxLength(255).HasColumnName("decision");
         entity.Property(e => e.Reason).HasMaxLength(255).HasColumnName("reason");

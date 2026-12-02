@@ -11,16 +11,16 @@ public sealed class TicketAttachmentConfiguration : IEntityTypeConfiguration<Tic
         entity.HasKey(e => e.Id).HasName("PK__ticket_a__3213E83FEB7ACA3B");
         entity.ToTable("ticket_attachments", "core", tb =>
         {
-            tb.HasCheckConstraint("CK_ticket_attachments_size", "[file_size_bytes] > 0");
-            tb.HasCheckConstraint("CK_ticket_attachments_non_empty", "LTRIM(RTRIM([file_name])) <> '' AND LTRIM(RTRIM([mime_type])) <> '' AND LTRIM(RTRIM([object_url])) <> ''");
+            tb.HasCheckConstraint("CK_ticket_attachments_size", "file_size_bytes > 0");
+            tb.HasCheckConstraint("CK_ticket_attachments_non_empty", "btrim(file_name) <> '' AND btrim(mime_type) <> '' AND btrim(object_url) <> ''");
         });
 
-        entity.HasIndex(e => e.MessageId, "ticket_attachments_message_id_idx").HasFilter("([message_id] IS NOT NULL)");
+        entity.HasIndex(e => e.MessageId, "ticket_attachments_message_id_idx").HasFilter("(message_id IS NOT NULL)");
         entity.HasIndex(e => new { e.TicketId, e.CreatedAt }, "ticket_attachments_ticket_id_idx");
         entity.HasIndex(e => e.UploadedBy, "ticket_attachments_uploaded_by_idx");
 
         entity.Property(e => e.Id).HasColumnName("id");
-        entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())").HasColumnName("created_at");
+        entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
         entity.Property(e => e.FileName).HasMaxLength(255).HasColumnName("file_name");
         entity.Property(e => e.FileSizeBytes).HasColumnName("file_size_bytes");
         entity.Property(e => e.MessageId).HasColumnName("message_id");

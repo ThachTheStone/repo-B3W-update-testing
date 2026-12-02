@@ -15,7 +15,7 @@ public sealed class ShiftAssignmentConfiguration : IEntityTypeConfiguration<Shif
             tb.HasTrigger("trg_shift_assignments_validate_scope");
             tb.HasCheckConstraint("CK_shift_assignments_duty_role", EnumDbMapper.ToSqlCheckInClause<DutyRole>("duty_role"));
             tb.HasCheckConstraint("CK_shift_assignments_status", EnumDbMapper.ToSqlCheckInClause<ShiftAssignmentStatus>("status"));
-            tb.HasCheckConstraint("CK_shift_assignments_check_times", "[check_out_at] IS NULL OR ([check_in_at] IS NOT NULL AND [check_out_at] >= [check_in_at])");
+            tb.HasCheckConstraint("CK_shift_assignments_check_times", "check_out_at IS NULL OR (check_in_at IS NOT NULL AND check_out_at >= check_in_at)");
         });
 
         entity.HasIndex(e => new { e.EmployeeId, e.ShiftId }, "shift_assignments_employee_id_idx");
