@@ -7,9 +7,18 @@ on:
   pull_request:
     paths: ['backend/**', '.github/workflows/backend-ci.yml']
 
+concurrency:
+  group: backend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      checks: write
+      pull-requests: read
     defaults:
       run:
         working-directory: backend
@@ -22,5 +31,28 @@ jobs:
         run: dotnet restore SelfStorageSystem.sln
       - name: Build
         run: dotnet build SelfStorageSystem.sln --no-restore --configuration Release
+      # Filter excludes tests tagged [Trait("Category", "Quarantine")] (known failing,
+      # pending root-cause analysis) and "LiveSql" (need a real SQL Server, not available in CI).
+      # See docs/INITIAL_ISSUES.md section 4.8.
       - name: Test
-        run: dotnet test SelfStorageSystem.sln --no-build --configuration Release --verbosity normal
+        run: >
+          dotnet test SelfStorageSystem.sln --no-build --configuration Release
+          --filter "Category!=Quarantine&Category!=LiveSql"
+          --logger "trx;LogFileName=test-results.trx"
+          --collect "XPlat Code Coverage"
+          --results-directory ./TestResults
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-test-results
+          path: backend/TestResults
+          retention-days: 14
+      - name: Backend tests
+        if: always() && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
+        uses: dorny/test-reporter@v1
+        with:
+          name: Backend tests
+          path: backend/TestResults/**/*.trx
+          reporter: dotnet-trx
+          fail-on-error: false

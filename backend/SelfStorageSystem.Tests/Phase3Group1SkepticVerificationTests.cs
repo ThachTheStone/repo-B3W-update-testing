@@ -593,6 +593,8 @@ public sealed class SqlServerWebFactory(string connectionString) : WebApplicatio
     }
 }
 
+// LiveSql: needs a real SQL Server (Windows auth on localhost). Excluded from CI until the SQL Server job exists.
+[Trait("Category", "LiveSql")]
 public class Phase3Group1SqlServerEndToEndTests : IClassFixture<SqlServerCleanInstallFixture>
 {
     private readonly SqlServerCleanInstallFixture _fixture;

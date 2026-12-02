@@ -572,6 +572,8 @@ public class Phase3Group2Flow3And6HttpTests
     }
 }
 
+// LiveSql: needs a real SQL Server (Windows auth on localhost). Excluded from CI until the SQL Server job exists.
+[Trait("Category", "LiveSql")]
 public class Phase3Group2SqlServerEndToEndTests : IClassFixture<SqlServerCleanInstallFixture>
 {
     private readonly SqlServerCleanInstallFixture _fixture;
