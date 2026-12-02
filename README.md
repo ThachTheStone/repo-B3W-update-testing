@@ -1,63 +1,144 @@
 # SWP391 — Self Storage
 
-Monorepo gồm Backend (.NET 8 + SQL Server) và Frontend (React 19 + Vite + Tailwind CSS) của hệ thống Self Storage.
+**Hệ thống quản lý và cho thuê kho lưu trữ tự phục vụ** (Self-Storage Facility Rental and Management System), đồ án môn SWP391.
+
+Hệ thống phục vụ một công ty có nhiều cơ sở kho: khách xem kho trống và đặt thuê online, thanh toán qua VietQR, nhận kho tại quầy, mở cửa bằng PIN/QR. Nhân viên và quản lý vận hành cơ sở, còn quản trị viên quản lý tài khoản và phân quyền.
 
 > **Trước khi commit hoặc push**, đọc [WORKFLOW.md](WORKFLOW.md): quy trình làm việc giữa repo này (toàn bộ code) và repo nộp theo ngày `SWP_BL3W_FULL`.
 
-## Cấu trúc
+---
+
+## Mục lục
+
+1. [Tính năng](#tính-năng)
+2. [Vai trò người dùng](#vai-trò-người-dùng)
+3. [Kiến trúc và công nghệ](#kiến-trúc-và-công-nghệ)
+4. [Cấu trúc thư mục](#cấu-trúc-thư-mục)
+5. [Chạy dự án ở máy local](#chạy-dự-án-ở-máy-local)
+6. [Kiểm thử](#kiểm-thử)
+7. [Triển khai (deploy)](#triển-khai-deploy)
+8. [Cấu hình và bảo mật](#cấu-hình-và-bảo-mật)
+9. [Tài liệu](#tài-liệu)
+
+---
+
+## Tính năng
+
+Hệ thống được tổ chức theo 7 luồng nghiệp vụ (chi tiết trong [docs/SRS.md](docs/SRS.md#4-functional-requirements-by-flow)):
+
+| # | Luồng | Mức ưu tiên | Nội dung chính |
+|---|---|---|---|
+| 1 | Đặt thuê kho | Bắt buộc | Xem cơ sở, loại kho, giá và tình trạng trống; giữ chỗ có thời hạn; áp mã khuyến mãi; thanh toán cọc và tiền thuê qua SePay/VietQR |
+| 2 | Nhận kho và bàn giao | Bắt buộc | Đối chiếu khách và CCCD, check-in, cấp quyền truy cập (PIN 6 số, QR có hạn, thẻ, chìa khóa), biên bản bàn giao có ảnh |
+| 3 | Quản lý kho đang thuê | Bắt buộc | Khai báo hàng gửi, lịch sử ra/vào, yêu cầu đổi kho, trả kho (move-out), hoàn cọc |
+| 4 | Chính sách, phí và doanh thu | Bắt buộc | Bảng giá theo cơ sở, quy tắc phí, khuyến mãi, theo dõi doanh thu và tỷ lệ lấp đầy |
+| 5 | Quản lý cơ sở và nhân sự | Bắt buộc | Quản lý kho/khu vực/sơ đồ, phân công nhân viên, ca trực, kiểm tra kho, bảo trì |
+| 6 | Gia hạn và quá hạn | Nên có | Tự sinh hóa đơn gia hạn, nhắc thanh toán, xử lý nợ quá hạn và thanh lý |
+| 7 | Hỗ trợ và sự cố | Nên có | Ticket hỗ trợ, đề xuất phí phát sinh (hư hỏng, vệ sinh, mất chìa) có quản lý duyệt, hoàn tiền |
+
+Ngoài ra còn có đăng ký bằng OTP email, đăng nhập Google, thông báo thời gian thực qua SignalR, nhật ký audit và tác vụ nền tự chạy (hết hạn giữ chỗ, hết hạn yêu cầu đổi kho, gia hạn và quá hạn).
+
+**Ngoài phạm vi:** tích hợp khóa thông minh thật (phần mở cửa được mô phỏng), chi trả hoàn tiền tự động qua ngân hàng, dịch vụ vận chuyển và bảo hiểm.
+
+## Vai trò người dùng
+
+| Vai trò | Phạm vi dữ liệu | Việc chính |
+|---|---|---|
+| Storage Customer | Dữ liệu của chính mình | Thuê, thanh toán và sử dụng kho |
+| Facility Staff | Cơ sở được phân công | Check-in, bàn giao, kiểm tra kho, xử lý ticket tại quầy |
+| Facility Manager | Cơ sở được giao | Quản lý kho, hợp đồng, nhân viên, duyệt phí phát sinh và hoàn tiền |
+| Business Operations Manager | Toàn bộ cơ sở | Chính sách, bảng phí, báo cáo doanh thu |
+| System Administrator | Toàn hệ thống | Tài khoản, vai trò, phân quyền, audit log |
+
+Ma trận quyền chi tiết: [docs/SRS.md §10](docs/SRS.md#10-permission-matrix) và [docs/upstream/ROLES_AND_PERMISSIONS.md](docs/upstream/ROLES_AND_PERMISSIONS.md).
+
+## Kiến trúc và công nghệ
+
+```mermaid
+flowchart LR
+    U[Trình duyệt] --> FE[Frontend SPA<br/>React 19 + Vite]
+    FE -->|REST + JWT| API[Backend API<br/>ASP.NET Core 8]
+    FE <-->|SignalR| API
+    API --> DB[(PostgreSQL<br/>Supabase)]
+    API --> BG[Tác vụ nền]
+    API <-->|webhook| PAY[SePay / VietQR]
+    API --> MAIL[SMTP email]
+    API <--> GG[Google Sign-In]
+```
+
+| Phần | Công nghệ |
+|---|---|
+| Backend | .NET 8, ASP.NET Core Web API, Clean Architecture (Domain / Application / Contracts / Infrastructure / API), EF Core 8, FluentValidation, JWT, BCrypt, MailKit, SignalR, Swagger |
+| Database | PostgreSQL (Npgsql) trên nhánh `feat/postgres`, schema quản lý bằng EF Core migrations, 35 trigger nghiệp vụ viết bằng PL/pgSQL. Nhánh `main` vẫn dùng SQL Server cho tới khi chuyển đổi xong |
+| Frontend | React 19, Vite, Tailwind CSS 4, React Router 7, Axios, `@microsoft/signalr`, Framer Motion/GSAP, `html5-qrcode` (quét QR cho staff) |
+| Kiểm thử | xUnit, Moq, EF InMemory, `WebApplicationFactory` (HTTP integration), Testcontainers PostgreSQL, Playwright |
+| CI | GitHub Actions: [backend-ci.yml](.github/workflows/backend-ci.yml), [frontend-ci.yml](.github/workflows/frontend-ci.yml) |
+| Hạ tầng | Render (backend, Docker), Vercel (frontend), Supabase (PostgreSQL + Storage) |
+
+## Cấu trúc thư mục
 
 ```
-├── .github/          Issue/PR templates, CI (backend-ci.yml, frontend-ci.yml)
-├── backend/          .NET solution: SelfStorageSystem.sln
-│   ├── SelfStorageSystem/                 Web API host (Controllers, Hubs, Middlewares…)
-│   ├── SelfStorageSystem.Application/     Service interfaces, Settings, Validators, DTOs
-│   ├── SelfStorageSystem.Contracts/       Request/response DTOs của API
-│   ├── SelfStorageSystem.Domain/          Entities, Enums, Errors, Exceptions
-│   ├── SelfStorageSystem.Infrastructure/  EF Core, Services, BackgroundJobs
-│   └── SelfStorageSystem.Tests/           Unit + HTTP integration + E2E tests
-├── frontend/         React 19 + Vite ("vaultspace-fe")
-├── database/         SQL Server scripts
-├── docs/             SRS, ROADMAP, TESTING, BASELINE_VERIFICATION, INITIAL_ISSUES, TECH_STACK_ASSESSMENT, DEPLOY_PLAN, SUPABASE_MIGRATION_PLAN
+├── .github/          Issue/PR templates, CI workflows
+├── backend/          .NET solution: SelfStorageSystem.sln, Dockerfile
+│   ├── SelfStorageSystem/                 Web API host (Controllers, Hubs, Middlewares, Program.cs)
+│   ├── SelfStorageSystem.Application/     Interface service, Settings, Validators, DTO
+│   ├── SelfStorageSystem.Contracts/       DTO request/response của API
+│   ├── SelfStorageSystem.Domain/          Entity (~60 bảng), Enum, lỗi nghiệp vụ
+│   ├── SelfStorageSystem.Infrastructure/  EF Core (Persistence, Migrations), Services, BackgroundJobs
+│   └── SelfStorageSystem.Tests/           Unit, HTTP integration, Postgres integration, E2E
+├── frontend/         React 19 + Vite ("vaultspace-fe"), có vercel.json
+├── database/         Script SQL Server cũ (chỉ dùng cho nhánh main)
+├── docs/             SRS, ROADMAP, TESTING, DEPLOY_PLAN, SUPABASE_MIGRATION_PLAN…
 │   └── upstream/     API_CONTRACT, DB_SCHEMA, ROLES_AND_PERMISSIONS
 ├── scripts/          setup-local.ps1
-└── WORKFLOW.md       Quy trình làm việc với 2 repository (dành cho thành viên và AI agent)
+└── WORKFLOW.md       Quy trình làm việc với 2 repository
 ```
 
-## Yêu cầu
+## Chạy dự án ở máy local
 
-- Windows, Git, .NET SDK 8, SQL Server 2019+ đang chạy (cho phép tài khoản Windows hiện tại kết nối và tạo database).
-- Node.js 22.12+ cùng `npm`.
+### Yêu cầu
 
-## Backend
+- Git, .NET SDK 8, Node.js 22.12+ cùng `npm`.
+- PostgreSQL 16 (cài trực tiếp hoặc chạy bằng Docker).
+- Công cụ EF Core: `dotnet tool install --global dotnet-ef --version 8.*`.
 
-Chạy các lệnh dưới đây từ thư mục gốc repo.
+Các lệnh dưới đây chạy từ thư mục gốc repo, bằng PowerShell.
 
-Máy chưa có database `SelfStoragePRN222`:
+### 1. Database
+
+Tạo PostgreSQL local, ví dụ bằng Docker:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\setup-local.ps1 -InitializeDatabase
+docker run -d --name selfstorage-pg -p 5432:5432 `
+  -e POSTGRES_USER=app_user -e POSTGRES_PASSWORD=CHANGE_ME -e POSTGRES_DB=self_storage `
+  postgres:16
 ```
 
-(Nếu dùng SQL Express, thêm `-SqlServer '.\SQLEXPRESS'`.)
+### 2. Backend
 
-Máy đã có database sẵn (chỉ tạo `appsettings.json`, giữ nguyên DB):
+Tạo file cấu hình từ file mẫu, rồi sửa connection string, `JwtSettings.Secret` (chuỗi ngẫu nhiên, tối thiểu 32 ký tự) và `PaymentSettings.SePay.ApiKey`:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\setup-local.ps1
+Copy-Item .\backend\SelfStorageSystem\appsettings.example.json .\backend\SelfStorageSystem\appsettings.json
 ```
 
-Khởi chạy API:
+Tạo schema, nạp dữ liệu mẫu và khởi chạy API:
 
 ```powershell
 dotnet restore .\backend\SelfStorageSystem.sln
+dotnet ef database update --project .\backend\SelfStorageSystem.Infrastructure --startup-project .\backend\SelfStorageSystem
+dotnet run --project .\backend\SelfStorageSystem -- --seed     # nạp dữ liệu demo rồi thoát
 dotnet run --project .\backend\SelfStorageSystem --launch-profile http
 ```
 
 - API: `http://localhost:51283`
-- Swagger (Development): `http://localhost:51283/swagger`
-- Chạy unit/integration test: `dotnet test .\backend\SelfStorageSystem.sln`
+- Swagger: `http://localhost:51283/swagger`
+- SignalR hub: `/hubs/notifications`
+- Mật khẩu chung của tài khoản demo do seeder tạo: `Demo@123456` (xem email các tài khoản trong [DbSeeder.cs](backend/SelfStorageSystem.Infrastructure/Persistence/DbSeeder.cs)).
 
-## Frontend
+> [scripts/setup-local.ps1](scripts/setup-local.ps1) hiện vẫn sinh cấu hình cho SQL Server và chỉ dùng được trên nhánh `main`. Bản cho PostgreSQL đang được làm theo [SUPABASE_MIGRATION_PLAN.md](docs/SUPABASE_MIGRATION_PLAN.md).
+
+### 3. Frontend
 
 ```powershell
 cd frontend
@@ -66,14 +147,61 @@ npm ci
 npm run dev -- --host localhost --port 5173 --strictPort
 ```
 
-Mở trình duyệt tại `http://localhost:5173` (cổng `5173` khớp cấu hình CORS mặc định của Backend).
+Mở `http://localhost:5173`. Cổng `5173` khớp cấu hình CORS mặc định của backend.
 
-- Lint: `npm run lint`
-- Build production: `npm run build`
-- Deploy Vercel: đặt **Root Directory** là `frontend` (đã có `vercel.json` cho SPA routing) và cấu hình biến môi trường `VITE_API_URL` trỏ về URL Backend đã deploy.
+| Lệnh | Tác dụng |
+|---|---|
+| `npm run lint` | Kiểm tra code bằng oxlint |
+| `npm run build` | Build production |
+| `npm run preview` | Chạy thử bản build |
 
-## Lưu ý cấu hình & bảo mật
+## Kiểm thử
 
-- File `backend/SelfStorageSystem/appsettings.json` và `.env*` được `.gitignore` bỏ qua (chứa connection string, JWT secret, webhook key). Không commit secrets thật lên Git.
-- CORS mặc định trong [appsettings.example.json](backend/SelfStorageSystem/appsettings.example.json) cho phép `http://localhost:5173` và `http://127.0.0.1:5173`. Nếu deploy FE lên domain khác (như Vercel), bổ sung domain vào `CorsSettings.AllowedOrigins`.
-- Tài liệu kiểm thử và danh sách nghiệp vụ cần xử lý (`BR-01` → `BR-07`) xem tại [docs/ROADMAP.md](docs/ROADMAP.md) và [docs/TESTING.md](docs/TESTING.md).
+```powershell
+# Toàn bộ test như CI (bỏ test quarantine và test cần SQL Server thật)
+dotnet test .\backend\SelfStorageSystem.sln --filter "Category!=Quarantine&Category!=LiveSql"
+
+# Chỉ test trigger trên PostgreSQL thật (cần Docker đang chạy, Testcontainers tự tạo container)
+dotnet test .\backend\SelfStorageSystem.sln --filter "Category=PostgresIntegration"
+```
+
+| Nhóm test (`Trait Category`) | Ý nghĩa |
+|---|---|
+| (không gắn) | Unit test và HTTP integration test, chạy trên EF InMemory |
+| `PostgresIntegration` | Chạy migration và trigger trên PostgreSQL thật qua Testcontainers |
+| `Quarantine` | Đang lỗi, chờ tìm nguyên nhân. CI bỏ qua |
+| `LiveSql` | Cần SQL Server thật. CI bỏ qua |
+
+CI chạy khi push lên bất kỳ nhánh nào hoặc khi mở PR có thay đổi trong `backend/` hoặc `frontend/`. Kịch bản smoke test thủ công và mẫu báo lỗi nằm ở [docs/TESTING.md](docs/TESTING.md).
+
+## Triển khai (deploy)
+
+| Thành phần | Nơi host | Ghi chú |
+|---|---|---|
+| Backend | Render (Docker, gói trả phí, 1 instance) | Root Directory = `backend`, dùng [backend/Dockerfile](backend/Dockerfile). Chỉ chạy 1 bản vì tác vụ nền không có khóa phân tán |
+| Frontend | Vercel | Root Directory = `frontend`, đặt biến `VITE_API_URL` trỏ về URL backend |
+| Database | Supabase PostgreSQL, region Singapore | Dùng Session pooler (cổng 5432) với `SSL Mode=Require` |
+| Ảnh upload | Supabase Storage | Đang chuyển, hiện vẫn lưu ở ổ đĩa server |
+
+Lý do chọn, các phương án đã loại, biến môi trường và tiến độ từng phase: [docs/DEPLOY_PLAN.md](docs/DEPLOY_PLAN.md).
+
+## Cấu hình và bảo mật
+
+- `backend/SelfStorageSystem/appsettings.json` và các file `.env*` bị `.gitignore` bỏ qua vì chứa connection string, JWT secret và khóa webhook. **Không commit secret thật.**
+- Mặc định CORS chỉ cho phép `http://localhost:5173` và `http://127.0.0.1:5173`. Khi deploy frontend lên domain khác, thêm domain đó vào `CorsSettings.AllowedOrigins`.
+- Không đăng mật khẩu, JWT, API key, CCCD hoặc ảnh giấy tờ thật lên Issues/PR.
+- Múi giờ nghiệp vụ: `Asia/Ho_Chi_Minh` (UTC+7). Tiền tệ: VND.
+
+## Tài liệu
+
+| Tài liệu | Nội dung |
+|---|---|
+| [docs/SRS.md](docs/SRS.md) | Đặc tả yêu cầu: actor, use case, 7 luồng, business rule, state model, ma trận quyền |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | Lộ trình sửa nghiệp vụ BR-01 → BR-07 |
+| [docs/TESTING.md](docs/TESTING.md) | Hướng dẫn smoke test và mẫu báo lỗi |
+| [docs/DEPLOY_PLAN.md](docs/DEPLOY_PLAN.md) | Kế hoạch deploy Render + Vercel + Supabase |
+| [docs/SUPABASE_MIGRATION_PLAN.md](docs/SUPABASE_MIGRATION_PLAN.md) | Kế hoạch chuyển SQL Server sang PostgreSQL |
+| [docs/TECH_STACK_ASSESSMENT.md](docs/TECH_STACK_ASSESSMENT.md) | Đánh giá công nghệ đang dùng |
+| [docs/INITIAL_ISSUES.md](docs/INITIAL_ISSUES.md), [docs/BASELINE_VERIFICATION.md](docs/BASELINE_VERIFICATION.md) | Vấn đề tồn đọng và kết quả kiểm tra baseline |
+| [docs/upstream/](docs/upstream/) | Thiết kế gốc: API contract, DB schema, phân quyền |
+| [WORKFLOW.md](WORKFLOW.md) | Quy trình làm việc với 2 repository |
