@@ -12,7 +12,7 @@ public class Phase2DomainAndSchemaTests
     private static SelfStorageDbContext CreateSqlServerModelOnlyContext()
     {
         var options = new DbContextOptionsBuilder<SelfStorageDbContext>()
-            .UseSqlServer("Server=localhost;Database=Phase2ModelInspectionOnly;Trusted_Connection=True;TrustServerCertificate=True;")
+            .UseNpgsql("Host=localhost;Database=model_only")
             .Options;
         return new SelfStorageDbContext(options);
     }

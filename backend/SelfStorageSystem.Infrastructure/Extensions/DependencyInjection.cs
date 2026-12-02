@@ -21,7 +21,7 @@ public static class DependencyInjection
 
         services.AddDbContext<SelfStorageDbContext>(options =>
         {
-            options.UseSqlServer(connectionString, sqlOptions =>
+            options.UseNpgsql(connectionString, sqlOptions =>
             {
                 sqlOptions.MigrationsAssembly(typeof(SelfStorageDbContext).Assembly.FullName);
                 sqlOptions.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery);

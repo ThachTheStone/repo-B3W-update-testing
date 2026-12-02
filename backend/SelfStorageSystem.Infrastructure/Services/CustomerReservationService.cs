@@ -97,7 +97,7 @@ public class CustomerReservationService : ICustomerReservationService
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(nowOffset, tz).DateTime);
         var holdUntil = nowOffset.AddMinutes(Math.Clamp(_reservationSettings.HoldDurationMinutes, 1, 15));
 
-        IDbContextTransaction? transaction = _dbContext.Database.IsSqlServer()
+        IDbContextTransaction? transaction = _dbContext.Database.IsRelational()
             ? await _dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken)
             : null;
 
@@ -642,9 +642,9 @@ public class CustomerReservationService : ICustomerReservationService
     {
         if (request.StorageUnitId.HasValue)
         {
-            var selectedUnit = _dbContext.Database.IsSqlServer()
+            var selectedUnit = _dbContext.Database.IsRelational()
                 ? await _dbContext.StorageUnits
-                    .FromSqlInterpolated($"SELECT * FROM [core].[storage_units] WITH (UPDLOCK, ROWLOCK) WHERE id = {request.StorageUnitId.Value}")
+                    .FromSqlInterpolated($"SELECT * FROM core.storage_units WHERE id = {request.StorageUnitId.Value} FOR UPDATE")
                     .FirstOrDefaultAsync(ct)
                 : await _dbContext.StorageUnits.FirstOrDefaultAsync(u => u.Id == request.StorageUnitId.Value, ct);
 
@@ -684,34 +684,36 @@ public class CustomerReservationService : ICustomerReservationService
             return selectedUnit;
         }
 
-        if (_dbContext.Database.IsSqlServer())
+        if (_dbContext.Database.IsRelational())
         {
             var selected = await _dbContext.StorageUnits
                 .FromSqlInterpolated($"""
-                    SELECT TOP 1 su.*
-                    FROM [core].[storage_units] su WITH (UPDLOCK, ROWLOCK, READPAST)
+                    SELECT su.*
+                    FROM core.storage_units su
                     WHERE su.facility_id = {request.FacilityId}
                       AND su.unit_type_id = {request.UnitTypeId}
-                      AND su.is_listed = 1
+                      AND su.is_listed = true
                       AND (
                           su.physical_status = {StorageUnitStatusConstants.Available}
                           OR (
                               su.physical_status = {StorageUnitStatusConstants.Reserved}
                               AND EXISTS (
-                                  SELECT 1 FROM [core].[unit_allocations] any_ua
+                                  SELECT 1 FROM core.unit_allocations any_ua
                                   WHERE any_ua.storage_unit_id = su.id
                                     AND any_ua.status = {AllocationStatusConstants.Active}
                               )
                           )
                       )
                       AND NOT EXISTS (
-                          SELECT 1 FROM [core].[unit_allocations] ua
+                          SELECT 1 FROM core.unit_allocations ua
                           WHERE ua.storage_unit_id = su.id
                             AND ua.status = {AllocationStatusConstants.Active}
                             AND ua.allocation_start_date < {endDate}
                             AND ua.allocation_end_date > {request.StartDate}
                       )
                     ORDER BY CASE WHEN su.physical_status = {StorageUnitStatusConstants.Available} THEN 0 ELSE 1 END, su.id
+                    LIMIT 1
+                    FOR UPDATE OF su SKIP LOCKED
                     """)
                 .FirstOrDefaultAsync(ct);
 
@@ -857,7 +859,7 @@ public class CustomerReservationService : ICustomerReservationService
 
     private async Task<string> GenerateReservationCodeAsync(CancellationToken cancellationToken)
     {
-        if (_dbContext.Database.IsSqlServer())
+        if (_dbContext.Database.IsRelational())
         {
             try
             {
@@ -884,7 +886,7 @@ public class CustomerReservationService : ICustomerReservationService
 
     private async Task<string> GenerateInvoiceNoAsync(CancellationToken cancellationToken)
     {
-        if (_dbContext.Database.IsSqlServer())
+        if (_dbContext.Database.IsRelational())
         {
             try
             {

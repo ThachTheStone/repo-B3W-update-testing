@@ -19,8 +19,8 @@ public static class AuthConstants
 
 public static class DbSequenceConstants
 {
-    public const string ReservationCodeSeqQuery = "SELECT NEXT VALUE FOR core.reservation_code_seq";
-    public const string InvoiceNoSeqQuery = "SELECT NEXT VALUE FOR core.invoice_no_seq";
+    public const string ReservationCodeSeqQuery = "SELECT nextval('core.reservation_code_seq')";
+    public const string InvoiceNoSeqQuery = "SELECT nextval('core.invoice_no_seq')";
 }
 
 public static class ReservationDisplayStatusConstants

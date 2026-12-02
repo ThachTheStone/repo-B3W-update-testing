@@ -217,10 +217,10 @@ public partial class FacilityStaffService
                 throw AppException.FromError(StaffErrors.ReservationNotConfirmed);
 
             StorageUnit? newUnit;
-            if (_dbContext.Database.IsSqlServer())
+            if (_dbContext.Database.IsRelational())
             {
                 newUnit = await _dbContext.StorageUnits
-                    .FromSqlInterpolated($"SELECT * FROM [core].[storage_units] WITH (UPDLOCK, ROWLOCK) WHERE id = {request.StorageUnitId}")
+                    .FromSqlInterpolated($"SELECT * FROM core.storage_units WHERE id = {request.StorageUnitId} FOR UPDATE")
                     .FirstOrDefaultAsync(cancellationToken);
             }
             else
@@ -692,7 +692,7 @@ public partial class FacilityStaffService
             string.Equals(unit.PhysicalStatus, StorageUnitStatusConstants.Available, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(unit.PhysicalStatus, StorageUnitStatusConstants.Reserved, StringComparison.OrdinalIgnoreCase);
 
-        if (!allowedStatus || (_dbContext.Database.IsSqlServer() && !unit.IsListed))
+        if (!allowedStatus || (_dbContext.Database.IsRelational() && !unit.IsListed))
             throw AppException.FromError(StaffErrors.UnitNotAvailable);
 
         var currentHoldId = reservation.UnitAllocation?.Id ?? 0;

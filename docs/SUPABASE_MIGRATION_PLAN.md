@@ -78,7 +78,8 @@ Kết quả rà soát code ngày 02/12/2026:
 
 ### Giai đoạn 1 — Đổi provider EF Core (1 ngày)
 - [ ] Gỡ `Microsoft.EntityFrameworkCore.SqlServer`, thêm `Npgsql.EntityFrameworkCore.PostgreSQL` bản 8.0.x (khớp EF Core 8).
-- [ ] `UseSqlServer(...)` → `UseNpgsql(...)` ở 2 chỗ; giữ `UseQuerySplittingBehavior(SplitQuery)`; thêm `EnableRetryOnFailure()` vì DB ở xa.
+- [ ] `UseSqlServer(...)` → `UseNpgsql(...)` ở 2 chỗ; giữ `UseQuerySplittingBehavior(SplitQuery)`. **Không** thêm `EnableRetryOnFailure()`: code tự mở transaction bằng `BeginTransactionAsync` ở nhiều chỗ, và EF Core báo lỗi khi dùng chiến lược tự thử lại cùng transaction tự mở. Muốn tự thử lại thì phải bọc từng transaction trong `CreateExecutionStrategy().ExecuteAsync(...)` (làm ở GĐ4 cùng phần xử lý lỗi `40001`).
+- [ ] Đổi mọi `Database.IsSqlServer()` (~25 chỗ, nghĩa là "database thật, không phải InMemory") thành `Database.IsRelational()`. Vì vậy phần SQL thô của GĐ4 (khoá dòng, sequence) phải làm cùng lúc với GĐ1, nếu không SQL Server sẽ chạy trên Postgres và báo lỗi.
 - [ ] Connection string mẫu trong `appsettings.example.json`:
   ```
   Host=localhost;Port=5432;Database=self_storage;Username=app_user;Password=CHANGE_ME

@@ -151,9 +151,9 @@ public sealed class PricingEngine(
     {
         var invalidErr = throwConflictOnLimit ? ReservationErrors.PromotionInvalidOrExpired : CatalogErrors.InvalidVoucher;
 
-        Promotion? promotion = lockRow && db.Database.IsSqlServer()
+        Promotion? promotion = lockRow && db.Database.IsRelational()
             ? await db.Promotions
-                .FromSqlInterpolated($"SELECT * FROM [core].[promotions] WITH (UPDLOCK, ROWLOCK) WHERE code = {promoCode} AND is_active = 1")
+                .FromSqlInterpolated($"SELECT * FROM core.promotions WHERE code = {promoCode} AND is_active = true FOR UPDATE")
                 .Include(p => p.PromotionRules)
                 .FirstOrDefaultAsync(ct)
             : await db.Promotions

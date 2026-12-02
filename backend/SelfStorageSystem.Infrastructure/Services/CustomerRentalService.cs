@@ -1220,7 +1220,7 @@ public partial class CustomerRentalService : ICustomerRentalService
 
         Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction? transaction = null;
 
-        if (_dbContext.Database.IsSqlServer())
+        if (_dbContext.Database.IsRelational())
 
         {
 
@@ -1874,7 +1874,7 @@ public partial class CustomerRentalService : ICustomerRentalService
         }
 
         Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction? transaction = null;
-        if (_dbContext.Database.IsSqlServer())
+        if (_dbContext.Database.IsRelational())
         {
             transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
         }
@@ -1887,10 +1887,10 @@ public partial class CustomerRentalService : ICustomerRentalService
         try
         {
             StorageUnit? targetUnit = null;
-            if (_dbContext.Database.IsSqlServer())
+            if (_dbContext.Database.IsRelational())
             {
                 targetUnit = await _dbContext.StorageUnits
-                    .FromSqlInterpolated($"SELECT TOP 1 * FROM [core].[storage_units] WITH (UPDLOCK, ROWLOCK, READPAST) WHERE facility_id = {request.RequestedFacilityId} AND unit_type_id = {request.RequestedUnitTypeId} AND is_listed = 1 AND physical_status = {StorageUnitStatusConstants.Available}")
+                    .FromSqlInterpolated($"SELECT * FROM core.storage_units WHERE facility_id = {request.RequestedFacilityId} AND unit_type_id = {request.RequestedUnitTypeId} AND is_listed = true AND physical_status = {StorageUnitStatusConstants.Available} LIMIT 1 FOR UPDATE SKIP LOCKED")
                     .FirstOrDefaultAsync(cancellationToken);
             }
             else

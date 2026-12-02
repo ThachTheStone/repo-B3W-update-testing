@@ -378,7 +378,7 @@ public class CustomerPaymentService : ICustomerPaymentService
         {
             _logger.LogWarning(PaymentLogMessages.PartialPayment, payload.TransferAmount, remainingBalance, invoice.Id);
 
-            IDbContextTransaction? partialTx = _dbContext.Database.IsSqlServer()
+            IDbContextTransaction? partialTx = _dbContext.Database.IsRelational()
                 ? await _dbContext.Database.BeginTransactionAsync(cancellationToken)
                 : null;
             try
@@ -1140,7 +1140,7 @@ public class CustomerPaymentService : ICustomerPaymentService
             _logger.LogWarning(PaymentLogMessages.LatePaymentState,
                 reservation?.ReservationCode ?? invoice?.InvoiceNo, reservation?.Status ?? invoice?.Status);
 
-            IDbContextTransaction? lateTx = _dbContext.Database.IsSqlServer()
+            IDbContextTransaction? lateTx = _dbContext.Database.IsRelational()
                 ? await _dbContext.Database.BeginTransactionAsync(cancellationToken)
                 : null;
 
@@ -1205,7 +1205,7 @@ public class CustomerPaymentService : ICustomerPaymentService
             }
         }
 
-        IDbContextTransaction? transaction = _dbContext.Database.IsSqlServer()
+        IDbContextTransaction? transaction = _dbContext.Database.IsRelational()
             ? await _dbContext.Database.BeginTransactionAsync(cancellationToken)
             : null;
 

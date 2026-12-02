@@ -32,10 +32,10 @@ public sealed class SelfStorageDbContextFactory : IDesignTimeDbContextFactory<Se
         var configuration = configBuilder.Build();
 
         var connectionString = configuration.GetConnectionString("DefaultConnection")
-            ?? "Server=(localdb)\\MSSQLLocalDB;Database=SelfStoragePRN222_Migrations;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=true";
+            ?? "Host=localhost;Port=5432;Database=self_storage;Username=postgres;Password=postgres";
 
         var optionsBuilder = new DbContextOptionsBuilder<SelfStorageDbContext>();
-        optionsBuilder.UseSqlServer(connectionString, sql =>
+        optionsBuilder.UseNpgsql(connectionString, sql =>
         {
             sql.MigrationsAssembly(typeof(SelfStorageDbContext).Assembly.FullName);
             sql.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery);
