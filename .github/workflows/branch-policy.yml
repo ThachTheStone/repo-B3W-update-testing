@@ -1,0 +1,24 @@
+# Enforces the dev -> main release flow: PRs targeting main may only come
+# from 'dev' (regular release) or 'hotfix/*' (urgent fixes).
+name: Branch policy
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited]
+
+jobs:
+  source-branch:
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Check source branch
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          if [ "$HEAD_REF" = "dev" ] || [[ "$HEAD_REF" == hotfix/* ]]; then
+            echo "OK: '$HEAD_REF' may target main."
+          else
+            echo "::error::PRs into main must come from 'dev' or 'hotfix/*' (got: $HEAD_REF)"
+            exit 1
+          fi
