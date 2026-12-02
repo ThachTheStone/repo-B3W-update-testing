@@ -88,7 +88,7 @@ Phân công giả định có 3 người phụ trách hạ tầng (A, B, C). Cá
 
 - [ ] GĐ6: thêm service `postgres:16` vào `.github/workflows/backend-ci.yml`, chạy toàn bộ test.
 - [ ] Test tay Flow 1–7 theo [TESTING.md](TESTING.md) với các tài khoản test.
-- [ ] GĐ7: chạy migration và seed lên Supabase, merge `feat/postgres` vào `main`.
+- [ ] GĐ7: chạy migration và seed lên Supabase staging trước, merge `feat/postgres` vào `dev`, test trên staging, rồi release `dev` → `main` và chạy migration lên Supabase production.
 - [ ] Cấu hình dịch vụ bên ngoài:
   - Webhook SePay trỏ về `https://<service>.onrender.com/api/v1/webhooks/...`
   - Google Cloud Console: thêm origin của Render và Vercel
@@ -99,8 +99,9 @@ Phân công giả định có 3 người phụ trách hạ tầng (A, B, C). Cá
 
 ## Phase 4: Làm tính năng (13–19/12), cả nhóm
 
-- [ ] Code các tính năng còn lại trên `main`. Mỗi lần merge, Render và Vercel tự deploy.
-- [ ] Kiểm tra trên môi trường thật mỗi ngày, không chỉ trên máy local.
+- [ ] Code các tính năng còn lại trên nhánh `feature/*`, mở PR vào `dev`. Mỗi lần merge, staging tự deploy.
+- [ ] Tester kiểm tra trên staging mỗi ngày, không chỉ trên máy local.
+- [ ] Release `dev` → `main` ít nhất mỗi tuần một lần (xem [Nhánh và môi trường](#nhánh-và-môi-trường)).
 
 ## Phase 5: Ổn định và chuẩn bị demo (20–23/12)
 
@@ -109,6 +110,50 @@ Phân công giả định có 3 người phụ trách hạ tầng (A, B, C). Cá
 - [ ] Kiểm tra Supabase không bị tạm dừng (gói free tự dừng sau khoảng 1 tuần không hoạt động) và gói Render còn hạn.
 - [ ] Sao lưu database trước ngày demo.
 - [ ] Cập nhật `README.md` và [SRS.md](SRS.md) (mục database).
+
+---
+
+## Nhánh và môi trường
+
+```
+feature/xxx ──PR (squash)──► dev ──PR release (merge commit)──► main
+                              │                                   │
+                              ▼                                   ▼
+                          STAGING                            PRODUCTION
+                  Render service "-staging"            Render service chính
+                  Vercel domain nhánh dev              Vercel Production
+                  Supabase project staging             Supabase project chính
+```
+
+| | `dev` (staging) | `main` (production) |
+|---|---|---|
+| Push thẳng, force push, xóa nhánh | Bị chặn | Bị chặn |
+| PR vào từ | `feature/*`, `fix/*`, ... | **Chỉ `dev` hoặc `hotfix/*`** (check `source-branch`) |
+| Approval | 1 | 1, nên là Tester |
+| Check bắt buộc | `build-test`, `lint-build` | `build-test`, `lint-build`, `source-branch`; nhánh phải cập nhật với `main` |
+| Kiểu merge | Squash | Merge commit (không squash, để `dev` và `main` không lệch lịch sử) |
+
+Rule được cấu hình bằng GitHub Rulesets (Settings → Rules → Rulesets): `protect-dev` và `protect-main`. Admin repo có quyền bypass **chỉ qua PR** để xử lý sự cố; không ai push thẳng được.
+
+### Quy trình
+
+1. Tách `feature/<tên>` từ `dev`, mở PR vào `dev`. CI xanh và có 1 approval thì squash merge. Staging tự deploy.
+2. Tester test trên staging (test case, Playwright E2E trỏ vào URL staging).
+3. **Release:** mở PR `dev` → `main`, tiêu đề `Release YYYY-MM-DD`. Tester approve khi staging đã pass, merge bằng **merge commit**. Production tự deploy.
+4. **Hotfix:** tách `hotfix/<tên>` từ `main`, PR vào `main`. Merge xong thì **mở ngay PR `main` → `dev`** để đưa bản sửa về `dev`, nếu không lỗi sẽ quay lại ở lần release sau.
+5. Migration database chạy trên Supabase staging trước; chỉ chạy lên production sau khi PR release đã merge.
+
+### Dựng môi trường staging
+
+- [ ] **Supabase:** tạo project thứ 2 (ví dụ `selfstorage-staging`, region Singapore), cấu hình giống project chính (tắt Data API, role riêng cho app). Không bao giờ để staging dùng database production.
+- [ ] **Render:** tạo Web Service thứ 2 (ví dụ `selfstorage-api-staging`), cùng repo, **Branch = `dev`**, Root Directory = `backend`, Auto-Deploy bật. Gói free được, nhưng service sẽ ngủ sau ~15 phút nên tác vụ nền (R1) không chạy liên tục; chấp nhận được cho staging.
+- [ ] Render service production đặt **Branch = `main`**.
+- [ ] Biến môi trường của staging giống [bảng bên dưới](#biến-môi-trường-trên-render) nhưng: connection string trỏ Supabase staging, `JwtSettings__Secret` khác production, `CorsSettings__AllowedOrigins__0` = domain Vercel của nhánh `dev`, `MediaSettings__PublicBaseUrl` = URL Render staging. SePay dùng tài khoản/khóa test nếu có, không trỏ webhook thật về staging.
+- [ ] **Vercel:** Settings → Domains → thêm domain (ví dụ `selfstorage-dev.vercel.app`) và gán **Git Branch = `dev`**. Settings → Environment Variables: đặt `VITE_API_URL` cho môi trường **Preview** (nhánh `dev`) trỏ về Render staging; môi trường **Production** trỏ về Render production.
+- [ ] Google Cloud Console: thêm origin của domain Vercel staging.
+- [ ] Ghi 2 URL staging vào README để cả nhóm dùng.
+
+**Xong khi:** merge một PR nhỏ vào `dev` thì staging tự deploy và frontend staging gọi được API staging; production không đổi.
 
 ---
 
@@ -175,3 +220,5 @@ Không commit `appsettings.json` thật; mọi cấu hình khai báo qua biến 
 | Worker nền chạy trùng lúc Render deploy (2 bản chạy cùng lúc vài giây) | Chỉ 1 instance, không deploy trong lúc demo |
 | Link ảnh hỏng khi đổi tên miền | Chốt URL Render từ Phase 1; GĐ8 chuyển sang lưu khóa file |
 | Supabase gói free tự tạm dừng | Kiểm tra trước demo hoặc nâng gói Pro |
+| `dev` để lâu không release, lần release quá lớn khó test | Release `dev` → `main` ít nhất mỗi tuần |
+| Quên đưa hotfix về `dev` | Merge hotfix xong mở ngay PR `main` → `dev` |
