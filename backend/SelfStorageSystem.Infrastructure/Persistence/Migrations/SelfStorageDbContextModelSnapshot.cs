@@ -1091,6 +1091,8 @@ namespace SelfStorageSystem.Infrastructure.Persistence.Migrations
                     b.HasIndex(new[] { "FacilityId", "Code", "ValidFrom" }, "fee_rules_scope_code_start_uidx")
                         .IsUnique();
 
+                    NpgsqlIndexBuilderExtensions.AreNullsDistinct(b.HasIndex(new[] { "FacilityId", "Code", "ValidFrom" }, "fee_rules_scope_code_start_uidx"), false);
+
                     b.ToTable("fee_rules", "core", t =>
                         {
                             t.HasTrigger("trg_fee_rule_no_overlap");

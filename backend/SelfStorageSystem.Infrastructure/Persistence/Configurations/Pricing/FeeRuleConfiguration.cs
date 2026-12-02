@@ -26,6 +26,7 @@ public sealed class FeeRuleConfiguration : IEntityTypeConfiguration<FeeRule>
         entity.HasIndex(e => e.FacilityId, "fee_rules_facility_id_idx").HasFilter("(facility_id IS NOT NULL)");
         entity.HasIndex(e => new { e.FacilityId, e.Code, e.ValidFrom }, "fee_rules_scope_code_start_uidx")
             .IsUnique()
+            .AreNullsDistinct(false)
             .HasFilter(null);
 
         entity.Property(e => e.Id).HasColumnName("id");
