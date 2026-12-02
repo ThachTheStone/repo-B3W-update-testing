@@ -125,11 +125,67 @@ Phải làm thêm:
 - Cấu hình security group: chỉ backend được kết nối cổng 1433 của RDS.
 - Thêm HTTPS cho URL backend (R7), ví dụ đặt CloudFront hoặc Cloudflare proxy phía trước (mục 5).
 
-Đánh đổi chấp nhận: cấu hình khó nhất trong ba phương án; chi phí phụ thuộc vào chương trình miễn phí của AWS tại thời điểm tạo tài khoản, cần tính trước bằng AWS Pricing Calculator.
+Đánh đổi chấp nhận: cấu hình khó hơn phương án A; chi phí phụ thuộc vào chương trình miễn phí của AWS tại thời điểm tạo tài khoản, cần tính trước bằng AWS Pricing Calculator.
+
+### Phương án D — Cloud Server Linux tại Việt Nam, backend và database chung một máy
+
+**Frontend Vercel + một VPS Linux đặt tại Việt Nam chạy cả backend .NET 8 và SQL Server Express 2022 for Linux.**
+
+Chọn phương án này khi nhóm muốn chi phí cố định trả bằng VND, máy chủ ở Việt Nam, và có ít nhất một người quen Linux.
+
+**Cấu hình máy:** 2 vCPU, **4 GB RAM**, khoảng 40–60 GB SSD, Ubuntu 22.04 (bản SQL Server 2022 hỗ trợ chính thức; kiểm tra lại danh sách hỗ trợ của Microsoft trước khi cài). Bảng giá tham khảo ngày 02/12/2026: gói 2 Core / 4 GB / 60 GB khoảng 254.000 đ/tháng khi trả trước 12 tháng.
+
+RAM là thông số quyết định:
+
+| Thành phần | RAM ước tính |
+|---|---|
+| SQL Server Express | Bộ cài yêu cầu tối thiểu 2 GB; bộ đệm dữ liệu tự giới hạn khoảng 1,4 GB |
+| Backend .NET 8 (API, SignalR, 3 tác vụ nền) | 300–500 MB |
+| Ubuntu, Nginx, SSH | 300–500 MB |
+
+- Gói 1 GB không cài được SQL Server. Gói 2 GB cài được nhưng thiếu RAM khi chạy thêm backend, dễ bị hệ điều hành tắt SQL Server.
+- Gói từ 6 GB trở lên là thừa: SQL Server Express giới hạn bộ đệm khoảng 1,4 GB và tối đa 4 nhân CPU.
+
+**Vì sao database là SQL Server Express trên cùng máy:**
+- Không phải sửa code. 35 trigger, 5 sequence và 181 ràng buộc `CHECK` chạy được trên SQL Server for Linux. Ba script trong `database/` không dùng tính năng chỉ có trên Windows (CLR, `xp_cmdshell`, FILESTREAM, full-text, đường dẫn file Windows), và `CREATE DATABASE` không chỉ định đường dẫn file, nên chạy nguyên vẹn.
+- Miễn phí và được phép dùng cho môi trường chạy thật. Giới hạn 10 GB mỗi database là đủ cho đồ án. Không dùng bản Developer vì giấy phép cấm dùng cho môi trường chạy thật.
+- Kết nối qua `localhost`: không trễ mạng, không tốn phí database riêng.
+
+**Đáp ứng R1–R8:**
+
+| # | Cách đáp ứng |
+|---|---|
+| R1 | Backend chạy thành dịch vụ `systemd`, tự khởi động lại khi lỗi hoặc khi máy khởi động lại |
+| R2 | Chỉ một tiến trình backend trên một máy |
+| R3 | Nginx làm reverse proxy, bật header `Upgrade`/`Connection` cho `/hubs/notifications` |
+| R4 | Ảnh lưu ở `wwwroot/uploads` trên ổ VPS, không bị xóa khi deploy lại; sao lưu cùng database |
+| R5 | Cài .NET 8 runtime trên Ubuntu |
+| R6 | SQL Server Express 2022 for Linux |
+| R7 | Cần một tên miền. HTTPS bằng Let's Encrypt (Certbot) hoặc trỏ tên miền qua Cloudflare proxy (mục 5) |
+| R8 | Máy chủ đặt tại Việt Nam |
+
+**Việc phải làm khi cài đặt:**
+1. Đổi connection string sang tài khoản SQL, vì `Trusted_Connection=True` (Windows auth) không chạy trên Linux. Tạo một tài khoản riêng cho ứng dụng, không dùng `sa`, rồi khai báo qua biến môi trường `ConnectionStrings__DefaultConnection`, ví dụ `Server=localhost;Database=SelfStoragePRN222;User Id=selfstorage_app;Password=...;TrustServerCertificate=True`. Không phải sửa code.
+2. Tường lửa chỉ mở cổng 22, 80 và 443. **Không mở cổng 1433 ra Internet**; cần quản lý database từ xa thì dùng SSH tunnel.
+3. Tắt đăng nhập SSH bằng mật khẩu, chỉ dùng SSH key.
+4. Tạo 2 GB swap để máy chạy chậm lại thay vì tắt SQL Server khi RAM bị dùng hết đột ngột.
+5. Sao lưu hằng ngày: lệnh `BACKUP DATABASE` qua `sqlcmd` và nén thư mục `wwwroot/uploads`, chép sang Object Storage của nhà cung cấp hoặc một máy khác. Giữ khoảng 7 bản gần nhất. Hỏi nhà cung cấp gói có kèm snapshot không.
+6. Có thể tự động deploy: GitHub Actions chạy `dotnet publish`, chép bản build lên VPS qua SSH rồi khởi động lại dịch vụ `systemd`.
+
+Ưu điểm so với phương án A và C:
+- Chi phí cố định, trả bằng VND, không phụ thuộc tín dụng hay chương trình miễn phí.
+- Máy chủ ở Việt Nam, phản hồi nhanh nhất cho người dùng.
+- Script database chạy nguyên vẹn, môi trường giống máy local nhất.
+
+Đánh đổi chấp nhận: nhóm tự lo bảo mật, cập nhật hệ điều hành và sao lưu. Backend và database chung một máy, nên máy hỏng là dừng toàn bộ hệ thống; phải có bản sao lưu ở nơi khác và người nắm quy trình khôi phục trước ngày demo.
 
 ### Câu trả lời ngắn khi trình bày
 
-> Nhóm chọn host theo các yêu cầu bắt buộc của code: tác vụ nền cần server chạy liên tục, SignalR cần WebSockets, ảnh cần nơi lưu bền, và database dùng trigger của SQL Server. Trong các host đáp ứng đủ mà không phải sửa database, còn lại Azure và AWS. Nhóm chọn Azure App Service + Azure SQL vì dễ cấu hình hơn AWS và có tín dụng sinh viên. Frontend đặt trên Vercel vì dự án đã có sẵn cấu hình và CORS cho Vercel.
+> Nhóm chọn host theo các yêu cầu bắt buộc của code: tác vụ nền cần server chạy liên tục, SignalR cần WebSockets, ảnh cần nơi lưu bền, và database dùng trigger của SQL Server. Trong các host đáp ứng đủ mà không phải sửa database, còn lại Azure, AWS và VPS tự quản lý. Nhóm chọn Azure App Service + Azure SQL vì dễ cấu hình hơn AWS và có tín dụng sinh viên. Frontend đặt trên Vercel vì dự án đã có sẵn cấu hình và CORS cho Vercel.
+
+Nếu chọn phương án D:
+
+> Nhóm chọn một Cloud Server Linux đặt tại Việt Nam chạy cả backend .NET 8 và SQL Server Express, vì đây là cách đáp ứng đủ yêu cầu của code mà không phải sửa database, chi phí cố định thấp, và máy chủ gần người dùng nhất. Cấu hình 4 GB RAM được chọn vì SQL Server cần tối thiểu 2 GB, phần còn lại dành cho backend và hệ điều hành; gói lớn hơn không giúp gì vì SQL Server Express tự giới hạn bộ nhớ và CPU. Đổi lại, nhóm tự chịu trách nhiệm bảo mật và sao lưu hằng ngày.
 
 ---
 
