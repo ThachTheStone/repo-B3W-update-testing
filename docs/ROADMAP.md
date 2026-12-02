@@ -1,6 +1,6 @@
 # Roadmap sửa nghiệp vụ — dễ trước, khó sau
 
-Baseline: `baseline-local-test-v1`. Nhánh triển khai: `codex/business-rule-fixes`.
+Baseline: nhánh `main`, commit `c3bab26`. Nhánh triển khai: `codex/business-rule-fixes`.
 Chưa có hạng mục nghiệp vụ nào được đánh dấu hoàn thành trong bản khởi tạo này.
 
 ## 0. Chốt quy tắc và môi trường

@@ -219,5 +219,7 @@ git branch -D daily-task
 - `docs/SRS.md`: đặc tả yêu cầu.
 - `docs/ROADMAP.md`: thứ tự sửa các nghiệp vụ BR-01…BR-07.
 - `docs/TESTING.md`, `docs/BASELINE_VERIFICATION.md`: hướng dẫn test và kết quả baseline.
+- `docs/INITIAL_ISSUES.md`: danh sách vấn đề ban đầu và mức ưu tiên.
+- `docs/TECH_STACK_ASSESSMENT.md`: đánh giá công nghệ, ưu nhược điểm kèm bằng chứng.
 - `docs/SUPABASE_MIGRATION_PLAN.md`: kế hoạch chuyển sang PostgreSQL/Supabase (chưa thực hiện).
 - `docs/upstream/`: API contract, DB schema, phân quyền.
