@@ -26,7 +26,8 @@ jobs:
 
   lint-build:
     needs: changes
-    if: needs.changes.outputs.frontend == 'true'
+    # Run the build if the filter itself failed, so a broken filter never turns into a skipped (=passing) required check.
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.frontend == 'true') }}
     runs-on: ubuntu-latest
     defaults:
       run:

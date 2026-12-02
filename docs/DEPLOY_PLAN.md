@@ -24,7 +24,7 @@ Tiêu chí chọn host lấy từ chính code, không phải từ sở thích. �
 | R3 | **WebSockets** | SignalR `/hubs/notifications` | Render hỗ trợ sẵn |
 | R4 | **Nơi lưu ảnh bền vững** | `MediaService` ghi ảnh vào ổ đĩa (`wwwroot/uploads/media`); ổ đĩa container Render bị xóa mỗi lần deploy | Supabase Storage (GĐ8) |
 | R5 | **Chạy .NET 8** | 6 project `net8.0` | Render không có runtime .NET sẵn → đóng gói bằng [`backend/Dockerfile`](../backend/Dockerfile) |
-| R6 | **Database đúng loại** | SQL Server: 35 trigger, 5 sequence, 181 ràng buộc `CHECK` | Chuyển sang PostgreSQL theo [SUPABASE_MIGRATION_PLAN.md](SUPABASE_MIGRATION_PLAN.md) |
+| R6 | **Database đúng loại** | SQL Server: 35 trigger, 5 sequence, 181 ràng buộc `CHECK` (153 khai báo trong EF) | Chuyển sang PostgreSQL theo [SUPABASE_MIGRATION_PLAN.md](SUPABASE_MIGRATION_PLAN.md) |
 | R7 | **HTTPS và URL công khai cố định** | Webhook SePay; Google Sign-In | Render và Vercel cấp HTTPS tự động |
 | R8 | **Máy chủ gần Việt Nam** | Người dùng ở Việt Nam | Render và Supabase cùng region Singapore |
 
@@ -67,8 +67,8 @@ Phân công giả định có 3 người phụ trách hạ tầng (A, B, C). Cá
 
 ## Phase 1: Dựng khung deploy (03–04/12), người A + C
 
-- [ ] GĐ1: đổi provider EF Core sang Npgsql. Connection string dùng **Session pooler cổng 5432**, thêm `SSL Mode=Require`.
-- [ ] Deploy backend lên Render, trỏ tới database Supabase (còn trống).
+- [x] GĐ1: đổi provider EF Core sang Npgsql (trên nhánh `feat/postgres`, commit `4242760`). Connection string dùng **Session pooler cổng 5432**, thêm `SSL Mode=Require`.
+- [ ] Deploy backend lên Render từ nhánh `feat/postgres` (tạm thời, cho đến khi PR #1 merge vào `dev`), trỏ tới database Supabase. Chạy `dotnet ef database update` lên Supabase trước, vì backend không tự chạy migration khi khởi động.
 - [ ] Deploy frontend lên Vercel, trỏ API tới URL Render.
 - [ ] Đặt các biến môi trường bắt buộc trên Render (xem [mục Biến môi trường](#biến-môi-trường-trên-render)).
 
@@ -86,11 +86,11 @@ Phân công giả định có 3 người phụ trách hạ tầng (A, B, C). Cá
 
 ## Phase 3: Kiểm thử và chuyển hẳn (10–12/12)
 
-- [ ] GĐ6: thêm service `postgres:16` vào `.github/workflows/backend-ci.yml`, chạy toàn bộ test.
+- [x] GĐ6: CI chạy test PostgreSQL bằng Testcontainers (không cần service `postgres:16`), xanh trên PR #1.
 - [ ] Test tay Flow 1–7 theo [TESTING.md](TESTING.md) với các tài khoản test.
 - [ ] GĐ7: chạy migration và seed lên Supabase staging trước, merge `feat/postgres` vào `dev`, test trên staging, rồi release `dev` → `main` và chạy migration lên Supabase production.
 - [ ] Cấu hình dịch vụ bên ngoài:
-  - Webhook SePay trỏ về `https://<service>.onrender.com/api/v1/webhooks/...`
+  - Webhook SePay trỏ về `https://<service>.onrender.com/api/v1/webhooks/sepay`
   - Google Cloud Console: thêm origin của Render và Vercel
   - Biến Mail (OTP, email) và VietQR
 - [ ] **Mở lại schema**: từ đây mọi thay đổi database làm bằng EF migration trên Postgres.
@@ -131,25 +131,28 @@ feature/xxx ──PR (squash)──► dev ──PR release (merge commit)──
 | PR vào từ | `feature/*`, `fix/*`, ... | **Chỉ `dev` hoặc `hotfix/*`** (check `source-branch`) |
 | Approval | 1 | 1, nên là Tester |
 | Check bắt buộc | `build-test`, `lint-build` | `build-test`, `lint-build`, `source-branch`; nhánh phải cập nhật với `main` |
-| Kiểu merge | Squash | Merge commit (không squash, để `dev` và `main` không lệch lịch sử) |
+| Kiểu merge | Squash cho PR feature; **merge commit** cho PR đồng bộ `main` → `dev` | Merge commit (không squash, để `dev` và `main` không lệch lịch sử) |
 
 Rule được cấu hình bằng GitHub Rulesets (Settings → Rules → Rulesets): `protect-dev` và `protect-main`. Admin repo có quyền bypass **chỉ qua PR** để xử lý sự cố; không ai push thẳng được.
+
+Check của phần không đổi (ví dụ PR chỉ sửa docs thì `build-test` không cần chạy) được đánh dấu *skipped* và GitHub tính là pass. Nếu chính bước lọc thay đổi (job `changes`) bị lỗi thì job build vẫn chạy, để lỗi của bước lọc không biến thành "pass".
 
 ### Quy trình
 
 1. Tách `feature/<tên>` từ `dev`, mở PR vào `dev`. CI xanh và có 1 approval thì squash merge. Staging tự deploy.
 2. Tester test trên staging (test case, Playwright E2E trỏ vào URL staging).
 3. **Release:** mở PR `dev` → `main`, tiêu đề `Release YYYY-MM-DD`. Tester approve khi staging đã pass, merge bằng **merge commit**. Production tự deploy.
-4. **Hotfix:** tách `hotfix/<tên>` từ `main`, PR vào `main`. Merge xong thì **mở ngay PR `main` → `dev`** để đưa bản sửa về `dev`, nếu không lỗi sẽ quay lại ở lần release sau.
-5. Migration database chạy trên Supabase staging trước; chỉ chạy lên production sau khi PR release đã merge.
+4. **Đồng bộ sau mỗi release:** merge PR release tạo ra một merge commit chỉ có trên `main`. Vì `main` yêu cầu nhánh nguồn phải cập nhật với `main`, PR release lần sau sẽ bị chặn nếu `dev` chưa có commit đó. Sau **mỗi** release, mở PR `main` → `dev` và merge bằng **Create a merge commit** (không squash: squash tạo commit mới nên `dev` vẫn thiếu commit của `main`).
+5. **Hotfix:** tách `hotfix/<tên>` từ `main`, PR vào `main`. Merge xong thì làm bước 4 ngay để đưa bản sửa về `dev`, nếu không lỗi sẽ quay lại ở lần release sau.
+6. Migration database chạy trên Supabase staging trước; chỉ chạy lên production sau khi PR release đã merge.
 
 ### Dựng môi trường staging
 
 - [ ] **Supabase:** tạo project thứ 2 (ví dụ `selfstorage-staging`, region Singapore), cấu hình giống project chính (tắt Data API, role riêng cho app). Không bao giờ để staging dùng database production.
-- [ ] **Render:** tạo Web Service thứ 2 (ví dụ `selfstorage-api-staging`), cùng repo, **Branch = `dev`**, Root Directory = `backend`, Auto-Deploy bật. Gói free được, nhưng service sẽ ngủ sau ~15 phút nên tác vụ nền (R1) không chạy liên tục; chấp nhận được cho staging.
+- [ ] **Render:** tạo Web Service thứ 2 (ví dụ `selfstorage-api-staging`), cùng repo, Root Directory = `backend`, Auto-Deploy bật, Health Check Path = `/health` (có từ PR #1). **Branch = `feat/postgres` cho đến khi PR #1 merge, sau đó đổi sang `dev`**: bản `dev` hiện tại vẫn dùng SQL Server và bắt buộc có `appsettings.json`, nên không khởi động được trên Render. Gói free được, nhưng service sẽ ngủ sau ~15 phút nên tác vụ nền (R1) không chạy liên tục; chấp nhận được cho staging. Gói free có thể chặn kết nối SMTP ra ngoài; nếu đăng ký (gửi OTP) lỗi trên staging thì kiểm tra điều này trước.
 - [ ] Render service production đặt **Branch = `main`**.
-- [ ] Biến môi trường của staging giống [bảng bên dưới](#biến-môi-trường-trên-render) nhưng: connection string trỏ Supabase staging, `JwtSettings__Secret` khác production, `CorsSettings__AllowedOrigins__0` = domain Vercel của nhánh `dev`, `MediaSettings__PublicBaseUrl` = URL Render staging. SePay dùng tài khoản/khóa test nếu có, không trỏ webhook thật về staging.
-- [ ] **Vercel:** Settings → Domains → thêm domain (ví dụ `selfstorage-dev.vercel.app`) và gán **Git Branch = `dev`**. Settings → Environment Variables: đặt `VITE_API_URL` cho môi trường **Preview** (nhánh `dev`) trỏ về Render staging; môi trường **Production** trỏ về Render production.
+- [ ] Biến môi trường của staging giống [bảng bên dưới](#biến-môi-trường-trên-render) nhưng: connection string trỏ Supabase staging, `JwtSettings__Secret` khác production, `PIN_PROTECTION_KEY` khác production, `CorsSettings__AllowedOrigins__0` = domain Vercel của nhánh `dev`. SePay dùng tài khoản/khóa test nếu có, không trỏ webhook thật về staging.
+- [ ] **Vercel:** Settings → Domains → thêm domain (ví dụ `selfstorage-dev.vercel.app`) và gán **Git Branch = `dev`**. Settings → Environment Variables: đặt `VITE_API_URL` cho môi trường **Preview** (áp dụng cho mọi nhánh, để bản preview của PR cũng không gọi vào production) trỏ về Render staging; môi trường **Production** trỏ về Render production. Settings → Deployment Protection: tắt Vercel Authentication, nếu không cả nhóm phải đăng nhập Vercel mới mở được staging.
 - [ ] Google Cloud Console: thêm origin của domain Vercel staging.
 - [ ] Ghi 2 URL staging vào README để cả nhóm dùng.
 
@@ -159,24 +162,27 @@ Rule được cấu hình bằng GitHub Rulesets (Settings → Rules → Ruleset
 
 ## Biến môi trường trên Render
 
-**Bắt buộc** (thiếu thì app không khởi động hoặc không đăng nhập được):
+**Bắt buộc** (thiếu thì app không khởi động, không đăng nhập được hoặc không check-in được):
 
 | Biến | Giá trị |
 |---|---|
-| `ConnectionStrings__DefaultConnection` | Connection string Supabase (Session pooler) |
+| `ConnectionStrings__DefaultConnection` | Connection string Supabase (Session pooler, cổng 5432). Nên thêm `;SSL Mode=Require;Maximum Pool Size=10;Timeout=15;Keepalive=30` vì pooler của Supabase giới hạn số kết nối |
 | `JwtSettings__Secret` | Chuỗi ngẫu nhiên ≥ 32 ký tự, tạo mới, không dùng lại secret local |
-| `JwtSettings__Issuer`, `JwtSettings__Audience` | Ví dụ `SelfStorage` |
 | `CorsSettings__AllowedOrigins__0` | URL Vercel, không có `/` ở cuối |
+| `PIN_PROTECTION_KEY` | Chuỗi ngẫu nhiên ≥ 32 ký tự. Trên Production, thiếu biến này thì check-in, đổi PIN và đổi ô kho trả lỗi 500 (`PinProtectionHelper`). **Giữ cố định**: đổi khóa thì PIN đã mã hóa trước đó không giải mã được |
 
 **Nên đặt** (thiếu thì một số tính năng hỏng):
 
-- `PaymentSettings__SePay__ApiKey`: xác thực webhook SePay
+- `JwtSettings__Issuer`, `JwtSettings__Audience`: ví dụ `SelfStorage`. Để trống thì backend bỏ qua kiểm tra issuer/audience
+- `PaymentSettings__SePay__ApiKey`: xác thực webhook SePay. Để trống thì webhook từ chối mọi request (503)
 - `PaymentSettings__VietQr__BankCode`, `__AccountNo`, `__AccountName`: tạo mã QR
-- `MailSettings__SenderEmail`, `__SenderName`, `__Username`, `__Password`: gửi OTP và email
-- `GoogleAuthSettings__ClientId`, `GoogleAuthSettings__ClientSecret`: đăng nhập Google
-- `MediaSettings__PublicBaseUrl` = `https://<service>.onrender.com`
+- `MailSettings__SenderEmail`, `__SenderName`, `__Username`, `__Password`: gửi OTP và email. Thiếu thì đăng ký tài khoản mới lỗi
+- `GoogleAuthSettings__ClientId`: đăng nhập Google
+- `SecuritySettings__QrSigningKey`: khóa ký mã QR check-in; để trống thì dùng `JwtSettings__Secret`
 
-**Không đặt:** `PORT` (Render tự cấp). Không đổi `ASPNETCORE_ENVIRONMENT` thành `Development`, vì khi đó CORS cho phép mọi tên miền và Swagger được bật.
+**Không cần:** `MediaSettings__PublicBaseUrl`. URL ảnh lấy theo host của request, và Dockerfile đã bật `ASPNETCORE_FORWARDEDHEADERS_ENABLED` nên link là `https://`.
+
+**Không đặt:** `PORT` (Render tự cấp) và `ASPNETCORE_ENVIRONMENT` (Dockerfile đã đặt `Production`). Nếu đổi thành `Development` thì Swagger bị mở công khai và app không còn báo lỗi khi thiếu `CorsSettings__AllowedOrigins`.
 
 Không commit `appsettings.json` thật; mọi cấu hình khai báo qua biến môi trường (dấu `__` thay cho dấu `:` của cấu hình .NET).
 
@@ -197,6 +203,7 @@ Không commit `appsettings.json` thật; mọi cấu hình khai báo qua biến 
 
 - [ ] Đã khai báo đủ biến môi trường trên Render và Vercel.
 - [ ] **Không** chạy `database/Local_Test_Accounts.sql` (hoặc bản Postgres của nó) trên bản công khai, vì script đặt mật khẩu `1` cho mọi tài khoản. Tài khoản demo phải dùng mật khẩu mạnh.
+- [ ] **Không** chạy `--seed` lên Supabase production, hoặc đổi mật khẩu mọi tài khoản do `DbSeeder` tạo (kể cả `admin@selfstorage.local`) ngay sau khi seed: mật khẩu demo nằm công khai trong code và README. Trên staging thì seed được.
 - [ ] `npm audit` không còn lỗ hổng mức high.
 - [ ] Biết rằng BR-07 (chuyển kho giải phóng kho cũ quá sớm) chưa sửa, hạn chế dùng chức năng chuyển kho trên bản công khai.
 
