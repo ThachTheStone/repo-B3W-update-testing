@@ -44,7 +44,9 @@ var builder = WebApplication.CreateBuilder(new WebApplicationOptions
 
 builder.Configuration
     .SetBasePath(contentRoot)
-    .AddJsonFile("appsettings.json", optional: false, reloadOnChange: true)
+    // Optional: the Docker image ships without appsettings.json (see .dockerignore);
+    // on Render all configuration comes from environment variables.
+    .AddJsonFile("appsettings.json", optional: true, reloadOnChange: true)
     .AddJsonFile($"appsettings.{builder.Environment.EnvironmentName}.json", optional: true, reloadOnChange: true)
     .AddEnvironmentVariables();
 
