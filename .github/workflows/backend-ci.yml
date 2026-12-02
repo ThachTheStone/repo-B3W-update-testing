@@ -27,6 +27,10 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
+      # Program.cs loads appsettings.json with optional: false, but it is gitignored.
+      # Use the committed example (placeholder values); test factories supply their own config.
+      - name: Create appsettings.json from example
+        run: cp SelfStorageSystem/appsettings.example.json SelfStorageSystem/appsettings.json
       - name: Restore
         run: dotnet restore SelfStorageSystem.sln
       - name: Build
