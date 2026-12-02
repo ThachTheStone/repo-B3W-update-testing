@@ -2,8 +2,9 @@
 
 | Mục | Giá trị |
 |---|---|
-| Trạng thái | Đề xuất — chưa thực hiện |
+| Trạng thái | **Đang thực hiện** trên nhánh `feat/postgres`: xong GĐ1–GĐ4, GĐ6 làm được một phần, còn GĐ5, GĐ7, GĐ8. Xem [tiến độ](#tiến-độ) |
 | Ngày lập | 02/12/2026 |
+| Cập nhật | 02/12/2026, đối chiếu với code ở commit `9ef2160` |
 | Phạm vi | Backend (`backend/`), scripts (`database/`, `scripts/`), CI, tài liệu. Frontend gần như không phải sửa (chỉ rà chỗ hiển thị ảnh ở giai đoạn 8). |
 | Ước lượng | khoảng **15–22 ngày công** (1 người): database 13–19 + lưu trữ ảnh 2–3. Chi tiết ở [mục 4](#4-các-giai-đoạn) |
 
@@ -20,7 +21,7 @@
 
 ## 2. Hiện trạng: những gì đang phụ thuộc SQL Server
 
-Kết quả rà soát code ngày 02/12/2026:
+Kết quả rà soát code ngày 02/12/2026, **trước khi bắt đầu chuyển** (nhánh `main`, tag `last-sqlserver`). Bảng này giữ lại để đối chiếu; tình trạng hiện tại của từng mục xem ở [mục 4](#4-các-giai-đoạn).
 
 | Hạng mục | Số lượng | Vị trí |
 |---|---|---|
@@ -59,7 +60,7 @@ Kết quả rà soát code ngày 02/12/2026:
 | # | Câu hỏi | Đề xuất | Trạng thái |
 |---|---|---|---|
 | D1 | Giảng viên có chấp nhận đổi SQL Server → PostgreSQL không? (SRS §2.4 đang ghi SQL Server) | Hỏi trước. Nếu không, dừng kế hoạch. | **Đã chốt** 02/12: giảng viên đồng ý |
-| D2 | Tạo database bằng gì: script SQL viết tay hay EF Core migration? | **EF Core migration** (một migration schema + một migration chứa trigger/function). Bỏ script `CleanInstall` cho Postgres. | **Đã chốt** 02/12 |
+| D2 | Tạo database bằng gì: script SQL viết tay hay EF Core migration? | **EF Core migration** (một migration schema + một migration chứa trigger/function). Bỏ script `CleanInstall` cho Postgres. | **Đã chốt** 02/12, đã làm: `InitialPostgres` + `AddBusinessTriggers` |
 | D3 | Dữ liệu hiện có trong `SelfStoragePRN222` có cần giữ không? | Chỉ là dữ liệu test → **không chuyển**, tạo DB mới bằng `DbSeeder` + script tài khoản test. | **Đã chốt** 02/12 |
 | D4 | Region Supabase | `Southeast Asia (Singapore)` — gần Việt Nam nhất. | **Đã chốt** 02/12 (cùng region với Render) |
 | D5 | Gói Supabase | Free cho dev/demo. Kiểm tra giới hạn hiện tại (dung lượng, tạm dừng khi không hoạt động) trên trang Pricing trước khi chốt. | **Đã chốt** 02/12: Free, cân nhắc nâng Pro trước ngày demo |
@@ -69,23 +70,37 @@ Kết quả rà soát code ngày 02/12/2026:
 
 ## 4. Các giai đoạn
 
+### Tiến độ
+
+| Giai đoạn | Trạng thái | Commit |
+|---|---|---|
+| 0. Chuẩn bị | Xong | `7259d24` (ghi quyết định D1–D6) |
+| 1. Đổi provider | Xong phần code, **còn** `setup-local.ps1` | `4242760` |
+| 2. Cấu hình schema | Xong | `ce136c4`, `5e03b19` |
+| 3. Trigger, procedure, mã lỗi | Xong | `170679b` |
+| 4. SQL thô, khoá, sequence | Xong | `4242760` (khoá dòng, sequence), `9ef2160` (bỏ Serializable, ánh xạ lỗi xung đột) |
+| 5. Thời gian, chuỗi | **Chưa làm** | — |
+| 6. Kiểm thử | Một phần: đã có test trigger và 17 test service trên Postgres thật; CI đã chạy xanh với test trigger (`5cb63f9`), chưa chạy với test service | `170679b`, `9ef2160` |
+| 7. Dữ liệu, tài liệu, triển khai | Một phần: README đã cập nhật | `5cb63f9` |
+| 8. Ảnh sang Supabase Storage | **Chưa làm** | — |
+
 ### Giai đoạn 0 — Chuẩn bị (0,5 ngày)
 - [x] Chốt D1–D6.
 - [x] Gắn tag `last-sqlserver` trên `main`, tạo nhánh `feat/postgres`.
-- [ ] Tạo project Supabase (region Singapore). Lưu mật khẩu DB vào trình quản lý mật khẩu của nhóm, **không** commit.
-- [ ] Cài PostgreSQL local (hoặc Docker `postgres:16`) để dev không phụ thuộc mạng.
-- [ ] Bảo mật Supabase: không thêm schema `core`/`api`/`auth_private` vào **Data API → Exposed schemas**, hoặc tắt hẳn Data API; không dùng `anon`/`service_role` key ở đâu cả. Tạo một role riêng cho ứng dụng thay vì dùng `postgres`.
+- [x] Tạo project Supabase (region Singapore). Lưu mật khẩu DB vào trình quản lý mật khẩu của nhóm, **không** commit.
+- [ ] Cài PostgreSQL local (hoặc Docker `postgres:16`) để dev không phụ thuộc mạng. Test tích hợp đã tự tạo Postgres bằng Testcontainers (cần Docker); mỗi thành viên vẫn cần một Postgres để chạy app ở máy mình.
+- [x] Bảo mật Supabase: không thêm schema `core`/`api`/`auth_private` vào **Data API → Exposed schemas**, hoặc tắt hẳn Data API; không dùng `anon`/`service_role` key ở đâu cả. Tạo một role riêng cho ứng dụng thay vì dùng `postgres`.
 
 ### Giai đoạn 1 — Đổi provider EF Core (1 ngày)
-- [ ] Gỡ `Microsoft.EntityFrameworkCore.SqlServer`, thêm `Npgsql.EntityFrameworkCore.PostgreSQL` bản 8.0.x (khớp EF Core 8).
-- [ ] `UseSqlServer(...)` → `UseNpgsql(...)` ở 2 chỗ; giữ `UseQuerySplittingBehavior(SplitQuery)`. **Không** thêm `EnableRetryOnFailure()`: code tự mở transaction bằng `BeginTransactionAsync` ở nhiều chỗ, và EF Core báo lỗi khi dùng chiến lược tự thử lại cùng transaction tự mở. Muốn tự thử lại thì phải bọc từng transaction trong `CreateExecutionStrategy().ExecuteAsync(...)` (làm ở GĐ4 cùng phần xử lý lỗi `40001`).
-- [ ] Đổi mọi `Database.IsSqlServer()` (~25 chỗ, nghĩa là "database thật, không phải InMemory") thành `Database.IsRelational()`. Vì vậy phần SQL thô của GĐ4 (khoá dòng, sequence) phải làm cùng lúc với GĐ1, nếu không SQL Server sẽ chạy trên Postgres và báo lỗi.
-- [ ] Connection string mẫu trong `appsettings.example.json`:
+- [x] Gỡ `Microsoft.EntityFrameworkCore.SqlServer`, thêm `Npgsql.EntityFrameworkCore.PostgreSQL` bản 8.0.x (khớp EF Core 8). Gói SQL Server chỉ còn trong project test, phục vụ 2 test `LiveSql` (CI bỏ qua).
+- [x] `UseSqlServer(...)` → `UseNpgsql(...)` ở 2 chỗ; giữ `UseQuerySplittingBehavior(SplitQuery)`. **Không** thêm `EnableRetryOnFailure()`: code tự mở transaction bằng `BeginTransactionAsync` ở nhiều chỗ, và EF Core báo lỗi khi dùng chiến lược tự thử lại cùng transaction tự mở. Muốn tự thử lại thì phải bọc từng transaction trong `CreateExecutionStrategy().ExecuteAsync(...)`.
+- [x] Đổi mọi `Database.IsSqlServer()` (nghĩa là "database thật, không phải InMemory") thành `Database.IsRelational()`: hiện còn 0 chỗ `IsSqlServer()`. Vì vậy phần SQL thô của GĐ4 (khoá dòng, sequence) đã làm cùng lúc với GĐ1.
+- [x] Connection string mẫu trong `appsettings.example.json`:
   ```
   Host=localhost;Port=5432;Database=self_storage;Username=app_user;Password=CHANGE_ME
   ```
   Supabase dùng **Session pooler** (cổng 5432, hỗ trợ IPv4), thêm `SSL Mode=Require`. Không dùng Transaction pooler (cổng 6543) vì xung đột với prepared statement của Npgsql.
-- [ ] Sửa `scripts/setup-local.ps1` để sinh connection string Postgres.
+- [ ] Sửa `scripts/setup-local.ps1` để sinh connection string Postgres. **Chưa làm:** script vẫn kết nối SQL Server. Hiện phải chạy local theo hướng dẫn thủ công trong [README.md](../README.md#chạy-dự-án-ở-máy-local).
 
 ### Giai đoạn 2 — Chuyển cấu hình schema trong EF (3–4 ngày)
 Sửa các đoạn SQL nhúng trong `Persistence/Configurations/**`:
@@ -100,18 +115,19 @@ Sửa các đoạn SQL nhúng trong `Persistence/Configurations/**`:
 | Kiểu `nvarchar(max)`, `datetimeoffset`, `bit` | `text`, `timestamptz`, `boolean` (Npgsql tự map khi bỏ `HasColumnType` riêng của SQL Server) | rà |
 | Sequence trong script | `modelBuilder.HasSequence<long>("reservation_code_seq", "core").StartsAt(1001)` (×5) | 5 |
 
-- [ ] Xoá migration cũ `20261117111419_InitialCleanBaseline` và snapshot, tạo lại: `dotnet ef migrations add InitialPostgres`.
-- [ ] Cách làm nhanh: viết script tìm-thay cho các mẫu lặp (ngoặc vuông, `sysutcdatetime`), rồi rà tay phần còn lại. Mỗi lần sửa chạy `dotnet ef migrations script` và áp vào Postgres local để bắt lỗi cú pháp sớm.
+- [x] Xoá migration cũ `20261117111419_InitialCleanBaseline` và snapshot, tạo lại: `dotnet ef migrations add InitialPostgres`. Hiện có `20261202083041_InitialPostgres`.
+- [x] Đã chuyển hết các mẫu ở bảng trên: 5 sequence khai báo trong `SelfStorageDbContext`, 3 cột tính toán dùng `round(...)` dạng stored, các cột JSON đổi sang `jsonb`. Sửa thêm `DATEADD` trong CHECK của bảng reservation thành phép cộng `interval` (`5e03b19`).
+- [x] Trong `backend/` không còn `sysutcdatetime` hay `ISJSON`. Chuỗi `[core].[...]` chỉ còn trong comment XML của `AdminController` và `IAdminManagementService`, không ảnh hưởng chạy.
 
 ### Giai đoạn 3 — Chuyển trigger và stored procedure (4–6 ngày) — **phần rủi ro nhất**
-- [ ] Viết lại **35 trigger** thành hàm PL/pgSQL + `CREATE TRIGGER`, đặt trong migration thứ hai `AddBusinessTriggers` (dùng `migrationBuilder.Sql(...)`).
+- [x] Viết lại **35 trigger** thành hàm PL/pgSQL + `CREATE TRIGGER`, đặt trong migration thứ hai `20261202091815_AddBusinessTriggers`. SQL nằm ở `Persistence/Migrations/Sql/AddBusinessTriggers.Up.sql` / `.Down.sql`.
   - Trigger SQL Server chạy **một lần cho cả lệnh** (bảng `inserted`/`deleted`); trên Postgres viết dạng `FOR EACH ROW` (dùng `NEW`/`OLD`) cho đơn giản, trừ trigger tính tổng có thể dùng `FOR EACH STATEMENT` + transition table.
-  - Trigger chống trùng lịch (`*_no_overlap`): cân nhắc thay bằng **exclusion constraint** của Postgres (`EXCLUDE USING gist (unit_id WITH =, tstzrange(start, end) WITH &&)`, cần extension `btree_gist`) — chắc chắn hơn trigger khi có nhiều request cùng lúc.
-- [ ] Ánh xạ 46 mã lỗi `THROW 5xxxx`: dùng `RAISE EXCEPTION ... USING ERRCODE = 'SS001'` (mã SQLSTATE tự đặt, 5 ký tự) và giữ bảng đối chiếu mã cũ → mã mới trong một file hằng số.
-- [ ] Sửa `BusinessOperationsService.cs:443, 448`: `SqlException.Number` → `PostgresException.SqlState`
-  (2601/2627 → `23505` unique_violation; 547 → `23503` FK / `23514` check; 51003/51005/51022 → mã mới).
-- [ ] 3 stored procedure không được gọi từ C# (việc này do background job làm) → xác nhận lại rồi **bỏ**, không chuyển.
-- [ ] Viết test cho từng nhóm trigger (xem giai đoạn 6).
+  - Trigger chống trùng lịch (`*_no_overlap`): **chưa** thay bằng exclusion constraint, vẫn dùng trigger. Chống đặt trùng khi nhiều request cùng lúc hiện dựa vào khoá dòng `FOR UPDATE` ở GĐ4, và đã có test đồng thời chứng minh. Exclusion constraint (`EXCLUDE USING gist`, cần `btree_gist`) vẫn là phương án dự phòng nếu sau này phát hiện lọt.
+- [x] Mã lỗi `THROW 5xxxx` được thay bằng `RAISE EXCEPTION ... USING ERRCODE = 'SSxxx'` (45 mã, từ `SS001`). File hằng số `Persistence/PostgresTriggerErrorCodes.cs` chỉ chứa những mã mà C# cần bắt (`SS003`, `SS005`, `SS006`, `SS007`, `SS022`); các mã còn lại tra trong file SQL.
+- [x] Sửa `BusinessOperationsService.cs:443, 448`: `SqlException.Number` → `PostgresException.SqlState`
+  (2601/2627 → `23505` unique_violation; 547 → `23503` FK / `23514` check; 51003/51005/51022 → `SS003`/`SS005`/`SS022`).
+- [x] 3 stored procedure không được gọi từ C# (việc này do background job làm) → **bỏ**, không chuyển.
+- [x] Viết test cho từng nhóm trigger: `Tests/PostgresIntegration/*TriggerTests.cs` (chống trùng lịch, phạm vi đặt kho, phạm vi hoá đơn, phạm vi vận hành, chuyển trạng thái, tiền).
 
 ### Giai đoạn 4 — SQL thô, khoá dòng, sequence (1–2 ngày)
 
@@ -125,7 +141,15 @@ Sửa các đoạn SQL nhúng trong `Persistence/Configurations/**`:
 
 Lưu ý: `FromSqlInterpolated` với `FOR UPDATE` không được kết hợp thêm `Include`/`OrderBy` sinh subquery — giữ truy vấn khoá ở dạng đơn giản như hiện tại.
 
+**Đã làm:**
+- [x] Đổi toàn bộ các chỗ trong bảng sang cú pháp PostgreSQL (`4242760`). Trong `backend/` không còn `UPDLOCK`, `READPAST`, `NEXT VALUE FOR`.
+- [x] Đặt kho: **bỏ Serializable**, chạy ở READ COMMITTED (mặc định của Postgres). Chống đặt trùng nhờ chọn kho bằng `FOR UPDATE SKIP LOCKED`, khoá mã khuyến mãi bằng `FOR UPDATE` và trigger chống trùng lịch (`9ef2160`).
+- [x] Thêm `Persistence/PostgresConflict.cs`: các lỗi `40001`, `40P01`, `23P01`, `SS006`, `SS007` được đổi thành lỗi nghiệp vụ 409 (Conflict) thay vì 500. Áp dụng cho đặt kho, đổi kho, gán kho/check-in và gán lại kho trong hợp đồng.
+
 ### Giai đoạn 5 — Thời gian và so sánh chuỗi (1 ngày)
+
+**Chưa làm.** Tình trạng rà ngày 02/12: chưa có value converter UTC cho `DateTimeOffset`; trong `Services` còn 3 chỗ dùng `TimeSpan.FromHours(7)` cần rà. Các luồng đăng ký, đăng nhập và quên mật khẩu đã chuẩn hoá email bằng `Trim().ToLowerInvariant()`. Tìm kiếm người dùng ở `AdminManagementService` dùng `ToLower().Contains(...)`; cách này chạy được trên Postgres nếu từ khoá cũng đã được đổi sang chữ thường (cần kiểm tra).
+
 - [ ] **Múi giờ:** Npgsql chỉ cho ghi `DateTimeOffset` có offset 0 vào `timestamptz`; offset +07:00 sẽ báo lỗi. Thêm một value converter chung cho mọi thuộc tính `DateTimeOffset` (`v => v.ToUniversalTime()`) trong `OnModelCreating`, rồi rà 27 chỗ dùng `TimeSpan.FromHours(7)` để chắc chắn chúng chỉ dùng tính toán trong bộ nhớ.
 - [ ] **Hoa/thường:** SQL Server mặc định không phân biệt hoa thường, Postgres thì có. Ảnh hưởng tới:
   - email đăng nhập / đăng ký (`AdminManagementService.cs:270`…) → đảm bảo luôn lưu và so sánh email đã `ToLowerInvariant()`, hoặc đổi cột `email` sang kiểu `citext`;
@@ -133,20 +157,20 @@ Lưu ý: `FromSqlInterpolated` với `FOR UPDATE` không được kết hợp th
 - [ ] `DateOnly`/`TimeOnly`, `decimal(18,2)` → Npgsql hỗ trợ sẵn (`date`, `time`, `numeric`).
 
 ### Giai đoạn 6 — Kiểm thử (2–3 ngày)
-- [ ] Thêm project/bộ test tích hợp chạy trên **PostgreSQL thật** (Testcontainers `PostgreSqlContainer` hoặc service container trong CI). Unit test InMemory hiện có vẫn giữ.
+- [x] Thêm bộ test tích hợp chạy trên **PostgreSQL thật** bằng Testcontainers, nằm ở `Tests/PostgresIntegration/`, gắn `[Trait("Category", "PostgresIntegration")]`. Unit test InMemory hiện có vẫn giữ.
 - [ ] Bắt buộc có test cho:
-  - 2 request đặt cùng một kho cuối cùng → đúng 1 thành công (BR-RSV-03, NFR-02);
-  - webhook SePay gửi 2 lần → chỉ 1 payment (BR-FIN-05);
-  - trigger chuyển trạng thái chặn bước sai (unit, reservation, agreement, invoice);
-  - trigger tính tổng hoá đơn sau khi thêm dòng / thanh toán;
-  - sequence sinh mã liên tục, không trùng.
-- [ ] Chạy toàn bộ `dotnet test`, rồi test tay Flow 1–7 theo [TESTING.md](TESTING.md) với 6 tài khoản test.
-- [ ] Cập nhật `.github/workflows/backend-ci.yml`: thêm service `postgres:16` cho test tích hợp.
+  - [x] 2 request đặt cùng một kho cuối cùng → đúng 1 thành công (BR-RSV-03, NFR-02): `Create_LastUnit_FiveConcurrentCustomers_ExactlyOneWins…` và các test đồng thời khác trong `ReservationServicePgTests`, `CheckInAndRentalServicePgTests`;
+  - [ ] webhook SePay gửi 2 lần → chỉ 1 payment (BR-FIN-05): **mới có trên InMemory** (`CustomerReservationAndPaymentTests.Test2_SePayWebhook_DuplicateTransactionCall_ShouldBeIdempotent`), chưa có bản chạy trên Postgres;
+  - [x] trigger chuyển trạng thái chặn bước sai (unit, reservation, agreement, invoice): `StatusTransitionTriggerTests`;
+  - [x] trigger tính tổng hoá đơn sau khi thêm dòng / thanh toán: `MoneyTriggerTests`;
+  - [x] sequence sinh mã: `Create_HappyPath_PersistsReservationAllocationInvoice_WithSequenceCodes_AndTriggerTotals`.
+- [ ] Chạy toàn bộ `dotnet test`, rồi test tay Flow 1–7 theo [TESTING.md](TESTING.md) với 6 tài khoản test. CI chạy `dotnet test` xanh tới commit `5cb63f9`; **chưa test tay**.
+- [x] CI chạy test Postgres: không cần thêm service `postgres:16` vì Testcontainers tự tạo container trên runner GitHub. Bộ lọc của CI chỉ bỏ `Quarantine` và `LiveSql`, nên nhóm `PostgresIntegration` vẫn chạy.
 
 ### Giai đoạn 7 — Dữ liệu, tài liệu, triển khai (1 ngày)
 - [ ] Viết lại `database/Local_Test_Accounts.sql` cho Postgres (hoặc đưa vào `DbSeeder`). Xoá/lưu trữ các script `.sql` của SQL Server vào `database/sqlserver-legacy/`.
 - [ ] `dotnet ef database update` lên Supabase → chạy seeder → đăng nhập thử 6 tài khoản.
-- [ ] Cập nhật `README.md` (yêu cầu cài đặt, lệnh chạy), `docs/SRS.md` §2.3–2.4 và §8, `scripts/setup-local.ps1`.
+- [ ] Cập nhật `README.md` (yêu cầu cài đặt, lệnh chạy), `docs/SRS.md` §2.3–2.4 và §8, `scripts/setup-local.ps1`. README đã xong (`5cb63f9`); SRS và `setup-local.ps1` chưa.
 - [ ] Mở PR `feat/postgres` → `main`, review, merge khi đạt [mục 6](#6-tiêu-chí-hoàn-thành).
 
 ### Giai đoạn 8 — Chuyển ảnh sang Supabase Storage (2–3 ngày)
