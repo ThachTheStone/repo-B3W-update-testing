@@ -88,9 +88,9 @@ public class Phase2DomainAndSchemaTests
     [InlineData("staff", UserRoleCode.Staff)]
     [InlineData("facility_manager", UserRoleCode.Manager)]
     [InlineData("business_operations_manager", UserRoleCode.Manager)]
-    [InlineData("system_administrator", UserRoleCode.Manager)]
-    [InlineData("admin", UserRoleCode.Manager)]
-    public void EnumDbMapper_RoleCode_MapsLegacyAndCanonicalRolesIntoThreeRoles(string raw, UserRoleCode expected)
+    [InlineData("system_administrator", UserRoleCode.Admin)]
+    [InlineData("admin", UserRoleCode.Admin)]
+    public void EnumDbMapper_RoleCode_MapsLegacyAndCanonicalRoles(string raw, UserRoleCode expected)
     {
         Assert.True(EnumDbMapper.TryParseRoleCode(raw, out var actual));
         Assert.Equal(expected, actual);
@@ -217,7 +217,7 @@ public class Phase2DomainAndSchemaTests
     }
 
     [Fact]
-    public void SelfStorageDbContext_ModelMatchesClean58TableSchemaAndConstraints()
+    public void SelfStorageDbContext_ModelMatchesCleanSchemaAndConstraints()
     {
         using var db = CreateSqlServerModelOnlyContext();
         var model = db.Model;
@@ -226,7 +226,10 @@ public class Phase2DomainAndSchemaTests
         Assert.Equal("core", model.GetDefaultSchema());
 
         var entityTypes = model.GetEntityTypes().ToList();
-        Assert.Equal(58, entityTypes.Count);
+        // 58 original tables + 2 dynamic-pricing tables from Migration_Add_StorageUnitCustomFields_And_PricingConfig.sql
+        Assert.Equal(60, entityTypes.Count);
+        Assert.Contains(entityTypes, et => et.GetTableName() == "pricing_configs" && et.GetSchema() == "core");
+        Assert.Contains(entityTypes, et => et.GetTableName() == "storage_categories" && et.GetSchema() == "core");
         Assert.DoesNotContain(entityTypes, et =>
             string.Equals(et.GetTableName(), "UnitTypeHaTDT", StringComparison.OrdinalIgnoreCase) ||
             string.Equals(et.GetTableName(), "StorageUnitHaTDT", StringComparison.OrdinalIgnoreCase));
@@ -335,98 +338,81 @@ public class Phase2DomainAndSchemaTests
     }
 
     [Fact]
-    public async Task DbSeeder_SeedsAllThreeRolesAndSevenFlowsIdempotently()
+    public async Task DbSeeder_SeedsRolesUsersFacilitiesAndPricingIdempotently()
     {
         await Assert.ThrowsAsync<ArgumentNullException>(() => DbSeeder.SeedAsync(null!));
 
-        using var db = CreateInMemoryContext(nameof(DbSeeder_SeedsAllThreeRolesAndSevenFlowsIdempotently));
+        using var db = CreateInMemoryContext(nameof(DbSeeder_SeedsRolesUsersFacilitiesAndPricingIdempotently));
 
         await DbSeeder.SeedAsync(db);
 
+        // Section 1-2: 4 canonical roles and 7 users (2 customers, 2 staff, 2 managers, 1 admin)
         var roles = await db.Roles.Select(r => r.Code).OrderBy(x => x).ToListAsync();
-        Assert.Equal(["facility_manager", "facility_staff", "storage_customer"], roles);
+        Assert.Equal(["facility_manager", "facility_staff", "storage_customer", "system_administrator"], roles);
 
-        var usersCount = await db.Users.CountAsync();
-        var unitsCount = await db.StorageUnits.CountAsync();
-        var reservationsCount = await db.Reservations.CountAsync();
-        var agreementsCount = await db.RentalAgreements.CountAsync();
-        var invoicesCount = await db.Invoices.CountAsync();
-        var paymentsCount = await db.Payments.CountAsync();
-        var ticketsCount = await db.SupportTickets.CountAsync();
-        var refundsCount = await db.Refunds.CountAsync();
-        var membersCount = await db.AuthorizedAccessMembers.CountAsync();
-        var workOrdersCount = await db.MaintenanceWorkOrders.CountAsync();
-        var delinquencyCount = await db.DelinquencyCases.CountAsync();
+        Assert.Equal(7, await db.Users.CountAsync());
+        Assert.Equal(7, await db.UserRoles.CountAsync());
+        Assert.Equal(2, await db.CustomerProfiles.CountAsync());
+        Assert.Equal(5, await db.EmployeeProfiles.CountAsync());
 
-        Assert.Equal(6, usersCount);
-        Assert.Equal(12, unitsCount);
-        Assert.Equal(5, reservationsCount);
-        Assert.Equal(4, agreementsCount);
-        Assert.Equal(5, invoicesCount);
-        Assert.Equal(3, paymentsCount);
-        Assert.Equal(3, ticketsCount);
-        Assert.True(refundsCount >= 1);
-        Assert.True(membersCount >= 1);
-        Assert.True(workOrdersCount >= 1);
-        Assert.True(delinquencyCount >= 1);
+        // Section 3: facilities, assignments, areas, unit types, units
+        Assert.Equal(2, await db.Facilities.CountAsync());
+        Assert.Equal(4, await db.StaffFacilityAssignments.CountAsync());
+        Assert.Equal(5, await db.FacilityAreas.CountAsync()); // 2 buildings, 2 floors, 1 zone
+        Assert.Equal(3, await db.UnitTypes.CountAsync());
+        Assert.Equal(12, await db.StorageUnits.CountAsync());
+        Assert.Equal(12, await db.UnitMapPositions.CountAsync());
+        Assert.Equal(2, await db.UnitStatusHistories.CountAsync());
+        Assert.Equal(3, await db.AccessPoints.CountAsync());
+        Assert.Equal(1, await db.StaffShifts.CountAsync());
+        Assert.Equal(1, await db.ShiftAssignments.CountAsync());
+        Assert.Equal(1, await db.StorageUnits.CountAsync(u => u.PhysicalStatus == UnitStatus.Maintenance.ToDbValue()));
+        Assert.Equal(1, await db.StorageUnits.CountAsync(u => u.PhysicalStatus == UnitStatus.Damaged.ToDbValue()));
+        Assert.Equal(2, await db.StorageUnits.CountAsync(u => u.PhysicalStatus == UnitStatus.Reserved.ToDbValue()));
+        Assert.Equal(3, await db.StorageUnits.CountAsync(u => u.PhysicalStatus == UnitStatus.Occupied.ToDbValue()));
+        Assert.Equal(10, await db.StorageUnits.CountAsync(u => u.UnitCode.StartsWith("A-")));
+        Assert.Equal(2, await db.StorageUnits.CountAsync(u => u.UnitCode.StartsWith("HN-")));
 
-        // Flow 1: SePay idempotency event + pending hold & confirmed reservations
-        Assert.True(await db.IntegrationEvents.AnyAsync(e => e.Source == "sepay"));
-        Assert.True(await db.Reservations.AnyAsync(r => r.Status == ReservationStatus.Pending.ToDbValue()));
-        Assert.True(await db.Reservations.AnyAsync(r => r.Status == ReservationStatus.Confirmed.ToDbValue()));
-
-        // Flow 2: Identity verification + handover + PIN credentials + inspection
-        Assert.True(await db.IdentityVerifications.AnyAsync());
-        Assert.True(await db.HandoverRecords.AnyAsync());
-        Assert.True(await db.AccessCredentials.AnyAsync(c => c.CredentialType == CredentialType.Pin.ToDbValue()));
-        Assert.True(await db.Inspections.AnyAsync());
-
-        // Flow 3: Authorized access member + access logs + move-out + transfer request
-        Assert.True(await db.AccessEvents.AnyAsync());
-        Assert.True(await db.MoveOutRequests.AnyAsync());
-        Assert.True(await db.UnitTransferRequests.AnyAsync());
-
-        // Flow 4: Price ranges, rates, fee rules, promotions, policies
-        Assert.True(await db.PriceRanges.AnyAsync());
-        Assert.True(await db.FacilityRates.AnyAsync());
-        Assert.True(await db.FeeRules.AnyAsync());
-        Assert.True(await db.Promotions.AnyAsync());
+        // Section 4: pricing, policies, fee rules, promotions
+        Assert.Equal(3, await db.PriceRanges.CountAsync());
+        Assert.Equal(5, await db.FacilityRates.CountAsync());
+        Assert.Equal(6, await db.PolicyVersions.CountAsync());
         Assert.Equal(6, await db.PolicyVersions.Select(p => p.PolicyType).Distinct().CountAsync());
+        Assert.Equal(5, await db.FeeRules.CountAsync());
+        Assert.Equal(2, await db.Promotions.CountAsync());
+        Assert.Equal(2, await db.PromotionRules.CountAsync());
+        Assert.True(await db.Promotions.AnyAsync(p => p.Code == "SEED-WELCOME10" && p.DiscountValue == 10m));
+        Assert.True(await db.Promotions.AnyAsync(p => p.Code == "SEED-LONGTERM20" && p.DiscountValue == 20m));
 
-        // Flow 5: Facility assignments, areas, shifts, damaged/maintenance units
-        Assert.True(await db.StaffFacilityAssignments.AnyAsync());
-        Assert.True(await db.StaffShifts.AnyAsync());
-        Assert.True(await db.StorageUnits.AnyAsync(u => u.PhysicalStatus == UnitStatus.Maintenance.ToDbValue()));
-        Assert.True(await db.StorageUnits.AnyAsync(u => u.PhysicalStatus == UnitStatus.Damaged.ToDbValue()));
+        // Business flows (reservations, agreements, invoices, ...) are intentionally NOT seeded
+        Assert.Equal(0, await db.Reservations.CountAsync());
+        Assert.Equal(0, await db.RentalAgreements.CountAsync());
+        Assert.Equal(0, await db.Invoices.CountAsync());
+        Assert.Equal(0, await db.Payments.CountAsync());
+        Assert.Equal(0, await db.SupportTickets.CountAsync());
 
-        // Flow 6: Overdue contract (genuinely 3 days past end date, before 30-day default) + delinquency action + renewal
-        var overdueContract = await db.RentalAgreements.SingleAsync(a => a.Status == ContractStatus.Overdue.ToDbValue());
-        var todayUtc = DateOnly.FromDateTime(DateTimeOffset.UtcNow.UtcDateTime);
-        Assert.Equal(3, todayUtc.DayNumber - overdueContract.EndDate.DayNumber);
-        Assert.True(await db.DelinquencyActions.AnyAsync());
-        Assert.True(await db.RentalRenewals.AnyAsync());
-
-        // Flow 7: Ticket attachments, messages, charge proposal/approval, refund/approval, service rating
-        Assert.True(await db.TicketAttachments.AnyAsync());
-        Assert.True(await db.TicketMessages.AnyAsync());
-        Assert.True(await db.TicketChargeProposals.AnyAsync());
-        Assert.True(await db.TicketChargeApprovals.AnyAsync());
-        Assert.True(await db.RefundApprovals.AnyAsync());
-        Assert.True(await db.ServiceRatings.AnyAsync());
+        var before = await SnapshotCountsAsync(db);
 
         // Idempotent second run must not create duplicate records
         await DbSeeder.SeedAsync(db);
 
-        Assert.Equal(usersCount, await db.Users.CountAsync());
-        Assert.Equal(unitsCount, await db.StorageUnits.CountAsync());
-        Assert.Equal(reservationsCount, await db.Reservations.CountAsync());
-        Assert.Equal(agreementsCount, await db.RentalAgreements.CountAsync());
-        Assert.Equal(invoicesCount, await db.Invoices.CountAsync());
-        Assert.Equal(paymentsCount, await db.Payments.CountAsync());
-        Assert.Equal(ticketsCount, await db.SupportTickets.CountAsync());
-        Assert.Equal(refundsCount, await db.Refunds.CountAsync());
-        Assert.Equal(membersCount, await db.AuthorizedAccessMembers.CountAsync());
-        Assert.Equal(workOrdersCount, await db.MaintenanceWorkOrders.CountAsync());
-        Assert.Equal(delinquencyCount, await db.DelinquencyCases.CountAsync());
+        Assert.Equal(before, await SnapshotCountsAsync(db));
     }
+
+    private static async Task<int[]> SnapshotCountsAsync(SelfStorageDbContext db) =>
+    [
+        await db.Roles.CountAsync(),
+        await db.Users.CountAsync(),
+        await db.UserRoles.CountAsync(),
+        await db.Facilities.CountAsync(),
+        await db.FacilityAreas.CountAsync(),
+        await db.UnitTypes.CountAsync(),
+        await db.StorageUnits.CountAsync(),
+        await db.PriceRanges.CountAsync(),
+        await db.FacilityRates.CountAsync(),
+        await db.PolicyVersions.CountAsync(),
+        await db.FeeRules.CountAsync(),
+        await db.Promotions.CountAsync(),
+        await db.PromotionRules.CountAsync()
+    ];
 }
