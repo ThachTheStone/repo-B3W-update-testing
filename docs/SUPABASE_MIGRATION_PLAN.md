@@ -56,22 +56,22 @@ Kết quả rà soát code ngày 02/12/2026:
 
 ## 3. Quyết định cần chốt trước khi bắt đầu
 
-| # | Câu hỏi | Đề xuất |
-|---|---|---|
-| D1 | Giảng viên có chấp nhận đổi SQL Server → PostgreSQL không? (SRS §2.4 đang ghi SQL Server) | Hỏi trước. Nếu không, dừng kế hoạch. |
-| D2 | Tạo database bằng gì: script SQL viết tay hay EF Core migration? | **EF Core migration** (một migration schema + một migration chứa trigger/function). Bỏ script `CleanInstall` cho Postgres. |
-| D3 | Dữ liệu hiện có trong `SelfStoragePRN222` có cần giữ không? | Chỉ là dữ liệu test → **không chuyển**, tạo DB mới bằng `DbSeeder` + script tài khoản test. |
-| D4 | Region Supabase | `Southeast Asia (Singapore)` — gần Việt Nam nhất. |
-| D5 | Gói Supabase | Free cho dev/demo. Kiểm tra giới hạn hiện tại (dung lượng, tạm dừng khi không hoạt động) trên trang Pricing trước khi chốt. |
-| D6 | Có giữ khả năng chạy SQL Server không? | Không. Sau khi chuyển xong, gắn tag `last-sqlserver` trên `main` để có thể quay lại. |
-| D7 | Ảnh nào được xem công khai? | Chỉ **ảnh kho** (`StorageUnit.ImageUrl`, hiện ở trang catalog) để ở bucket công khai. Ảnh đồ gửi, ticket, kiểm tra, bàn giao, bằng chứng để ở bucket **riêng tư**, chỉ xem qua link ký tạm thời. |
-| D8 | Làm giai đoạn 8 trước hay sau khi chuyển database? | Độc lập với database — làm được ngay cả khi còn SQL Server. Đề xuất làm **sau** giai đoạn 7, trước lần deploy đầu tiên. |
+| # | Câu hỏi | Đề xuất | Trạng thái |
+|---|---|---|---|
+| D1 | Giảng viên có chấp nhận đổi SQL Server → PostgreSQL không? (SRS §2.4 đang ghi SQL Server) | Hỏi trước. Nếu không, dừng kế hoạch. | **Đã chốt** 02/12: giảng viên đồng ý |
+| D2 | Tạo database bằng gì: script SQL viết tay hay EF Core migration? | **EF Core migration** (một migration schema + một migration chứa trigger/function). Bỏ script `CleanInstall` cho Postgres. | **Đã chốt** 02/12 |
+| D3 | Dữ liệu hiện có trong `SelfStoragePRN222` có cần giữ không? | Chỉ là dữ liệu test → **không chuyển**, tạo DB mới bằng `DbSeeder` + script tài khoản test. | **Đã chốt** 02/12 |
+| D4 | Region Supabase | `Southeast Asia (Singapore)` — gần Việt Nam nhất. | **Đã chốt** 02/12 (cùng region với Render) |
+| D5 | Gói Supabase | Free cho dev/demo. Kiểm tra giới hạn hiện tại (dung lượng, tạm dừng khi không hoạt động) trên trang Pricing trước khi chốt. | **Đã chốt** 02/12: Free, cân nhắc nâng Pro trước ngày demo |
+| D6 | Có giữ khả năng chạy SQL Server không? | Không. Sau khi chuyển xong, gắn tag `last-sqlserver` trên `main` để có thể quay lại. | **Đã chốt**, tag `last-sqlserver` đã push |
+| D7 | Ảnh nào được xem công khai? | Chỉ **ảnh kho** (`StorageUnit.ImageUrl`, hiện ở trang catalog) để ở bucket công khai. Ảnh đồ gửi, ticket, kiểm tra, bàn giao, bằng chứng để ở bucket **riêng tư**, chỉ xem qua link ký tạm thời. | Chốt trước GĐ8 |
+| D8 | Làm giai đoạn 8 trước hay sau khi chuyển database? | Độc lập với database — làm được ngay cả khi còn SQL Server. Đề xuất làm **sau** giai đoạn 7, trước lần deploy đầu tiên. | Chốt trước GĐ8 |
 
 ## 4. Các giai đoạn
 
 ### Giai đoạn 0 — Chuẩn bị (0,5 ngày)
-- [ ] Chốt D1–D6.
-- [ ] Gắn tag `last-sqlserver` trên `main`, tạo nhánh `feat/postgres`.
+- [x] Chốt D1–D6.
+- [x] Gắn tag `last-sqlserver` trên `main`, tạo nhánh `feat/postgres`.
 - [ ] Tạo project Supabase (region Singapore). Lưu mật khẩu DB vào trình quản lý mật khẩu của nhóm, **không** commit.
 - [ ] Cài PostgreSQL local (hoặc Docker `postgres:16`) để dev không phụ thuộc mạng.
 - [ ] Bảo mật Supabase: không thêm schema `core`/`api`/`auth_private` vào **Data API → Exposed schemas**, hoặc tắt hẳn Data API; không dùng `anon`/`service_role` key ở đâu cả. Tạo một role riêng cho ứng dụng thay vì dùng `postgres`.
