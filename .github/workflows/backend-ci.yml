@@ -32,7 +32,8 @@ jobs:
 
   build-test:
     needs: changes
-    if: needs.changes.outputs.backend == 'true'
+    # Run the build if the filter itself failed, so a broken filter never turns into a skipped (=passing) required check.
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.backend == 'true') }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -47,17 +48,15 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
-      # Program.cs loads appsettings.json with optional: false, but it is gitignored.
-      # Use the committed example (placeholder values); test factories supply their own config.
+      # appsettings.json is gitignored; copy the committed example so tests get placeholder config (test factories supply their own).
       - name: Create appsettings.json from example
         run: cp SelfStorageSystem/appsettings.example.json SelfStorageSystem/appsettings.json
       - name: Restore
         run: dotnet restore SelfStorageSystem.sln
       - name: Build
         run: dotnet build SelfStorageSystem.sln --no-restore --configuration Release
-      # Filter excludes tests tagged [Trait("Category", "Quarantine")] (known failing,
-      # pending root-cause analysis) and "LiveSql" (need a real SQL Server, not available in CI).
-      # See docs/INITIAL_ISSUES.md section 4.8.
+      # Excludes [Trait("Category", "Quarantine")] (known failing, see docs/INITIAL_ISSUES.md 4.8)
+      # and "LiveSql" (needs a real SQL Server, not available in CI).
       - name: Test
         run: >
           dotnet test SelfStorageSystem.sln --no-build --configuration Release
@@ -75,6 +74,7 @@ jobs:
       - name: Backend tests
         if: always() && (github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository)
         uses: dorny/test-reporter@v1
+        continue-on-error: true
         with:
           name: Backend tests
           path: backend/TestResults/**/*.trx

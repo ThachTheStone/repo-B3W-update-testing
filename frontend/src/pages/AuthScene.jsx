@@ -76,6 +76,12 @@ export default function AuthScene() {
     }
   };
 
+  // GSI is initialized once per page, so its callback must always reach the latest handler.
+  const googleHandlerRef = useRef(handleGoogleCredential);
+  useEffect(() => {
+    googleHandlerRef.current = handleGoogleCredential;
+  });
+
   useEffect(() => {
     const clientId =
       import.meta.env.VITE_GOOGLE_CLIENT_ID ||
@@ -90,7 +96,7 @@ export default function AuthScene() {
               client_id: clientId,
               callback: async (response) => {
                 if (response?.credential) {
-                  await handleGoogleCredential(response.credential);
+                  await googleHandlerRef.current(response.credential);
                 }
               },
               auto_select: false,
@@ -159,10 +165,13 @@ export default function AuthScene() {
 
       window.google.accounts.id.prompt((notification) => {
         if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
+          const baseMessage = `Đăng nhập Google bị chặn: Nguồn truy cập (${currentOrigin}) chưa được cấp quyền trong Google Cloud Console.`;
           setGoogleError(
             t(
               "auth.google_origin_warning",
-              `Đăng nhập Google bị chặn: Nguồn truy cập (${currentOrigin}) chưa được cấp quyền trong Google Cloud Console. Hãy thử truy cập bằng ${altOrigin} hoặc đăng nhập trực tiếp bằng Email/Mật khẩu bên dưới.`
+              import.meta.env.DEV
+                ? `${baseMessage} Hãy thử truy cập bằng ${altOrigin} hoặc đăng nhập trực tiếp bằng Email/Mật khẩu bên dưới.`
+                : `${baseMessage} Vui lòng đăng nhập trực tiếp bằng Email/Mật khẩu bên dưới.`
             )
           );
         }
