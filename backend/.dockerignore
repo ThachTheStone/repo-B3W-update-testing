@@ -1,0 +1,17 @@
+# Build output and IDE files
+**/bin
+**/obj
+**/.vs
+**/*.user
+
+# Test project is not part of the image
+SelfStorageSystem.Tests
+
+# Local test uploads
+**/wwwroot/uploads
+
+# Real config files contain local secrets - never bake them into the image
+# (configuration comes from environment variables on Render)
+**/appsettings.json
+**/appsettings.*.json
+**/appsettings.example.json
