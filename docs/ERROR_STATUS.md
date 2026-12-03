@@ -160,7 +160,6 @@ Số test hiện tại: trên `feat/postgres`, CI chạy 1040 test với bộ l�
 |---|---|---|
 | 01/12/2026 | Tester | Tạo danh sách ban đầu (`INITIAL_ISSUES.md`) |
 | 03/12/2026 | Tester + AI agent | Đổi tên thành `ERROR_STATUS.md`. Kiểm tra lại trạng thái mọi mục cũ trên `dev` và `feat/postgres`. Thêm E-01…E-23 (mở) và E-24…E-39 (đã sửa). Sửa mô tả sai ở 4.8 nhóm A: fixture đã dùng thư mục `database/` |
-
 | 03/12/2026 | zaris0406 | Kiểm tra bản FE GoBox và trang đặt kho riêng: lint không có error, vẫn có warning React hooks/static-components (bao gồm E-14); build PASS; 8/8 domain tests PASS. Giữ các bản sửa E-36–E-39 từ dev. Chưa kiểm thử thanh toán end-to-end. |
 | 03/12/2026 | AI agent | Thêm E-41 (luồng đọc tài liệu). Sửa link trong `ROLES_AND_PERMISSIONS.md`, gắn mã `E-xx` và link ERROR_STATUS cho báo cáo rà soát 03/12, sửa mô tả E-01 trong báo cáo cho khớp ERROR_STATUS trên `feat/postgres` |
 | 03/12/2026 | AI agent | Thêm E-42 → E-45 từ review PR #9 (`codex/separate-storage-booking`): 3 lỗi mức Trung bình (nút Thuê kho trỏ sai trang, trang chủ không báo lỗi API, `/unknown-storage` không chặn theo role) và các điểm nhỏ |
@@ -168,3 +167,5 @@ Số test hiện tại: trên `feat/postgres`, CI chạy 1040 test với bộ l�
 | 03/12/2026 | Tester + AI agent | E-42: tái hiện bằng tay trên nhánh PR #9 (`beaaedf`), nút "Thuê kho" ở "Kho của tôi" đưa về `/home` |
 | 03/12/2026 | Tester + AI agent | E-44: tái hiện bằng tay trên nhánh PR #9 (`beaaedf`), tài khoản staff vào được `/unknown-storage` |
 | 03/12/2026 | AI agent | Thêm E-46, E-47 khi rà tiếp phần logic còn lại của PR #9 (CI không chạy `npm test`; tên cơ sở giả trên trang hồ sơ, có từ trước) |
+
+| 03/12/2026 | zaris0406 | PR #9: bổ sung popup dịch vụ, giới thiệu GoBox, bản đồ và tiện ích hai cơ sở. Build PASS, 8/8 domain tests PASS; lint còn warning hiện có. E-45 (1) đã nối lại bảng nhật ký; (2) bỏ số lượng ô trên thẻ dịch vụ theo thiết kế đã chốt. Các mục còn lại E-42–E-47 vẫn mở. Đồng bộ dev và giữ cả hai phần nhật ký khi giải quyết xung đột. Chưa kiểm thử lại toàn bộ luồng BE/E2E. |
