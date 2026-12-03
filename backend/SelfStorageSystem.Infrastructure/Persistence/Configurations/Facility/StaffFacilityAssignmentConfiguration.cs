@@ -12,18 +12,18 @@ public sealed class StaffFacilityAssignmentConfiguration : IEntityTypeConfigurat
         entity.ToTable("staff_facility_assignments", "core", tb =>
         {
             tb.HasTrigger("trg_staff_facility_assignment_no_overlap");
-            tb.HasCheckConstraint("CK_staff_facility_assignments_role", "[assignment_role] IN ('facility_staff', 'facility_manager')");
-            tb.HasCheckConstraint("CK_staff_facility_assignments_period", "[ends_at] IS NULL OR [ends_at] > [starts_at]");
+            tb.HasCheckConstraint("CK_staff_facility_assignments_role", "assignment_role IN ('facility_staff', 'facility_manager')");
+            tb.HasCheckConstraint("CK_staff_facility_assignments_period", "ends_at IS NULL OR ends_at > starts_at");
         });
 
-        entity.HasIndex(e => e.AssignedBy, "staff_facility_assignments_assigned_by_idx").HasFilter("([assigned_by] IS NOT NULL)");
+        entity.HasIndex(e => e.AssignedBy, "staff_facility_assignments_assigned_by_idx").HasFilter("(assigned_by IS NOT NULL)");
         entity.HasIndex(e => new { e.FacilityId, e.AssignmentRole, e.StartsAt, e.EndsAt }, "staff_facility_assignments_facility_idx");
         entity.HasIndex(e => new { e.EmployeeId, e.FacilityId, e.EndsAt }, "ix_staff_facility_assignments_lookup");
 
         entity.Property(e => e.Id).HasColumnName("id");
         entity.Property(e => e.AssignedBy).HasColumnName("assigned_by");
         entity.Property(e => e.AssignmentRole).HasMaxLength(255).HasColumnName("assignment_role");
-        entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())").HasColumnName("created_at");
+        entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
         entity.Property(e => e.EmployeeId).HasColumnName("employee_id");
         entity.Property(e => e.EndsAt).HasColumnName("ends_at");
         entity.Property(e => e.FacilityId).HasColumnName("facility_id");

@@ -13,19 +13,19 @@ public sealed class PromotionConfiguration : IEntityTypeConfiguration<Promotion>
         entity.ToTable("promotions", "core", tb =>
         {
             tb.HasCheckConstraint("CK_promotions_discount_type", EnumDbMapper.ToSqlCheckInClause<PromotionDiscountType>("discount_type"));
-            tb.HasCheckConstraint("CK_promotions_values", "[discount_value] > 0 AND ([max_discount_amount] IS NULL OR [max_discount_amount] > 0)");
-            tb.HasCheckConstraint("CK_promotions_percentage_cap", "[discount_type] <> 'percentage' OR [discount_value] <= 100");
-            tb.HasCheckConstraint("CK_promotions_limits", "([usage_limit] IS NULL OR [usage_limit] > 0) AND ([per_customer_limit] IS NULL OR [per_customer_limit] > 0)");
-            tb.HasCheckConstraint("CK_promotions_dates", "[valid_to] > [valid_from]");
+            tb.HasCheckConstraint("CK_promotions_values", "discount_value > 0 AND (max_discount_amount IS NULL OR max_discount_amount > 0)");
+            tb.HasCheckConstraint("CK_promotions_percentage_cap", "discount_type <> 'percentage' OR discount_value <= 100");
+            tb.HasCheckConstraint("CK_promotions_limits", "(usage_limit IS NULL OR usage_limit > 0) AND (per_customer_limit IS NULL OR per_customer_limit > 0)");
+            tb.HasCheckConstraint("CK_promotions_dates", "valid_to > valid_from");
         });
 
         entity.HasIndex(e => e.Code, "UQ__promotio__357D4CF9D56E4DD4").IsUnique();
-        entity.HasIndex(e => new { e.ValidFrom, e.ValidTo }, "promotions_active_period_idx").HasFilter("([is_active]=(1))");
-        entity.HasIndex(e => e.CreatedBy, "promotions_created_by_idx").HasFilter("([created_by] IS NOT NULL)");
+        entity.HasIndex(e => new { e.ValidFrom, e.ValidTo }, "promotions_active_period_idx").HasFilter("(is_active = true)");
+        entity.HasIndex(e => e.CreatedBy, "promotions_created_by_idx").HasFilter("(created_by IS NOT NULL)");
 
         entity.Property(e => e.Id).HasColumnName("id");
         entity.Property(e => e.Code).HasMaxLength(255).HasColumnName("code");
-        entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())").HasColumnName("created_at");
+        entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
         entity.Property(e => e.CreatedBy).HasColumnName("created_by");
         entity.Property(e => e.Description).HasMaxLength(255).HasColumnName("description");
         entity.Property(e => e.DiscountType).HasMaxLength(255).HasColumnName("discount_type");

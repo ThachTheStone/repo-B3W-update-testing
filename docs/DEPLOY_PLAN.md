@@ -57,11 +57,11 @@ Phân công giả định có 3 người phụ trách hạ tầng (A, B, C). Cá
 ## Phase 0: Chuẩn bị (02–03/12)
 
 - [x] **Hỏi giảng viên** có cho đổi SQL Server sang PostgreSQL không (SRS §2.4 đang ghi SQL Server). Nếu không được: dừng kế hoạch này, chuyển sang Azure App Service + Azure SQL.
-- [ ] Gắn tag `last-sqlserver` trên `main`, tạo nhánh `feat/postgres`.
-- [ ] Tạo project Supabase ở Singapore: tắt Data API (hoặc không expose schema `core`/`api`/`auth_private`), tạo role riêng cho app, không dùng `anon`/`service_role` key trong backend.
-- [ ] Tạo tài khoản Render (gói trả phí) và Vercel.
-- [ ] **Đóng băng schema**: không thêm bảng, cột hay trigger mới cho đến hết Phase 3.
-- [ ] Build thử Docker: `docker build -t selfstorage-api ./backend`.
+- [x] Gắn tag `last-sqlserver` trên `main`, tạo nhánh `feat/postgres`.
+- [x] Tạo project Supabase ở Singapore: tắt Data API (hoặc không expose schema `core`/`api`/`auth_private`), tạo role riêng cho app, không dùng `anon`/`service_role` key trong backend.
+- [x] Tạo tài khoản Render (gói trả phí) và Vercel.
+- [x] **Đóng băng schema**: không thêm bảng, cột hay trigger mới cho đến hết Phase 3.
+- [x] Build thử Docker: `docker build -t selfstorage-api ./backend`.
 
 **Xong khi:** giảng viên đồng ý, có đủ 3 tài khoản, Docker build thành công.
 

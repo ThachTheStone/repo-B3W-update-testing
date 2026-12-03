@@ -42,7 +42,7 @@ public partial class FacilityManagerService
         var tz = TimeZoneHelper.ResolveTimeZone(agreement.Facility?.Timezone);
         var localToday = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, tz).DateTime);
 
-        await using var tx = _dbContext.Database.IsSqlServer() && _dbContext.Database.CurrentTransaction == null
+        await using var tx = _dbContext.Database.IsRelational() && _dbContext.Database.CurrentTransaction == null
             ? await _dbContext.Database.BeginTransactionAsync(cancellationToken)
             : null;
 

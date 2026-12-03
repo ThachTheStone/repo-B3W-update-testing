@@ -13,18 +13,18 @@ public sealed class UserConfiguration : IEntityTypeConfiguration<User>
         entity.ToTable("users", "core", tb =>
         {
             tb.HasCheckConstraint("CK_users_status", EnumDbMapper.ToSqlCheckInClause<UserStatus>("status"));
-            tb.HasCheckConstraint("users_email_normalized", "[email] = lower(LTRIM(RTRIM([email])))");
+            tb.HasCheckConstraint("users_email_normalized", "email = lower(btrim(email))");
         });
 
         entity.HasIndex(e => e.Email, "users_email_unique").IsUnique();
 
         entity.Property(e => e.Id).HasColumnName("id");
-        entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())").HasColumnName("created_at");
+        entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
         entity.Property(e => e.Email).HasMaxLength(255).HasColumnName("email");
         entity.Property(e => e.LastLoginAt).HasColumnName("last_login_at");
         entity.Property(e => e.PasswordHash).HasMaxLength(255).HasColumnName("password_hash");
         entity.Property(e => e.PhoneNumber).HasMaxLength(255).HasColumnName("phone_number");
         entity.Property(e => e.Status).HasMaxLength(255).HasDefaultValue("active").HasColumnName("status");
-        entity.Property(e => e.UpdatedAt).HasDefaultValueSql("(sysutcdatetime())").HasColumnName("updated_at");
+        entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()").HasColumnName("updated_at");
     }
 }

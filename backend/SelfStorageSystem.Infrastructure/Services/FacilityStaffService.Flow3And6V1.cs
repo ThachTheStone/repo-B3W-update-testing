@@ -294,7 +294,7 @@ public partial class FacilityStaffService
         var unit = activeAlloc?.StorageUnit ?? throw AppException.FromError(StaffErrors.UnitNotFound);
         var now = DateTimeOffset.UtcNow;
 
-        await using var tx = _dbContext.Database.IsSqlServer() && _dbContext.Database.CurrentTransaction == null
+        await using var tx = _dbContext.Database.IsRelational() && _dbContext.Database.CurrentTransaction == null
             ? await _dbContext.Database.BeginTransactionAsync(cancellationToken)
             : null;
 

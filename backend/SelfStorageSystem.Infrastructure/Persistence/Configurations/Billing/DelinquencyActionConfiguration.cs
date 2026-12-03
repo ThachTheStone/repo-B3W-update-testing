@@ -13,17 +13,16 @@ public sealed class DelinquencyActionConfiguration : IEntityTypeConfiguration<De
         entity.ToTable("delinquency_actions", "core", tb =>
         {
             tb.HasCheckConstraint("CK_delinquency_actions_type", EnumDbMapper.ToSqlCheckInClause<DelinquencyActionType>("action_type"));
-            tb.HasCheckConstraint("CK_delinquency_actions_details_json", "ISJSON([details]) = 1");
         });
 
         entity.HasIndex(e => new { e.DelinquencyCaseId, e.OccurredAt }, "delinquency_actions_case_occurred_idx");
-        entity.HasIndex(e => e.PerformedBy, "delinquency_actions_performed_by_idx").HasFilter("([performed_by] IS NOT NULL)");
+        entity.HasIndex(e => e.PerformedBy, "delinquency_actions_performed_by_idx").HasFilter("(performed_by IS NOT NULL)");
 
         entity.Property(e => e.Id).HasColumnName("id");
         entity.Property(e => e.ActionType).HasMaxLength(255).HasColumnName("action_type");
         entity.Property(e => e.DelinquencyCaseId).HasColumnName("delinquency_case_id");
-        entity.Property(e => e.Details).HasDefaultValue("{}").HasColumnName("details");
-        entity.Property(e => e.OccurredAt).HasDefaultValueSql("(sysutcdatetime())").HasColumnName("occurred_at");
+        entity.Property(e => e.Details).HasDefaultValue("{}").HasColumnType("jsonb").HasColumnName("details");
+        entity.Property(e => e.OccurredAt).HasDefaultValueSql("now()").HasColumnName("occurred_at");
         entity.Property(e => e.PerformedBy).HasColumnName("performed_by");
 
         entity.HasOne(d => d.DelinquencyCase).WithMany(p => p.DelinquencyActions)

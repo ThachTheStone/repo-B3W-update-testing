@@ -39,7 +39,7 @@ public sealed class ReservationHoldExpiryService(
         if (expiredReservations.Count == 0)
             return 0;
 
-        IDbContextTransaction? transaction = dbContext.Database.IsSqlServer()
+        IDbContextTransaction? transaction = dbContext.Database.IsRelational()
             ? await dbContext.Database.BeginTransactionAsync(cancellationToken)
             : null;
 

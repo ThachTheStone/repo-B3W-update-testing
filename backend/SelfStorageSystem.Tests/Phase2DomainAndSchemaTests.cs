@@ -12,7 +12,7 @@ public class Phase2DomainAndSchemaTests
     private static SelfStorageDbContext CreateSqlServerModelOnlyContext()
     {
         var options = new DbContextOptionsBuilder<SelfStorageDbContext>()
-            .UseSqlServer("Server=localhost;Database=Phase2ModelInspectionOnly;Trusted_Connection=True;TrustServerCertificate=True;")
+            .UseNpgsql("Host=localhost;Database=model_only")
             .Options;
         return new SelfStorageDbContext(options);
     }
@@ -281,7 +281,7 @@ public class Phase2DomainAndSchemaTests
 
         var allocationEntity = designModel.FindEntityType(typeof(UnitAllocation))!;
         var availabilityIdx = allocationEntity.GetIndexes().Single(ix => ix.GetDatabaseName() == "unit_allocations_availability_idx");
-        Assert.Equal("([status]='active')", availabilityIdx.GetFilter());
+        Assert.Equal("(status='active')", availabilityIdx.GetFilter());
         Assert.Contains(allocationEntity.GetDeclaredTriggers(), t => t.GetDatabaseName() == "trg_unit_allocations_validate_scope");
 
         var feeRuleEntity = designModel.FindEntityType(typeof(FeeRule))!;

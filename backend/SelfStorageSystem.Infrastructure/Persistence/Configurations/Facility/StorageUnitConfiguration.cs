@@ -20,13 +20,13 @@ public sealed class StorageUnitConfiguration : IEntityTypeConfiguration<StorageU
         entity.HasIndex(e => new { e.Id, e.FacilityId, e.UnitTypeId }, "UQ__storage___01486F6FDC4326A5").IsUnique();
         entity.HasIndex(e => new { e.FacilityId, e.UnitCode }, "UQ__storage___17930DB60694841D").IsUnique();
         entity.HasIndex(e => new { e.Id, e.FacilityId }, "UQ__storage___C93D6694EC620F41").IsUnique();
-        entity.HasIndex(e => e.AreaId, "storage_units_area_id_idx").HasFilter("([area_id] IS NOT NULL)");
-        entity.HasIndex(e => new { e.FacilityId, e.UnitTypeId, e.PhysicalStatus }, "storage_units_catalog_idx").HasFilter("([is_listed]=(1))");
+        entity.HasIndex(e => e.AreaId, "storage_units_area_id_idx").HasFilter("(area_id IS NOT NULL)");
+        entity.HasIndex(e => new { e.FacilityId, e.UnitTypeId, e.PhysicalStatus }, "storage_units_catalog_idx").HasFilter("(is_listed = true)");
         entity.HasIndex(e => e.UnitTypeId, "storage_units_unit_type_id_idx");
 
         entity.Property(e => e.Id).HasColumnName("id");
         entity.Property(e => e.AreaId).HasColumnName("area_id");
-        entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())").HasColumnName("created_at");
+        entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
         entity.Property(e => e.FacilityId).HasColumnName("facility_id");
         entity.Property(e => e.FloorLabel).HasMaxLength(255).HasColumnName("floor_label");
         entity.Property(e => e.IsListed).HasDefaultValue(true).HasColumnName("is_listed");
@@ -38,7 +38,7 @@ public sealed class StorageUnitConfiguration : IEntityTypeConfiguration<StorageU
             .IsConcurrencyToken();
         entity.Property(e => e.UnitCode).HasMaxLength(255).HasColumnName("unit_code");
         entity.Property(e => e.UnitTypeId).HasColumnName("unit_type_id");
-        entity.Property(e => e.UpdatedAt).HasDefaultValueSql("(sysutcdatetime())").HasColumnName("updated_at");
+        entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()").HasColumnName("updated_at");
         entity.Property(e => e.ZoneLabel).HasMaxLength(255).HasColumnName("zone_label");
 
         entity.HasOne(d => d.Area).WithMany(p => p.StorageUnits)

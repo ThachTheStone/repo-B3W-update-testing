@@ -467,7 +467,7 @@ public partial class FacilityManagerService : IFacilityManagerService
             throw AppException.FromError(ManagerErrors.TargetUnitDifferentFacility);
 
         if (!string.Equals(newUnit.PhysicalStatus, StorageUnitStatusConstants.Available, StringComparison.OrdinalIgnoreCase) ||
-            (_dbContext.Database.IsSqlServer() && !newUnit.IsListed))
+            (_dbContext.Database.IsRelational() && !newUnit.IsListed))
             throw AppException.FromError(ManagerErrors.TargetUnitNotAvailable);
 
         var now = DateTimeOffset.UtcNow;
@@ -640,6 +640,11 @@ public partial class FacilityManagerService : IFacilityManagerService
             };
         }
         catch (DbUpdateConcurrencyException)
+        {
+            if (transaction != null) await transaction.RollbackAsync(cancellationToken);
+            throw AppException.FromError(ManagerErrors.TargetUnitNotAvailable);
+        }
+        catch (Exception ex) when (PostgresConflict.IsConcurrencyConflict(ex))
         {
             if (transaction != null) await transaction.RollbackAsync(cancellationToken);
             throw AppException.FromError(ManagerErrors.TargetUnitNotAvailable);
@@ -1308,7 +1313,7 @@ public partial class FacilityManagerService : IFacilityManagerService
                     Metadata = JsonSerializer.Serialize(new { manualBy = currentUserId, amount = feeAmt })
                 });
 
-                if (_dbContext.Database.IsSqlServer())
+                if (_dbContext.Database.IsRelational())
                 {
                     await _dbContext.SaveChangesAsync(cancellationToken);
                     await _dbContext.Entry(targetInvoice).ReloadAsync(cancellationToken);

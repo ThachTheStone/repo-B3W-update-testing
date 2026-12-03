@@ -12,8 +12,7 @@ public sealed class UnitMapPositionConfiguration : IEntityTypeConfiguration<Unit
         entity.ToTable("unit_map_positions", "core", tb =>
         {
             tb.HasTrigger("trg_unit_map_positions_validate_scope");
-            tb.HasCheckConstraint("CK_unit_map_positions_dimensions", "[width] > 0 AND [height] > 0");
-            tb.HasCheckConstraint("CK_unit_map_positions_metadata_json", "ISJSON([metadata]) = 1");
+            tb.HasCheckConstraint("CK_unit_map_positions_dimensions", "width > 0 AND height > 0");
         });
 
         entity.HasIndex(e => e.AreaId, "unit_map_positions_area_id_idx");
@@ -21,7 +20,7 @@ public sealed class UnitMapPositionConfiguration : IEntityTypeConfiguration<Unit
         entity.Property(e => e.UnitId).ValueGeneratedNever().HasColumnName("unit_id");
         entity.Property(e => e.AreaId).HasColumnName("area_id");
         entity.Property(e => e.Height).HasColumnType("numeric(10, 2)").HasColumnName("height");
-        entity.Property(e => e.Metadata).HasDefaultValue("{}").HasColumnName("metadata");
+        entity.Property(e => e.Metadata).HasDefaultValue("{}").HasColumnType("jsonb").HasColumnName("metadata");
         entity.Property(e => e.RotationDegrees).HasColumnType("numeric(6, 2)").HasColumnName("rotation_degrees");
         entity.Property(e => e.Width).HasColumnType("numeric(10, 2)").HasColumnName("width");
         entity.Property(e => e.X).HasColumnType("numeric(10, 2)").HasColumnName("x");

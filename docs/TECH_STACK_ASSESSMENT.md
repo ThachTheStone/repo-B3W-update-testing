@@ -1,5 +1,8 @@
 # Đánh giá công nghệ — Hệ thống quản lý và cho thuê kho lưu trữ tự phục vụ
 
+> **Tài liệu snapshot** — chỉ đúng tại 01–02/12/2026, nhánh `main`, commit `c3bab26`.
+> Không phản ánh trạng thái hiện tại. Trạng thái lỗi mới nhất: [docs/ERROR_STATUS.md](ERROR_STATUS.md).
+
 Ngày đánh giá: 01/12/2026, kiểm tra lại 02/12/2026 · Bản code: nhánh `main`, commit `c3bab26`.
 
 Mọi nhận định trong file này đều kèm **bằng chứng**: đường dẫn file, lệnh đã chạy hoặc số liệu đo được. Danh sách vấn đề cụ thể và mức ưu tiên nằm ở [ERROR_STATUS.md](ERROR_STATUS.md); file này giải thích **vì sao** các vấn đề đó xuất hiện, nhìn từ góc độ công nghệ. Mã `#x.y` trỏ tới mục tương ứng trong ERROR_STATUS.

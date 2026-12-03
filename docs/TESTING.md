@@ -6,13 +6,15 @@ Chạy `git branch --show-current` và `git rev-parse --short HEAD`; ghi branch,
 
 ## Smoke test trên dữ liệu mới
 
-1. Login `customer.one@example.test` / `1`: vào trang khách hàng.
-2. Xem cơ sở Thu Duc Self Storage, chọn A-101 nếu còn trống. Giá seed ban đầu 900.000đ/tháng; đối chiếu giá API/giao diện nếu dữ liệu đã được chỉnh.
+Dữ liệu dưới đây do `dotnet run --project .\backend\SelfStorageSystem -- --seed` tạo (nhánh `feat/postgres`); mật khẩu demo là hằng `DefaultDemoPasswordPlain` trong `DbSeeder.cs`. Trên nhánh SQL Server (`main`/`dev`) dùng tài khoản trong `database/Local_Test_Accounts.sql` cho đến khi PR #1 được merge.
+
+1. Login `customer.one@selfstorage.local`: vào trang khách hàng.
+2. Xem cơ sở Kho Tu Phuc Vu Quan 1, chọn A-101 nếu còn trống. Giá seed ban đầu 900.000đ/tháng; đối chiếu giá API/giao diện nếu dữ liệu đã được chỉnh.
 3. Chọn ngày hợp lệ, thời hạn một tháng, không voucher; kiểm tra tiền thuê, cọc, phí, thuế và tổng.
 4. Tạo reservation; ghi ID, invoice ID và trạng thái. Kiểm tra giới hạn giữ chỗ (tối đa 15 phút). Dừng ở thanh toán nếu chưa có sandbox; ghi BLOCKED, không ghi PASS cho luồng thuê hoàn chỉnh.
-5. Login khách 2: không được xem/sửa dữ liệu riêng của khách 1, kể cả gọi API bằng ID của khách 1.
-6. Login staff và manager Thu Đức: kiểm tra danh sách/phạm vi cơ sở. Manager Cầu Giấy không được thao tác dữ liệu Thu Đức.
-7. Login admin: kiểm tra dashboard tải được. Dashboard hiện tại không có thống kê lượt ra/vào theo giờ.
+5. Login khách 2 (`customer.two@selfstorage.local`): không được xem/sửa dữ liệu riêng của khách 1, kể cả gọi API bằng ID của khách 1.
+6. Login `staff.hcm@selfstorage.local` và `manager.hcm@selfstorage.local`: kiểm tra danh sách/phạm vi cơ sở. `manager.hn@selfstorage.local` (Cầu Giấy) không được thao tác dữ liệu cơ sở Quận 1.
+7. Login `admin@selfstorage.local`: kiểm tra dashboard tải được. Dashboard hiện tại không có thống kê lượt ra/vào theo giờ.
 
 ## Luồng nâng cao (cần dữ liệu/sandbox riêng)
 

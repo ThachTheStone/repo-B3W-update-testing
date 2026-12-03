@@ -8,6 +8,7 @@ using SelfStorageSystem.Domain.Constants;
 using SelfStorageSystem.Domain.Entities;
 using SelfStorageSystem.Domain.Errors;
 using SelfStorageSystem.Domain.Exceptions;
+using SelfStorageSystem.Infrastructure.Persistence;
 
 namespace SelfStorageSystem.Infrastructure.Services;
 
@@ -217,10 +218,10 @@ public partial class FacilityStaffService
                 throw AppException.FromError(StaffErrors.ReservationNotConfirmed);
 
             StorageUnit? newUnit;
-            if (_dbContext.Database.IsSqlServer())
+            if (_dbContext.Database.IsRelational())
             {
                 newUnit = await _dbContext.StorageUnits
-                    .FromSqlInterpolated($"SELECT * FROM [core].[storage_units] WITH (UPDLOCK, ROWLOCK) WHERE id = {request.StorageUnitId}")
+                    .FromSqlInterpolated($"SELECT * FROM core.storage_units WHERE id = {request.StorageUnitId} FOR UPDATE")
                     .FirstOrDefaultAsync(cancellationToken);
             }
             else
@@ -320,6 +321,11 @@ public partial class FacilityStaffService
             return new AssignReservationUnitResponse(reservation.Id, oldUnitId, newUnit.Id, newUnit.UnitCode, newUnit.PhysicalStatus);
         }
         catch (DbUpdateConcurrencyException)
+        {
+            if (transaction != null) await transaction.RollbackAsync(cancellationToken);
+            throw AppException.FromError(StaffErrors.UnitNotAvailable);
+        }
+        catch (Exception ex) when (PostgresConflict.IsConcurrencyConflict(ex))
         {
             if (transaction != null) await transaction.RollbackAsync(cancellationToken);
             throw AppException.FromError(StaffErrors.UnitNotAvailable);
@@ -640,6 +646,11 @@ public partial class FacilityStaffService
             if (transaction != null) await transaction.RollbackAsync(cancellationToken);
             throw AppException.FromError(StaffErrors.UnitNotAvailable);
         }
+        catch (Exception ex) when (PostgresConflict.IsConcurrencyConflict(ex))
+        {
+            if (transaction != null) await transaction.RollbackAsync(cancellationToken);
+            throw AppException.FromError(StaffErrors.UnitNotAvailable);
+        }
         catch
         {
             if (transaction != null) await transaction.RollbackAsync(cancellationToken);
@@ -692,7 +703,7 @@ public partial class FacilityStaffService
             string.Equals(unit.PhysicalStatus, StorageUnitStatusConstants.Available, StringComparison.OrdinalIgnoreCase) ||
             string.Equals(unit.PhysicalStatus, StorageUnitStatusConstants.Reserved, StringComparison.OrdinalIgnoreCase);
 
-        if (!allowedStatus || (_dbContext.Database.IsSqlServer() && !unit.IsListed))
+        if (!allowedStatus || (_dbContext.Database.IsRelational() && !unit.IsListed))
             throw AppException.FromError(StaffErrors.UnitNotAvailable);
 
         var currentHoldId = reservation.UnitAllocation?.Id ?? 0;

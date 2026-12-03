@@ -1,5 +1,7 @@
 # API CONTRACT SPECIFICATION (`API_CONTRACT.md`)
 
+> **Trạng thái implementation (03/12/2026):** tài liệu này mô tả thiết kế **4 vai trò đã triển khai trong code** (`backend/SelfStorageSystem.Domain/Constants/RoleConstants.cs`: hằng `BusinessOperationsManager` bị đánh dấu `[Obsolete]` và gộp vào `facility_manager`). Yêu cầu của giảng viên là **5 vai trò**, gồm Business Operations Manager. Việc thiếu vai trò này là lỗi mở, xem [ERROR_STATUS.md mục 1.1](../ERROR_STATUS.md#1-thiếu-sót-so-với-yêu-cầu-của-giảng-viên). **Không coi 4 vai trò là quyết định cuối cùng.** Yêu cầu đã duyệt nằm ở [SRS.md](../SRS.md) §2.2 và §10.
+
 > **Project:** Self-Storage Management System  
 > **API Version:** `v1` (Base Route: `/api/v1`)  
 > **Status:** **DESIGN FOR APPROVAL — AUTH/PROFILE + FLOW 1, FLOW 2 & FLOW 3 (WITH FLOW 4–7 FRAMEWORK)**  

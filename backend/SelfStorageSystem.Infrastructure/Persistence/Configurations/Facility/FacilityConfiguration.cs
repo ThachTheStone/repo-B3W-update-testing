@@ -13,9 +13,9 @@ public sealed class FacilityConfiguration : IEntityTypeConfiguration<Domain.Enti
         entity.ToTable("facilities", "core", tb =>
         {
             tb.HasCheckConstraint("CK_facilities_status", EnumDbMapper.ToSqlCheckInClause<FacilityStatus>("status"));
-            tb.HasCheckConstraint("CK_facilities_latitude", "[latitude] IS NULL OR ([latitude] >= -90 AND [latitude] <= 90)");
-            tb.HasCheckConstraint("CK_facilities_longitude", "[longitude] IS NULL OR ([longitude] >= -180 AND [longitude] <= 180)");
-            tb.HasCheckConstraint("CK_facilities_hours", "[closing_time] IS NULL OR [opening_time] IS NULL OR [closing_time] > [opening_time]");
+            tb.HasCheckConstraint("CK_facilities_latitude", "latitude IS NULL OR (latitude >= -90 AND latitude <= 90)");
+            tb.HasCheckConstraint("CK_facilities_longitude", "longitude IS NULL OR (longitude >= -180 AND longitude <= 180)");
+            tb.HasCheckConstraint("CK_facilities_hours", "closing_time IS NULL OR opening_time IS NULL OR closing_time > opening_time");
         });
 
         entity.HasIndex(e => e.Code, "UQ__faciliti__357D4CF9081C918B").IsUnique();
@@ -26,7 +26,7 @@ public sealed class FacilityConfiguration : IEntityTypeConfiguration<Domain.Enti
         entity.Property(e => e.City).HasMaxLength(255).HasColumnName("city");
         entity.Property(e => e.ClosingTime).HasColumnName("closing_time");
         entity.Property(e => e.Code).HasMaxLength(255).HasColumnName("code");
-        entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())").HasColumnName("created_at");
+        entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
         entity.Property(e => e.District).HasMaxLength(255).HasColumnName("district");
         entity.Property(e => e.Latitude).HasColumnType("numeric(9, 6)").HasColumnName("latitude");
         entity.Property(e => e.Longitude).HasColumnType("numeric(9, 6)").HasColumnName("longitude");
@@ -34,7 +34,7 @@ public sealed class FacilityConfiguration : IEntityTypeConfiguration<Domain.Enti
         entity.Property(e => e.OpeningTime).HasColumnName("opening_time");
         entity.Property(e => e.Status).HasMaxLength(255).HasDefaultValue("active").HasColumnName("status");
         entity.Property(e => e.Timezone).HasMaxLength(255).HasDefaultValue("Asia/Ho_Chi_Minh").HasColumnName("timezone");
-        entity.Property(e => e.UpdatedAt).HasDefaultValueSql("(sysutcdatetime())").HasColumnName("updated_at");
+        entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()").HasColumnName("updated_at");
         entity.Property(e => e.Ward).HasMaxLength(255).HasColumnName("ward");
     }
 }

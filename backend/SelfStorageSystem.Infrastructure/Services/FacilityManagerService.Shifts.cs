@@ -572,7 +572,7 @@ public partial class FacilityManagerService : IFacilityManagerService
 
         IDbContextTransaction? transaction = null;
 
-        if (_dbContext.Database.IsSqlServer())
+        if (_dbContext.Database.IsRelational())
 
         {
 

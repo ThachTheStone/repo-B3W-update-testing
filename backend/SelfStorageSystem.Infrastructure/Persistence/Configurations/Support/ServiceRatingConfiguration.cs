@@ -12,14 +12,14 @@ public sealed class ServiceRatingConfiguration : IEntityTypeConfiguration<Servic
         entity.ToTable("service_ratings", "core", tb =>
         {
             tb.HasTrigger("trg_service_ratings_validate_scope");
-            tb.HasCheckConstraint("CK_service_ratings_score", "[score] BETWEEN 1 AND 5");
+            tb.HasCheckConstraint("CK_service_ratings_score", "score BETWEEN 1 AND 5");
         });
 
         entity.HasIndex(e => e.CustomerId, "service_ratings_customer_id_idx");
 
         entity.Property(e => e.TicketId).ValueGeneratedNever().HasColumnName("ticket_id");
         entity.Property(e => e.Comment).HasMaxLength(255).HasColumnName("comment");
-        entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())").HasColumnName("created_at");
+        entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
         entity.Property(e => e.CustomerId).HasColumnName("customer_id");
         entity.Property(e => e.Score).HasColumnName("score");
 

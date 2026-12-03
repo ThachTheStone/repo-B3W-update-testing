@@ -15,9 +15,9 @@ public sealed class RentalAgreementConfiguration : IEntityTypeConfiguration<Rent
             tb.HasTrigger("trg_agreement_status_transition");
             tb.HasTrigger("trg_rental_agreements_validate_reservation");
             tb.HasCheckConstraint("CK_rental_agreements_status", EnumDbMapper.ToSqlCheckInClause<ContractStatus>("status"));
-            tb.HasCheckConstraint("CK_rental_agreements_dates", "[end_date] > [start_date]");
-            tb.HasCheckConstraint("CK_rental_agreements_amounts", "[monthly_rate_snapshot] >= 0 AND [deposit_snapshot] >= 0");
-            tb.HasCheckConstraint("CK_rental_agreements_checkout", "([checked_out_at] IS NULL) OR ([checked_in_at] IS NOT NULL AND [checked_out_at] >= [checked_in_at])");
+            tb.HasCheckConstraint("CK_rental_agreements_dates", "end_date > start_date");
+            tb.HasCheckConstraint("CK_rental_agreements_amounts", "monthly_rate_snapshot >= 0 AND deposit_snapshot >= 0");
+            tb.HasCheckConstraint("CK_rental_agreements_checkout", "(checked_out_at IS NULL) OR (checked_in_at IS NOT NULL AND checked_out_at >= checked_in_at)");
         });
 
         entity.HasIndex(e => e.ReservationId, "UQ__rental_a__31384C28E1114D31").IsUnique();
@@ -32,7 +32,7 @@ public sealed class RentalAgreementConfiguration : IEntityTypeConfiguration<Rent
         entity.Property(e => e.AgreementNo).HasMaxLength(255).HasColumnName("agreement_no");
         entity.Property(e => e.CheckedInAt).HasColumnName("checked_in_at");
         entity.Property(e => e.CheckedOutAt).HasColumnName("checked_out_at");
-        entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())").HasColumnName("created_at");
+        entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
         entity.Property(e => e.CustomerId).HasColumnName("customer_id");
         entity.Property(e => e.DepositBalance).HasColumnType("numeric(14, 2)").HasColumnName("deposit_balance");
         entity.Property(e => e.DepositSnapshot).HasColumnType("numeric(14, 2)").HasColumnName("deposit_snapshot");
@@ -46,7 +46,7 @@ public sealed class RentalAgreementConfiguration : IEntityTypeConfiguration<Rent
         entity.Property(e => e.SignedAt).HasColumnName("signed_at");
         entity.Property(e => e.StartDate).HasColumnName("start_date");
         entity.Property(e => e.Status).HasMaxLength(255).HasDefaultValue("draft").HasColumnName("status");
-        entity.Property(e => e.UpdatedAt).HasDefaultValueSql("(sysutcdatetime())").HasColumnName("updated_at");
+        entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()").HasColumnName("updated_at");
 
         entity.HasOne(d => d.Customer).WithMany(p => p.RentalAgreements)
             .HasForeignKey(d => d.CustomerId)

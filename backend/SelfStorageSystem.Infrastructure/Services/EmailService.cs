@@ -82,7 +82,7 @@ public class EmailService : IEmailService
 
         try
         {
-            using var client = new SmtpClient();
+            using var client = new SmtpClient { Timeout = 15000 };
             var secureSocketOptions = _mailSettings.Port == 465 
                 ? SecureSocketOptions.SslOnConnect 
                 : SecureSocketOptions.StartTls;
@@ -130,7 +130,7 @@ public class EmailService : IEmailService
             };
             message.Body = bodyBuilder.ToMessageBody();
 
-            using var client = new SmtpClient();
+            using var client = new SmtpClient { Timeout = 15000 };
             var secureSocketOptions = _mailSettings.Port == 465 
                 ? SecureSocketOptions.SslOnConnect 
                 : SecureSocketOptions.StartTls;

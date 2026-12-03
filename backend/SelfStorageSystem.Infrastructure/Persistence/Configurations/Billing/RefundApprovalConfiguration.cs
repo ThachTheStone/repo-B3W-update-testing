@@ -16,7 +16,7 @@ public sealed class RefundApprovalConfiguration : IEntityTypeConfiguration<Refun
         entity.HasIndex(e => e.DecidedBy, "refund_approvals_decided_by_idx");
 
         entity.Property(e => e.RefundId).ValueGeneratedNever().HasColumnName("refund_id");
-        entity.Property(e => e.DecidedAt).HasDefaultValueSql("(sysutcdatetime())").HasColumnName("decided_at");
+        entity.Property(e => e.DecidedAt).HasDefaultValueSql("now()").HasColumnName("decided_at");
         entity.Property(e => e.DecidedBy).HasColumnName("decided_by");
         entity.Property(e => e.Decision).HasMaxLength(255).HasColumnName("decision");
         entity.Property(e => e.Reason).HasMaxLength(255).HasColumnName("reason");

@@ -526,7 +526,7 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
                 };
                 _db.InvoiceLines.Add(feeLine);
 
-                if (_db.Database.IsSqlServer())
+                if (_db.Database.IsRelational())
                 {
                     await _db.SaveChangesAsync(cancellationToken);
                     await _db.Entry(targetInvoice).ReloadAsync(cancellationToken);

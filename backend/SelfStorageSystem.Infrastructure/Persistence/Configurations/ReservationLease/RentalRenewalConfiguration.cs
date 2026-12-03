@@ -13,21 +13,21 @@ public sealed class RentalRenewalConfiguration : IEntityTypeConfiguration<Rental
         entity.ToTable("rental_renewals", "core", tb =>
         {
             tb.HasCheckConstraint("CK_rental_renewals_status", EnumDbMapper.ToSqlCheckInClause<RenewalStatus>("status"));
-            tb.HasCheckConstraint("CK_rental_renewals_dates", "[requested_end_date] > [old_end_date] AND ([approved_end_date] IS NULL OR [approved_end_date] > [old_end_date])");
-            tb.HasCheckConstraint("CK_rental_renewals_rates", "[old_monthly_rate] >= 0 AND ([new_monthly_rate] IS NULL OR [new_monthly_rate] >= 0)");
+            tb.HasCheckConstraint("CK_rental_renewals_dates", "requested_end_date > old_end_date AND (approved_end_date IS NULL OR approved_end_date > old_end_date)");
+            tb.HasCheckConstraint("CK_rental_renewals_rates", "old_monthly_rate >= 0 AND (new_monthly_rate IS NULL OR new_monthly_rate >= 0)");
         });
 
         entity.HasIndex(e => new { e.AgreementId, e.CreatedAt }, "rental_renewals_agreement_idx").IsDescending(false, true);
         entity.HasIndex(e => e.AgreementId, "rental_renewals_one_open_uidx")
             .IsUnique()
-            .HasFilter("([status] IN ('pending_payment', 'paid'))");
+            .HasFilter("(status IN ('pending_payment', 'paid'))");
         entity.HasIndex(e => e.RequestedBy, "rental_renewals_requested_by_idx");
-        entity.HasIndex(e => e.ReviewedBy, "rental_renewals_reviewed_by_idx").HasFilter("([reviewed_by] IS NOT NULL)");
+        entity.HasIndex(e => e.ReviewedBy, "rental_renewals_reviewed_by_idx").HasFilter("(reviewed_by IS NOT NULL)");
 
         entity.Property(e => e.Id).HasColumnName("id");
         entity.Property(e => e.AgreementId).HasColumnName("agreement_id");
         entity.Property(e => e.ApprovedEndDate).HasColumnName("approved_end_date");
-        entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())").HasColumnName("created_at");
+        entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
         entity.Property(e => e.NewMonthlyRate).HasColumnType("numeric(14, 2)").HasColumnName("new_monthly_rate");
         entity.Property(e => e.OldEndDate).HasColumnName("old_end_date");
         entity.Property(e => e.OldMonthlyRate).HasColumnType("numeric(14, 2)").HasColumnName("old_monthly_rate");

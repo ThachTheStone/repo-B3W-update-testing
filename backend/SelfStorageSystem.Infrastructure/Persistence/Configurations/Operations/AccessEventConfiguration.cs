@@ -13,22 +13,21 @@ public sealed class AccessEventConfiguration : IEntityTypeConfiguration<AccessEv
         entity.ToTable("access_events", "core", tb =>
         {
             tb.HasCheckConstraint("CK_access_events_result", EnumDbMapper.ToSqlCheckInClause<AccessEventResult>("result"));
-            tb.HasCheckConstraint("CK_access_events_metadata_json", "ISJSON([metadata]) = 1");
         });
 
         entity.HasIndex(e => e.ExternalEventId, "access_events_external_event_id_uidx")
             .IsUnique()
-            .HasFilter("([external_event_id] IS NOT NULL)");
+            .HasFilter("(external_event_id IS NOT NULL)");
         entity.HasIndex(e => new { e.CredentialId, e.OccurredAt }, "access_events_credential_occurred_idx")
             .IsDescending(false, true)
-            .HasFilter("([credential_id] IS NOT NULL)");
+            .HasFilter("(credential_id IS NOT NULL)");
         entity.HasIndex(e => new { e.AccessPointId, e.OccurredAt }, "access_events_point_occurred_idx").IsDescending(false, true);
 
         entity.Property(e => e.Id).HasColumnName("id");
         entity.Property(e => e.AccessPointId).HasColumnName("access_point_id");
         entity.Property(e => e.CredentialId).HasColumnName("credential_id");
         entity.Property(e => e.ExternalEventId).HasMaxLength(255).HasColumnName("external_event_id");
-        entity.Property(e => e.Metadata).HasDefaultValue("{}").HasColumnName("metadata");
+        entity.Property(e => e.Metadata).HasDefaultValue("{}").HasColumnType("jsonb").HasColumnName("metadata");
         entity.Property(e => e.OccurredAt).HasColumnName("occurred_at");
         entity.Property(e => e.Reason).HasMaxLength(255).HasColumnName("reason");
         entity.Property(e => e.Result).HasMaxLength(255).HasColumnName("result");

@@ -23,7 +23,7 @@ public sealed class HandoverRecordConfiguration : IEntityTypeConfiguration<Hando
 
         entity.Property(e => e.Id).HasColumnName("id");
         entity.Property(e => e.AgreementId).HasColumnName("agreement_id");
-        entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())").HasColumnName("created_at");
+        entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
         entity.Property(e => e.CustomerSignatureRef).HasMaxLength(255).HasColumnName("customer_signature_ref");
         entity.Property(e => e.CustomerSignedAt).HasColumnName("customer_signed_at");
         entity.Property(e => e.HandledBy).HasColumnName("handled_by");

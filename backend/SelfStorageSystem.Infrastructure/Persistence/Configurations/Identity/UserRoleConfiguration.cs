@@ -11,12 +11,12 @@ public sealed class UserRoleConfiguration : IEntityTypeConfiguration<UserRole>
         entity.HasKey(e => new { e.UserId, e.RoleId }).HasName("PK__user_rol__6EDEA1530C21B709");
         entity.ToTable("user_roles", "core");
 
-        entity.HasIndex(e => e.GrantedBy, "user_roles_granted_by_idx").HasFilter("([granted_by] IS NOT NULL)");
+        entity.HasIndex(e => e.GrantedBy, "user_roles_granted_by_idx").HasFilter("(granted_by IS NOT NULL)");
         entity.HasIndex(e => new { e.RoleId, e.UserId }, "user_roles_role_id_idx");
 
         entity.Property(e => e.UserId).HasColumnName("user_id");
         entity.Property(e => e.RoleId).HasColumnName("role_id");
-        entity.Property(e => e.GrantedAt).HasDefaultValueSql("(sysutcdatetime())").HasColumnName("granted_at");
+        entity.Property(e => e.GrantedAt).HasDefaultValueSql("now()").HasColumnName("granted_at");
         entity.Property(e => e.GrantedBy).HasColumnName("granted_by");
 
         entity.HasOne(d => d.GrantedByNavigation).WithMany(p => p.UserRoleGrantedByNavigations)

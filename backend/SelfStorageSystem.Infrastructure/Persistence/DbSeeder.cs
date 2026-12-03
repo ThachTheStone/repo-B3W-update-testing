@@ -411,7 +411,7 @@ public static class DbSeeder
         var discount = lineList.Where(l => l.LineType == InvoiceLineType.Discount).Sum(l => Math.Abs(l.UnitPrice));
         var total = Math.Max(0m, subtotal - discount);
 
-        // Insert as draft first so trg_invoice_lines_guard permits line inserts on SQL Server
+        // Insert as draft first so trg_invoice_lines_guard permits line inserts on relational DBs
         var invoice = new Invoice
         {
             InvoiceNo = invoiceNo,
@@ -502,8 +502,8 @@ public static class DbSeeder
         });
         await db.SaveChangesAsync(ct);
 
-        // Sync tracked entity with SQL Server trigger update (or set explicitly on non-SQL-Server providers)
-        if (!db.Database.IsSqlServer())
+        // Sync tracked entity with SQL Server trigger update (or set explicitly on non-relational providers)
+        if (!db.Database.IsRelational())
         {
             invoice.PaidAmount = invoice.TotalAmount;
             invoice.Status = InvoiceStatus.Paid.ToDbValue();

@@ -3,9 +3,9 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using Npgsql;
 using SelfStorageSystem.Application.Interfaces;
 using SelfStorageSystem.Contracts.Common;
 using SelfStorageSystem.Contracts.Operations;
@@ -119,7 +119,7 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
 
         // Atomic transaction boundary for the entire bulk batch
         IDbContextTransaction? transaction = null;
-        if (db.Database.IsSqlServer())
+        if (db.Database.IsRelational())
         {
             transaction = await db.Database.BeginTransactionAsync(ct);
         }
@@ -440,12 +440,13 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
             OldValues = oldValues, NewValues = JsonSerializer.Serialize(newValues), OccurredAt = DateTimeOffset.UtcNow
         });
         try { await db.SaveChangesAsync(ct); }
-        catch (DbUpdateException ex) when (ex.InnerException is SqlException sql &&
-            sql.Number is 2601 or 2627 or 51003 or 51005)
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException pg &&
+            pg.SqlState is PostgresErrorCodes.UniqueViolation or PostgresTriggerErrorCodes.Conflict003 or PostgresTriggerErrorCodes.Conflict005)
         {
             throw AppException.FromError(OperationsErrors.Conflict, ex);
         }
-        catch (DbUpdateException ex) when (ex.InnerException is SqlException sql && sql.Number is 547 or 51022)
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException pg &&
+            pg.SqlState is PostgresErrorCodes.ForeignKeyViolation or PostgresErrorCodes.CheckViolation or PostgresTriggerErrorCodes.InvalidRequest022)
         {
             throw AppException.FromError(OperationsErrors.InvalidRequest, ex);
         }

@@ -13,27 +13,27 @@ public sealed class UnitTransferRequestConfiguration : IEntityTypeConfiguration<
         entity.ToTable("unit_transfer_requests", "core", tb =>
         {
             tb.HasCheckConstraint("CK_unit_transfer_requests_status", EnumDbMapper.ToSqlCheckInClause<TransferRequestStatus>("status"));
-            tb.HasCheckConstraint("CK_unit_transfer_requests_type", "[transfer_type] IN ('upgrade', 'downgrade', 'same_tier', 'relocation')");
+            tb.HasCheckConstraint("CK_unit_transfer_requests_type", "transfer_type IN ('upgrade', 'downgrade', 'same_tier', 'relocation')");
         });
 
         entity.HasIndex(e => new { e.AgreementId, e.Status, e.CreatedAt }, "unit_transfer_requests_agreement_idx").IsDescending(false, false, true);
         entity.HasIndex(e => e.FromUnitId, "unit_transfer_requests_from_unit_id_idx");
         entity.HasIndex(e => e.AgreementId, "unit_transfer_requests_one_open_uidx")
             .IsUnique()
-            .HasFilter("([status] IN ('pending_payment', 'paid', 'moved_out_in_transit', 'pending', 'approved', 'scheduled'))");
+            .HasFilter("(status IN ('pending_payment', 'paid', 'moved_out_in_transit', 'pending', 'approved', 'scheduled'))");
         entity.HasIndex(e => e.RequestedBy, "unit_transfer_requests_requested_by_idx");
         entity.HasIndex(e => e.RequestedFacilityId, "unit_transfer_requests_requested_facility_id_idx");
         entity.HasIndex(e => e.RequestedUnitTypeId, "unit_transfer_requests_requested_unit_type_id_idx");
-        entity.HasIndex(e => e.ReviewedBy, "unit_transfer_requests_reviewed_by_idx").HasFilter("([reviewed_by] IS NOT NULL)");
-        entity.HasIndex(e => e.ToUnitId, "unit_transfer_requests_to_unit_id_idx").HasFilter("([to_unit_id] IS NOT NULL)");
-        entity.HasIndex(e => e.TargetInvoiceId, "unit_transfer_requests_target_invoice_id_idx").HasFilter("([target_invoice_id] IS NOT NULL)");
+        entity.HasIndex(e => e.ReviewedBy, "unit_transfer_requests_reviewed_by_idx").HasFilter("(reviewed_by IS NOT NULL)");
+        entity.HasIndex(e => e.ToUnitId, "unit_transfer_requests_to_unit_id_idx").HasFilter("(to_unit_id IS NOT NULL)");
+        entity.HasIndex(e => e.TargetInvoiceId, "unit_transfer_requests_target_invoice_id_idx").HasFilter("(target_invoice_id IS NOT NULL)");
 
         entity.Property(e => e.Id).HasColumnName("id");
         entity.Property(e => e.AgreementId).HasColumnName("agreement_id");
         entity.Property(e => e.CleaningFee).HasColumnType("decimal(18, 2)").HasDefaultValue(0m).HasColumnName("cleaning_fee");
         entity.Property(e => e.CompletedAt).HasColumnName("completed_at");
         entity.Property(e => e.CreditAmount).HasColumnType("decimal(18, 2)").HasColumnName("credit_amount");
-        entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())").HasColumnName("created_at");
+        entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
         entity.Property(e => e.DiffDepositAmount).HasColumnType("decimal(18, 2)").HasColumnName("diff_deposit_amount");
         entity.Property(e => e.DiffRentAmount).HasColumnType("decimal(18, 2)").HasColumnName("diff_rent_amount");
         entity.Property(e => e.FromUnitId).HasColumnName("from_unit_id");

@@ -13,9 +13,9 @@ public sealed class AuditLogConfiguration : IEntityTypeConfiguration<AuditLog>
 
         entity.HasIndex(e => new { e.ActorUserId, e.OccurredAt }, "audit_logs_actor_idx")
             .IsDescending(false, true)
-            .HasFilter("([actor_user_id] IS NOT NULL)");
+            .HasFilter("(actor_user_id IS NOT NULL)");
         entity.HasIndex(e => new { e.EntityType, e.EntityId, e.OccurredAt }, "audit_logs_entity_idx").IsDescending(false, false, true);
-        entity.HasIndex(e => e.RequestId, "audit_logs_request_id_idx").HasFilter("([request_id] IS NOT NULL)");
+        entity.HasIndex(e => e.RequestId, "audit_logs_request_id_idx").HasFilter("(request_id IS NOT NULL)");
 
         entity.Property(e => e.Id).HasColumnName("id");
         entity.Property(e => e.Action).HasMaxLength(255).HasColumnName("action");
@@ -26,7 +26,7 @@ public sealed class AuditLogConfiguration : IEntityTypeConfiguration<AuditLog>
         entity.Property(e => e.EntityType).HasMaxLength(255).HasColumnName("entity_type");
         entity.Property(e => e.IpAddress).HasMaxLength(45).HasColumnName("ip_address");
         entity.Property(e => e.NewValues).HasColumnName("new_values");
-        entity.Property(e => e.OccurredAt).HasDefaultValueSql("(sysutcdatetime())").HasColumnName("occurred_at");
+        entity.Property(e => e.OccurredAt).HasDefaultValueSql("now()").HasColumnName("occurred_at");
         entity.Property(e => e.OldValues).HasColumnName("old_values");
         entity.Property(e => e.RequestId).HasMaxLength(255).HasColumnName("request_id");
 

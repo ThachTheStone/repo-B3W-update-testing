@@ -16,12 +16,12 @@ public sealed class EmployeeProfileConfiguration : IEntityTypeConfiguration<Empl
         entity.HasIndex(e => e.EmployeeCode, "UQ__employee__B0AA73450E145A67").IsUnique();
 
         entity.Property(e => e.UserId).ValueGeneratedNever().HasColumnName("user_id");
-        entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())").HasColumnName("created_at");
+        entity.Property(e => e.CreatedAt).HasDefaultValueSql("now()").HasColumnName("created_at");
         entity.Property(e => e.EmployeeCode).HasMaxLength(255).HasColumnName("employee_code");
         entity.Property(e => e.EmploymentStatus).HasMaxLength(255).HasDefaultValue("active").HasColumnName("employment_status");
         entity.Property(e => e.FullName).HasMaxLength(255).HasColumnName("full_name");
         entity.Property(e => e.HireDate).HasColumnName("hire_date");
-        entity.Property(e => e.UpdatedAt).HasDefaultValueSql("(sysutcdatetime())").HasColumnName("updated_at");
+        entity.Property(e => e.UpdatedAt).HasDefaultValueSql("now()").HasColumnName("updated_at");
 
         entity.HasOne(d => d.User).WithOne(p => p.EmployeeProfile)
             .HasForeignKey<EmployeeProfile>(d => d.UserId)

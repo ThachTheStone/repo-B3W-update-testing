@@ -6,6 +6,12 @@ on:
     paths: ['frontend/**', '.github/workflows/frontend-ci.yml']
   pull_request:
 
+# Feature branches get CI through their PR, so push runs only on main/dev.
+# One group per ref: a newer push to the same branch or PR cancels the older run.
+concurrency:
+  group: frontend-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   changes:
     runs-on: ubuntu-latest
