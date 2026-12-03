@@ -2,7 +2,7 @@
 
 Ngày đánh giá: 01/12/2026, kiểm tra lại 02/12/2026 · Bản code: nhánh `main`, commit `c3bab26`.
 
-Mọi nhận định trong file này đều kèm **bằng chứng**: đường dẫn file, lệnh đã chạy hoặc số liệu đo được. Danh sách vấn đề cụ thể và mức ưu tiên nằm ở [INITIAL_ISSUES.md](INITIAL_ISSUES.md); file này giải thích **vì sao** các vấn đề đó xuất hiện, nhìn từ góc độ công nghệ. Mã `#x.y` trỏ tới mục tương ứng trong INITIAL_ISSUES.
+Mọi nhận định trong file này đều kèm **bằng chứng**: đường dẫn file, lệnh đã chạy hoặc số liệu đo được. Danh sách vấn đề cụ thể và mức ưu tiên nằm ở [ERROR_STATUS.md](ERROR_STATUS.md); file này giải thích **vì sao** các vấn đề đó xuất hiện, nhìn từ góc độ công nghệ. Mã `#x.y` trỏ tới mục tương ứng trong ERROR_STATUS.
 
 **Kết luận ngắn:** bộ công nghệ đã chọn **phù hợp** với bài toán, không cần đổi. Rủi ro nằm ở **cách dùng**: schema database có hai nguồn, logic nghiệp vụ nằm rải rác ở cả trigger lẫn C#, test chạy trên database giả, và API có hai phiên bản song song.
 
