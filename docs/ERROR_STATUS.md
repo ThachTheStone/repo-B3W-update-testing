@@ -123,6 +123,7 @@ Số test hiện tại: trên `feat/postgres`, CI chạy 1040 test với bộ l�
 | E-21 | Trung bình | BE/QA | Phần SQL Server còn sót trên `feat/postgres`: script trong `database/`, package `Microsoft.EntityFrameworkCore.SqlServer` trong project test, 3 test `LiveSql` chạy trên schema SQL Server | `database/`, `SelfStorageSystem.Tests.csproj:16` (nhánh pg) | Xoá hoặc viết lại cho PostgreSQL | **Mở** (chỉ pg) |
 | E-22 | Trung bình | CI | CI không chạy `dotnet ef migrations has-pending-model-changes`, nên model và migration có thể lệch lại mà không ai biết (4.9) | `.github/workflows/backend-ci.yml` | Thêm bước kiểm tra vào job `build-test` | **Mở** |
 | E-23 | Thấp | CI | CI frontend không chạy `npm audit` | `.github/workflows/frontend-ci.yml` | Thêm `npm audit --audit-level=high` | **Mở** |
+| E-41 | Thấp | Docs | Luồng đọc tài liệu: (1) `docs/upstream/ROLES_AND_PERMISSIONS.md` có 2 link `file:///d:/SWP391/...` trỏ vào máy cá nhân và 1 link mục lục sai anchor; (2) báo cáo rà soát 03/12 chép lại lỗi mà không ghi mã `E-xx`, không link về ERROR_STATUS, và mô tả E-01 theo bản cũ (cho thuê trùng ô, mức Cao); (3) README không liệt kê `docs/reports/`, `SOUL.md` và vẫn ghi Playwright (E-17) | `docs/upstream/ROLES_AND_PERMISSIONS.md:15,88`; `docs/reports/2026-12-03-bao-cao-ra-soat-he-thong.md`; `README.md:74`, mục Tài liệu | (1), (2) sửa trên nhánh `docs/fix-doc-links` (`f221004`); (3) sửa trên `feat/postgres` vì README đã được viết lại ở PR #1 | **Đang sửa (AI agent, `docs/fix-doc-links` + `feat/postgres`)** |
 
 ## 6. Đã sửa trong đợt rà soát 02–03/12/2026
 
@@ -156,3 +157,4 @@ Số test hiện tại: trên `feat/postgres`, CI chạy 1040 test với bộ l�
 | 03/12/2026 | Tester + AI agent | E-01: thêm test tái hiện trên PostgreSQL (`TransferExpiryWorkerPgTests`). Lỗi (1) và (2) tái hiện được; (2) là trường hợp biên; ghi thêm việc thiếu trigger chuyển trạng thái cho `unit_transfer_requests` |
 | 03/12/2026 | AI agent | E-20 đã sửa trên `feat/postgres`: viết lại `scripts/setup-local.ps1` cho PostgreSQL, cập nhật README. Đã chạy thử thật bằng container riêng: tạo được 7 user, 37 trigger; chạy lại thì từ chối; container dừng thì bật lại |
 | 03/12/2026 | Tester + AI agent | E-15: thêm test tái hiện `SePayMatchingRegressionTests` (1 test bảo vệ chạy trên CI, 3 test Quarantine). Cả (A) so khớp chuỗi con và (B) khoá trùng dùng `GetHashCode()` đều tái hiện được; giữ mức Cao vì (A) ghi tiền vào hoá đơn của người khác |
+| 03/12/2026 | AI agent | Thêm E-41: rà luồng đọc tài liệu (link hỏng, báo cáo trùng nguồn với ERROR_STATUS, README thiếu mục) |

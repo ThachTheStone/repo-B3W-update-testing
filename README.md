@@ -71,7 +71,7 @@ flowchart LR
 | Backend | .NET 8, ASP.NET Core Web API, Clean Architecture (Domain / Application / Contracts / Infrastructure / API), EF Core 8, FluentValidation, JWT, BCrypt, MailKit, SignalR, Swagger |
 | Database | PostgreSQL (Npgsql) trên nhánh `feat/postgres`, schema quản lý bằng EF Core migrations, 35 trigger nghiệp vụ (37 trigger PL/pgSQL). Nhánh `main` và `dev` vẫn dùng SQL Server cho tới khi PR #1 được merge |
 | Frontend | React 19, Vite, Tailwind CSS 4, React Router 7, Axios, `@microsoft/signalr`, Framer Motion/GSAP, `html5-qrcode` (quét QR cho staff) |
-| Kiểm thử | xUnit, Moq, EF InMemory, `WebApplicationFactory` (HTTP integration), Testcontainers PostgreSQL, Playwright |
+| Kiểm thử | xUnit, Moq, EF InMemory, `WebApplicationFactory` (HTTP integration), Testcontainers PostgreSQL. Chưa có test E2E giao diện (Playwright), xem E-17 trong [ERROR_STATUS](docs/ERROR_STATUS.md) |
 | CI | GitHub Actions: [backend-ci.yml](.github/workflows/backend-ci.yml), [frontend-ci.yml](.github/workflows/frontend-ci.yml) |
 | Hạ tầng | Render (backend, Docker), Vercel (frontend), Supabase (PostgreSQL + Storage) |
 
@@ -200,4 +200,6 @@ Lý do chọn, các phương án đã loại, biến môi trường và tiến �
 | [docs/TECH_STACK_ASSESSMENT.md](docs/TECH_STACK_ASSESSMENT.md) | Đánh giá công nghệ đang dùng |
 | [docs/ERROR_STATUS.md](docs/ERROR_STATUS.md), [docs/BASELINE_VERIFICATION.md](docs/BASELINE_VERIFICATION.md) | Danh sách lỗi và trạng thái (cập nhật liên tục), kết quả kiểm tra baseline |
 | [docs/upstream/](docs/upstream/) | Thiết kế gốc: API contract, DB schema, phân quyền |
+| [docs/reports/](docs/reports/) | Báo cáo cho team BE, team FE và báo cáo rà soát theo ngày. Là ảnh chụp tại thời điểm viết; trạng thái lỗi xem ERROR_STATUS |
 | [WORKFLOW.md](WORKFLOW.md) | Quy trình làm việc với 2 repository |
+| [SOUL.md](SOUL.md) | Ràng buộc cho AI agent |
