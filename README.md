@@ -88,10 +88,12 @@ flowchart LR
 │   └── SelfStorageSystem.Tests/           Unit, HTTP integration, Postgres integration, E2E
 ├── frontend/         React 19 + Vite ("vaultspace-fe"), có vercel.json
 ├── database/         Script SQL Server cũ (chỉ dùng cho nhánh main/dev)
-├── docs/             SRS, ROADMAP, TESTING, DEPLOY_PLAN, SUPABASE_MIGRATION_PLAN…
+├── docs/             SRS, ROADMAP, TESTING, ERROR_STATUS, DEPLOY_PLAN, SUPABASE_MIGRATION_PLAN, reports/…
 │   └── upstream/     API_CONTRACT, DB_SCHEMA, ROLES_AND_PERMISSIONS
 ├── scripts/          setup-local.ps1
-└── WORKFLOW.md       Quy trình làm việc với 2 repository
+├── WORKFLOW.md       Quy trình làm việc: nhánh, PR vào dev, CI, 2 repository
+├── SOUL.md           Ràng buộc cho AI agent
+└── CLAUDE.md, AGENTS.md  Trỏ AI agent tới SOUL.md và WORKFLOW.md
 ```
 
 ## Chạy dự án ở máy local
@@ -202,6 +204,6 @@ Lý do chọn, các phương án đã loại, biến môi trường và tiến �
 | [docs/DEPLOY_PLAN.md](docs/DEPLOY_PLAN.md) | Kế hoạch deploy Render + Vercel + Supabase |
 | [docs/SUPABASE_MIGRATION_PLAN.md](docs/SUPABASE_MIGRATION_PLAN.md) | Kế hoạch chuyển SQL Server sang PostgreSQL |
 | [docs/TECH_STACK_ASSESSMENT.md](docs/TECH_STACK_ASSESSMENT.md) | Đánh giá công nghệ đang dùng |
-| [docs/INITIAL_ISSUES.md](docs/INITIAL_ISSUES.md), [docs/BASELINE_VERIFICATION.md](docs/BASELINE_VERIFICATION.md) | Vấn đề tồn đọng và kết quả kiểm tra baseline |
+| [docs/ERROR_STATUS.md](docs/ERROR_STATUS.md), [docs/BASELINE_VERIFICATION.md](docs/BASELINE_VERIFICATION.md) | Danh sách lỗi và trạng thái (cập nhật liên tục), kết quả kiểm tra baseline |
 | [docs/upstream/](docs/upstream/) | Thiết kế gốc: API contract, DB schema, phân quyền |
 | [WORKFLOW.md](WORKFLOW.md) | Quy trình làm việc với 2 repository |
