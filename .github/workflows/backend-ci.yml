@@ -53,7 +53,7 @@ jobs:
         run: dotnet restore SelfStorageSystem.sln
       - name: Build
         run: dotnet build SelfStorageSystem.sln --no-restore --configuration Release
-      # Excludes [Trait("Category", "Quarantine")] (known failing, see docs/INITIAL_ISSUES.md 4.8)
+      # Excludes [Trait("Category", "Quarantine")] (known failing, see docs/ERROR_STATUS.md 4.8)
       # and "LiveSql" (needs a real SQL Server, not available in CI).
       - name: Test
         run: >
