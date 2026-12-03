@@ -47,8 +47,10 @@ Ngoài ra còn có đăng ký bằng OTP email, đăng nhập Google, thông bá
 | Storage Customer | Dữ liệu của chính mình | Thuê, thanh toán và sử dụng kho |
 | Facility Staff | Cơ sở được phân công | Check-in, bàn giao, kiểm tra kho, xử lý ticket tại quầy |
 | Facility Manager | Cơ sở được giao | Quản lý kho, hợp đồng, nhân viên, duyệt phí phát sinh và hoàn tiền |
-| Business Operations Manager | Toàn bộ cơ sở | Chính sách, bảng phí, báo cáo doanh thu |
+| Business Operations Manager (**chưa triển khai**) | Toàn bộ cơ sở | Chính sách, bảng phí, báo cáo doanh thu |
 | System Administrator | Toàn hệ thống | Tài khoản, vai trò, phân quyền, audit log |
+
+Bảng trên là **yêu cầu của giảng viên (5 vai trò)**. Code hiện chỉ có **4 vai trò**: Business Operations Manager đã bị gộp vào Facility Manager (`RoleConstants.BusinessOperationsManager` là `[Obsolete]`). Đây là lỗi mở, xem [ERROR_STATUS.md mục 1.1](docs/ERROR_STATUS.md#1-thiếu-sót-so-với-yêu-cầu-của-giảng-viên); tài liệu trong `docs/upstream/` mô tả code hiện tại, không phải yêu cầu đã duyệt.
 
 Ma trận quyền chi tiết: [docs/SRS.md §10](docs/SRS.md#10-permission-matrix) và [docs/upstream/ROLES_AND_PERMISSIONS.md](docs/upstream/ROLES_AND_PERMISSIONS.md).
 
@@ -189,6 +191,8 @@ Lý do chọn, các phương án đã loại, biến môi trường và tiến �
 - Múi giờ nghiệp vụ: `Asia/Ho_Chi_Minh` (UTC+7). Tiền tệ: VND.
 
 ## Tài liệu
+
+Bắt đầu từ [docs/README.md](docs/README.md): thứ tự đọc, nguồn đúng cho từng loại thông tin, và file nào là snapshot.
 
 | Tài liệu | Nội dung |
 |---|---|

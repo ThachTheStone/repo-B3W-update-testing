@@ -301,7 +301,7 @@ git branch -D daily-task
 - `docs/ROADMAP.md`: thứ tự sửa các nghiệp vụ BR-01…BR-07.
 - `docs/TESTING.md`, `docs/BASELINE_VERIFICATION.md`: hướng dẫn test và kết quả baseline.
 - `docs/ERROR_STATUS.md`: danh sách lỗi và trạng thái, cập nhật liên tục (trước đây là `docs/INITIAL_ISSUES.md`).
-- `docs/reports/`: báo cáo cho team backend và team frontend.
+- `docs/reports/`: báo cáo cho team backend, team frontend và báo cáo rà soát theo ngày (`YYYY-MM-DD-*.md`). Báo cáo là ảnh chụp tại thời điểm viết; trạng thái lỗi luôn lấy theo `docs/ERROR_STATUS.md`.
 - `SOUL.md`: ràng buộc cho AI agent.
 - `docs/TECH_STACK_ASSESSMENT.md`: đánh giá công nghệ, ưu nhược điểm kèm bằng chứng.
 - `docs/DEPLOY_PLAN.md`: kế hoạch deploy Render + Vercel + Supabase, lý do chọn host, biến môi trường và danh sách kiểm tra khi deploy.

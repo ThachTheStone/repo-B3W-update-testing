@@ -6,10 +6,10 @@
 | Item | Value |
 |---|---|
 | Course | SWP391 |
-| Document version | 1.1 |
-| Date | 02/12/2026 |
+| Document version | 1.2 |
+| Date | 03/12/2026 |
 | Status | Draft for review |
-| Baseline code | branch `main` of the monorepo (commit `c3bab26`) |
+| Baseline code | branch `main` of the monorepo (commit `c3bab26`). Database sections §2.1, §2.3, §2.4 follow branch `feat/postgres` (PR #1, commit `db970fe`) |
 
 ### Revision history
 
@@ -17,6 +17,7 @@
 |---|---|---|
 | 1.0 | 01/12/2026 | First version. Based on the teacher's topic description (5 actors, Flows 1–7) and the current source code. |
 | 1.1 | 02/12/2026 | Checked against the code. Fixed broken references and baseline; aligned state models, entity count and liquidation default with the code; added missing gaps (password reset, facility price permissions, locked-account sessions, promotion condition limit, unit transitions). |
+| 1.2 | 03/12/2026 | Database changed from SQL Server to PostgreSQL (§2.1, §2.3, §2.4), following [SUPABASE_MIGRATION_PLAN.md](SUPABASE_MIGRATION_PLAN.md) (decision D1, approved by the teacher on 02/12/2026); applies to branch `feat/postgres` (PR #1). Added an implementation-status note for the 5 vs 4 roles in §2.2. |
 
 ---
 
@@ -102,7 +103,7 @@ flowchart LR
     U[Browser<br/>Customer / Staff / Managers / Admin] --> FE[Frontend SPA<br/>React 19 + Vite]
     FE -->|REST JSON + JWT| API[Backend API<br/>ASP.NET Core 8]
     FE <-->|SignalR| API
-    API --> DB[(SQL Server)]
+    API --> DB[(PostgreSQL<br/>Supabase)]
     API --> BG[Background jobs<br/>hold expiry, renewals,<br/>overdue, transfers]
     API <-->|webhook| PAY[SePay / VietQR]
     API --> MAIL[Email SMTP]
@@ -119,16 +120,19 @@ flowchart LR
 | Business Operations Manager | All facilities | Set company policies and fees, monitor business performance | Business user, uses reports |
 | System Administrator | Whole system (technical) | Manage accounts, roles, permissions, audit | Technical user |
 
+> **Implementation status (03/12/2026):** the approved requirement is the **5 actors** above. The code currently implements **4 roles**: Business Operations Manager is merged into Facility Manager (`RoleConstants.BusinessOperationsManager` is `[Obsolete]`). This is an open gap, see §11 and [ERROR_STATUS.md](ERROR_STATUS.md) item 1.1. The documents in `docs/upstream/` describe the current code, not the approved requirements.
+
 ### 2.3 Operating environment
 - Client: current Chrome, Edge, Safari or Firefox on desktop and mobile. Camera access is needed for staff QR scanning.
-- Server: .NET 8 runtime, SQL Server 2019 or later.
+- Server: .NET 8 runtime, PostgreSQL 16 (Supabase in deployment).
 - Time zone: all business dates use `Asia/Ho_Chi_Minh` (UTC+7).
 - Currency: VND only. Language: Vietnamese and English UI text.
 
 ### 2.4 Design and implementation constraints
 - Backend: ASP.NET Core 8 Web API, Clean Architecture (Domain / Application / Contracts / Infrastructure / API), EF Core 8.
 - Frontend: React 19, Vite, Tailwind CSS.
-- Database: SQL Server. The baseline schema is created by the SQL scripts in `database/` (clean install + migration scripts); further schema changes must be versioned (EF Core migration or a numbered SQL script), never applied by hand.
+- Database: PostgreSQL (Npgsql). The schema, including the business triggers, is created and changed only through EF Core migrations in `backend/SelfStorageSystem.Infrastructure`; changes are never applied by hand.
+- History: the original baseline used SQL Server with the scripts in `database/` (git tag `last-sqlserver`). The move to PostgreSQL follows [SUPABASE_MIGRATION_PLAN.md](SUPABASE_MIGRATION_PLAN.md). Branches `main` and `dev` still use SQL Server until PR #1 is merged.
 - Payment through SePay bank transfer with VietQR codes; payment confirmation comes from the SePay webhook.
 - Authentication with JWT; optional Google Sign-In; email OTP for registration.
 

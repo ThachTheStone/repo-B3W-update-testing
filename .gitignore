@@ -1,3 +1,7 @@
+# Cấu hình agent cá nhân, không chia sẻ
+.claude/
+.qoder/
+
 # IDE / OS
 .vs/
 .vscode/

@@ -1,5 +1,8 @@
 # Báo cáo cho team Backend
 
+> **Tài liệu snapshot** — chỉ đúng tại 03/12/2026, nhánh `dev` / `feat/postgres`, commit `cec1c70`.
+> Không phản ánh trạng thái hiện tại. Trạng thái lỗi mới nhất: [docs/ERROR_STATUS.md](../ERROR_STATUS.md).
+
 Cập nhật: 03/12/2026. Áp dụng cho nhánh `dev` (commit `cec1c70` trở đi) và nhánh `feat/postgres` (PR #1).
 
 Đọc trước khi làm việc tiếp: [WORKFLOW.md](../../WORKFLOW.md) mục "Nhớ nhanh" và mục 4. Lỗi mở của backend nằm trong [ERROR_STATUS.md](../ERROR_STATUS.md), lọc theo cột **Phần** = `BE`.
