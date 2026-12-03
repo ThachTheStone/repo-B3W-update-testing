@@ -21,7 +21,6 @@ Lần kiểm tra lại toàn bộ gần nhất: **03/12/2026**, trên `dev` (`ce
 
 | Mã | Phần | Vấn đề |
 |---|---|---|
-| E-01 | BE | Worker hết hạn chuyển ô có thể huỷ lần chuyển ô đã trả tiền và mở ô cho người khác thuê |
 | E-15 | BE | Đối chiếu tiền SePay so khớp chuỗi con; chống xử lý trùng dựa vào `GetHashCode()` |
 | E-07 | BE | Khoá mã hoá PIN viết cứng trong code public, vẫn được thử khi giải mã ở Production |
 | E-04 | BE | Không giới hạn số lần đăng nhập sai |
@@ -101,7 +100,7 @@ Số test hiện tại: trên `feat/postgres`, CI chạy 1040 test với bộ l�
 
 | Mã | Mức | Phần | Vấn đề | Vị trí | Hướng sửa | Trạng thái |
 |---|---|---|---|---|---|---|
-| E-01 | **Cao** | BE | `TransferExpiryWorker` tải yêu cầu chuyển ô `PendingPayment`/`Paid` rồi ghi đè thành huỷ và trả ô đích về `Available`, không kiểm tra lại trạng thái lúc ghi. Webhook thanh toán hoặc staff thao tác xen giữa thì lần chuyển ô đã trả tiền bị huỷ và ô đích mở cho người khác. `ReservationHoldExpiryService` có kiểm tra lại trong transaction nhưng không khoá dòng nên còn khe hở nhỏ | `BackgroundJobs/TransferExpiryWorker.cs:84-112`, `Services/ReservationHoldExpiryService.cs:42-63` | Cập nhật có điều kiện (`ExecuteUpdate ... WHERE status = <cũ>`) hoặc khoá dòng (`SELECT ... FOR UPDATE`); thêm test đồng thời | **Mở** |
+| E-01 | Trung bình | BE | `TransferExpiryWorker` tải các yêu cầu chuyển ô hết hạn rồi ghi đè trạng thái thành huỷ, không kiểm tra lại trạng thái lúc ghi; cả lượt quét lưu bằng **một** `SaveChanges`. Nếu webhook thanh toán chạy xen giữa, cột `StorageUnit.PhysicalStatus` (concurrency token) làm một trong hai bên lỗi xung đột và rollback, nên **không** xảy ra cho thuê trùng ô trong các trường hợp đã kiểm tra; khách trả muộn thì webhook tạo yêu cầu hoàn tiền (`CustomerPaymentService.cs:1135`). Lỗi còn lại: (1) một xung đột làm hỏng **cả lượt quét** (mọi yêu cầu hết hạn và cảnh báo khác bị rollback, chờ lượt sau); (2) khi ô đích không ở trạng thái `Reserved`, worker vẫn đè `Completed` thành `Cancelled` mà không có gì chặn; (3) nhánh quá hạn `Paid` không bao giờ chạy vì không chỗ nào đặt trạng thái `Paid` (xem E-03) | `BackgroundJobs/TransferExpiryWorker.cs:84-157`, `Services/CustomerPaymentService.cs:1040-1045,1257-1263` | Đặt `UnitTransferRequest.Status` làm concurrency token; xử lý và lưu từng yêu cầu riêng, bắt `DbUpdateConcurrencyException` cho từng cái; thêm test xen kẽ trên PostgreSQL | **Mở** |
 | E-02 | Cao | BE | Đơn đặt chỗ hết hạn sau khi khách đã trả một phần thì không được hoàn tiền hay ghi có | Luồng hết hạn giữ chỗ (`ReservationHoldExpiryService`) | Tạo khoản hoàn tiền/ghi có khi đơn hết hạn có tiền đã trả | **Mở** |
 | E-03 | Trung bình | BE | Chuyển ô trả phí: ô cũ được giải phóng ngay; trạng thái `Paid`/`MovedOutInTransit` không bao giờ được dùng (cùng gốc với BR-07) | Luồng chuyển ô, `CustomerRentalService` | Thống nhất máy trạng thái chuyển ô | **Mở** |
 | E-04 | **Cao** | BE | Không giới hạn số lần đăng nhập sai | `Program.cs` (không có `AddRateLimiter`) | ASP.NET Core rate limiting cho endpoint đăng nhập, OTP | **Mở** |
@@ -153,4 +152,5 @@ Số test hiện tại: trên `feat/postgres`, CI chạy 1040 test với bộ l�
 | 01/12/2026 | Tester | Tạo danh sách ban đầu (`INITIAL_ISSUES.md`) |
 | 03/12/2026 | Tester + AI agent | Đổi tên thành `ERROR_STATUS.md`. Kiểm tra lại trạng thái mọi mục cũ trên `dev` và `feat/postgres`. Thêm E-01…E-23 (mở) và E-24…E-39 (đã sửa). Sửa mô tả sai ở 4.8 nhóm A: fixture đã dùng thư mục `database/` |
 | 03/12/2026 | AI agent | E-20 hạ từ Cao xuống Trung bình: mô tả cũ nói làm theo README sẽ không chạy được, nhưng README trên `feat/postgres` đã có hướng dẫn cài tay cho PostgreSQL |
+| 03/12/2026 | AI agent | E-01 hạ từ Cao xuống Trung bình: mô tả cũ (cho thuê trùng ô) bỏ sót concurrency token trên `StorageUnit.PhysicalStatus` và transaction của webhook. Ghi lại các lỗi thật còn lại |
 | 03/12/2026 | AI agent | E-20 đã sửa trên `feat/postgres`: viết lại `scripts/setup-local.ps1` cho PostgreSQL, cập nhật README. Đã chạy thử thật bằng container riêng: tạo được 7 user, 37 trigger; chạy lại thì từ chối; container dừng thì bật lại |

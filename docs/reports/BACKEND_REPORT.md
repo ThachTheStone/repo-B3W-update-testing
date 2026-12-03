@@ -53,7 +53,7 @@ Chi tiết và trạng thái mới nhất ở [ERROR_STATUS.md](../ERROR_STATUS.
 
 | Mã | Mức | Vấn đề | Vị trí |
 |---|---|---|---|
-| E-01 | **Cao** | `TransferExpiryWorker` tải các yêu cầu chuyển ô `PendingPayment` hoặc `Paid` rồi ghi đè trạng thái thành huỷ và trả ô đích về `Available`, không kiểm tra lại trạng thái lúc ghi. Nếu webhook thanh toán hoặc thao tác của staff chạy xen giữa, lần chuyển ô đã trả tiền có thể bị huỷ và ô đích bị mở cho người khác thuê. `ReservationHoldExpiryService` có kiểm tra lại trạng thái trong transaction, nhưng không khoá dòng nên vẫn còn khe hở nhỏ | `BackgroundJobs/TransferExpiryWorker.cs:84-112`, `Services/ReservationHoldExpiryService.cs:42-63` |
+| E-01 | Trung bình | Worker hết hạn chuyển ô ghi đè trạng thái không kiểm tra lại, và một xung đột làm hỏng cả lượt quét. Cho thuê trùng ô đã được concurrency token trên `StorageUnit.PhysicalStatus` chặn (mô tả cũ là sai). Chi tiết trong ERROR_STATUS | `BackgroundJobs/TransferExpiryWorker.cs:84-157` |
 | E-15 | **Cao** | Đối chiếu giao dịch SePay với hoá đơn có bước dự phòng so khớp chuỗi con theo cả hai chiều, nên có thể gắn tiền vào nhầm hoá đơn. Khoá chống xử lý trùng có lúc dựa vào `string.GetHashCode()`, giá trị này đổi sau mỗi lần khởi động lại app, nên webhook gửi lại sau khi restart có thể bị xử lý hai lần | `Services/CustomerPaymentService.cs:674`, `:686`, `:1658` |
 | E-07 | **Cao** | `PinProtectionHelper` có hai khoá viết cứng trong code public. Ngoài Production, thiếu `PIN_PROTECTION_KEY` thì PIN được mã hoá bằng khoá cứng (dòng 66). Khi giải mã, code thử cả hai khoá cứng **ở mọi môi trường, kể cả Production** (dòng 135), nên dữ liệu mã hoá bằng khoá công khai vẫn được chấp nhận | `Services/PinProtectionHelper.cs:20`, `:24`, `:66`, `:135` |
 | E-04 | **Cao** | Không giới hạn số lần đăng nhập sai | `Program.cs` (chưa có `AddRateLimiter`) |
@@ -72,4 +72,4 @@ Chi tiết và trạng thái mới nhất ở [ERROR_STATUS.md](../ERROR_STATUS.
 
 Các lỗi có từ đợt rà soát đầu (BR-01…BR-07, mục 1.x và 4.x) vẫn nằm trong ERROR_STATUS kèm trạng thái đã kiểm tra lại.
 
-**Đề xuất thứ tự:** E-01 và E-15 trước, vì có thể gây cho thuê trùng ô hoặc ghi nhận sai tiền; sau đó E-07, E-04; rồi E-10 (nên sửa một lần bằng một helper "hôm nay theo cơ sở" dùng chung). Mỗi lỗi một PR riêng, kèm test tái hiện lỗi trước khi sửa.
+**Đề xuất thứ tự:** E-15 trước, vì có thể ghi nhận sai tiền; sau đó E-07, E-04, E-01; rồi E-10 (nên sửa một lần bằng một helper "hôm nay theo cơ sở" dùng chung). Mỗi lỗi một PR riêng, kèm test tái hiện lỗi trước khi sửa.
