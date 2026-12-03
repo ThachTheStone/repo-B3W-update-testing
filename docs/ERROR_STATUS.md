@@ -125,6 +125,7 @@ Số test hiện tại: trên `feat/postgres`, CI chạy 1040 test với bộ l�
 | E-21 | Trung bình | BE/QA | Phần SQL Server còn sót trên `feat/postgres`: script trong `database/`, package `Microsoft.EntityFrameworkCore.SqlServer` trong project test, 3 test `LiveSql` chạy trên schema SQL Server | `database/`, `SelfStorageSystem.Tests.csproj:16` (nhánh pg) | Xoá hoặc viết lại cho PostgreSQL | **Mở** (chỉ pg) |
 | E-22 | Trung bình | CI | CI không chạy `dotnet ef migrations has-pending-model-changes`, nên model và migration có thể lệch lại mà không ai biết (4.9) | `.github/workflows/backend-ci.yml` | Thêm bước kiểm tra vào job `build-test` | **Mở** |
 | E-23 | Thấp | CI | CI frontend không chạy `npm audit` | `.github/workflows/frontend-ci.yml` | Thêm `npm audit --audit-level=high` | **Mở** |
+| E-40 | Thấp | QA | `main` của repo B (`SWP_BL3W_FULL`) bị force push, trái WORKFLOW mục 7. Lịch sử bị viết lại: commit FE 2 Ngày 1 `10f7c8d` (`feat(fe): add frontend domain models and static data helpers`) được thay bằng `4ac13a0`, cùng tác giả, cùng thời điểm và cùng 8 file (nội dung giống hệt), nhưng commit message đổi sang tiếng Việt nên **không còn khớp bảng phân công**. Không có file nào bị mất | Repo B, nhánh `main`. Thấy khi `git fetch daily` ngày 03/12/2026: `+ 10f7c8d...0d9fceb main (forced update)`. Đã kiểm tra: `git diff --stat 10f7c8d daily/main -- fe/src/data fe/src/domain` rỗng | Nhóm xác nhận ai force push và có cố ý hay không. Thống nhất có giữ commit message tiếng Việt không; nếu sửa thì không force push thêm lần nữa. Cân nhắc bật chặn force push cho `main` của repo B | **Mở**, chờ nhóm quyết định |
 
 ## 6. Đã sửa trong đợt rà soát 02–03/12/2026
 
@@ -153,3 +154,4 @@ Số test hiện tại: trên `feat/postgres`, CI chạy 1040 test với bộ l�
 |---|---|---|
 | 01/12/2026 | Tester | Tạo danh sách ban đầu (`INITIAL_ISSUES.md`) |
 | 03/12/2026 | Tester + AI agent | Đổi tên thành `ERROR_STATUS.md`. Kiểm tra lại trạng thái mọi mục cũ trên `dev` và `feat/postgres`. Thêm E-01…E-23 (mở) và E-24…E-39 (đã sửa). Sửa mô tả sai ở 4.8 nhóm A: fixture đã dùng thư mục `database/` |
+| 03/12/2026 | AI agent | Thêm E-40: `main` của repo B bị force push (`10f7c8d...0d9fceb`), phát hiện khi push phần Ngày 2 của Tester (`d04f478`). Đã so sánh: không mất file, chỉ commit message FE 2 Ngày 1 bị đổi |
