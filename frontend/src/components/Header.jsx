@@ -3,12 +3,13 @@ import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { useLanguage } from "../context/LanguageContext";
 import { useSignalR } from "../context/SignalRContext";
+import BrandLogo from "./BrandLogo";
 import LanguageSwitcher from "./LanguageSwitcher";
 import ThemeSwitcher from "./ThemeSwitcher";
 import { ADMIN_ROLES, CUSTOMER_ROLES, MANAGER_ROLES, STAFF_ROLES, hasAnyRole } from "../constants/roles";
 
 const NAV_DEFINITIONS = [
-  { key: "rent", labelKey: "nav.rent", fallback: "Rent a Unit", to: "/home", style: "soft" },
+  { key: "rent", labelKey: "nav.rent", fallback: "Rent a Unit", to: "/unknown-storage", style: "soft" },
   { key: "my-units", labelKey: "nav.my_units", fallback: "My Units", to: "/my-units", style: "soft" },
   { key: "access", labelKey: "nav.pin_code", fallback: "PIN Code", to: "/access-control", style: "hard" },
 ];
@@ -53,17 +54,11 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
   const shouldHideCustomerNav = hideCustomerNav || (isStaffRole && (active === "ops" || active === "staff"));
 
   return (
-    <header className="relative z-50 border-b border-zinc-200/80 dark:border-zinc-800 bg-white/85 dark:bg-zinc-900/85 backdrop-blur-md">
+    <header className="g5-header relative z-50 border-b border-zinc-200/80 dark:border-zinc-800 bg-white/85 dark:bg-zinc-900/85 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between px-4 lg:px-6">
         <div className="flex items-center gap-6">
           <Link to="/home" className="flex items-center gap-2.5 transition hover:opacity-90">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 shadow-xs">
-              <span className="material-symbols-outlined text-[20px]">warehouse</span>
-            </div>
-            <span className="text-[19px] tracking-tight">
-              <span className="font-black text-zinc-900 dark:text-zinc-100">G1</span>
-              <span className="font-bold text-zinc-600 dark:text-zinc-400">SelfStorage</span>
-            </span>
+            <BrandLogo />
           </Link>
 
         </div>

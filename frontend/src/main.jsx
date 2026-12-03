@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
+import './styles/genesis-ui.css'
 import App from './App.jsx'
 
 // After a redeploy, an open tab asks for old lazy chunks that no longer exist: reload to pick up the new build.

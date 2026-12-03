@@ -153,3 +153,5 @@ Số test hiện tại: trên `feat/postgres`, CI chạy 1040 test với bộ l�
 |---|---|---|
 | 01/12/2026 | Tester | Tạo danh sách ban đầu (`INITIAL_ISSUES.md`) |
 | 03/12/2026 | Tester + AI agent | Đổi tên thành `ERROR_STATUS.md`. Kiểm tra lại trạng thái mọi mục cũ trên `dev` và `feat/postgres`. Thêm E-01…E-23 (mở) và E-24…E-39 (đã sửa). Sửa mô tả sai ở 4.8 nhóm A: fixture đã dùng thư mục `database/` |
+
+| 03/12/2026 | zaris0406 | Kiểm tra bản FE GoBox và trang đặt kho riêng: lint không có error, vẫn có warning React hooks/static-components (bao gồm E-14); build PASS; 8/8 domain tests PASS. Giữ các bản sửa E-36–E-39 từ dev. Chưa kiểm thử thanh toán end-to-end. |

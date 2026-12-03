@@ -13,25 +13,51 @@ export const DEFAULT_STAFF_AVATARS = Object.freeze([
   "https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?auto=format&fit=crop&w=120&q=80",
 ]);
 
-export const DEFAULT_STORAGE_UNIT_IMAGE =
-  "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcR6vQvGRB6gtHfaCHV6HGkSMY2MX6yms6f0fIWviNxwV-VPGg3qifeMjHvx&s=10";
+// Illustrative stock photos (Unsplash), used only when a unit has no uploaded imageUrl.
+const STOCK_PHOTO_BASE = "https://images.unsplash.com/photo-";
+const stockPhoto = (id) => `${STOCK_PHOTO_BASE}${id}?auto=format&fit=crop&w=800&q=75`;
 
-export const STORAGE_TYPE_PLACEHOLDERS = Object.freeze({
-  "S-DRY": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcR6vQvGRB6gtHfaCHV6HGkSMY2MX6yms6f0fIWviNxwV-VPGg3qifeMjHvx&s=10",
-  "M-DRY": "https://hips.hearstapps.com/hmg-prod/images/self-storage-facility-interior-with-tools-royalty-free-image-1727987323.jpg?crop=0.671xw:1.00xh;0.325xw,0&resize=1200:*",
-  "M-SEAFOOD": "https://cdn-zero-one.storagekingusa.com/media/44f1a0b5-ad57-4a4c-b8af-06ebd9c6d8c9.webp",
-  "L-WARM": "https://spacevalet.in/wp-content/uploads/2024/07/SpaceValet_Sewri_0042-6-scaled.webp",
-  "XL-CLIMATE": "https://spacehubstore.com/assets/static/articles/v4/head/background-desktop.png",
-  "MINI-DRY": "https://www.aa-ministorage.com/wp-content/uploads/2019/09/AA-139.jpg",
-  "S-SEAFOOD": "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcR6vQvGRB6gtHfaCHV6HGkSMY2MX6yms6f0fIWviNxwV-VPGg3qifeMjHvx&s=10",
-  "M-WARM": "https://hips.hearstapps.com/hmg-prod/images/self-storage-facility-interior-with-tools-royalty-free-image-1727987323.jpg?crop=0.671xw:1.00xh;0.325xw,0&resize=1200:*",
+const PHOTOS = {
+  yellowDoors: stockPhoto("1694601618351-dbbbb2b8934f"),
+  redCorridor: stockPhoto("1551313158-73d016a829ae"),
+  steelCorridor: stockPhoto("1662320154145-7263e998e7a2"),
+  warmCorridor: stockPhoto("1618438502398-195e47778d6c"),
+  greenDoors: stockPhoto("1649313444539-a8900c5cdc54"),
+  greyDoors: stockPhoto("1790707760428-9647bab25bef"),
+  greenRow: stockPhoto("1791403795258-8596b4ddbe66"),
+  redRow: stockPhoto("1638847868668-a05a2f69622f"),
+  frozenFish: stockPhoto("1741739813128-cb658a9a0f9a"),
+  lockers: stockPhoto("1766755418405-11af5786d328"),
+  warehouse: stockPhoto("1586528116311-ad8dd3c8310d"),
+};
+
+export const DEFAULT_STORAGE_UNIT_IMAGE = PHOTOS.steelCorridor;
+
+const PHOTOS_BY_UNIT_TYPE = Object.freeze({
+  "S-DRY": [PHOTOS.yellowDoors, PHOTOS.redCorridor, PHOTOS.greenDoors, PHOTOS.greyDoors, PHOTOS.steelCorridor],
+  "M-DRY": [PHOTOS.greenRow, PHOTOS.redRow],
+  "M-SEAFOOD": [PHOTOS.frozenFish],
+  "S-SEAFOOD": [PHOTOS.frozenFish],
+  "L-WARM": [PHOTOS.warmCorridor],
+  "M-WARM": [PHOTOS.warmCorridor],
+  "XL-CLIMATE": [PHOTOS.warehouse],
+  "MINI-DRY": [PHOTOS.lockers],
 });
 
+/** Stable photo for a unit: chosen by unit type, varied by unit id. */
+export function getStorageUnitPhoto(typeCode, unitId = 0) {
+  const photos = PHOTOS_BY_UNIT_TYPE[String(typeCode || "").toUpperCase()];
+  if (!photos) return DEFAULT_STORAGE_UNIT_IMAGE;
+  return photos[(Number(unitId) || 0) % photos.length];
+}
+
+export const isStockPhoto = (url) => String(url || "").startsWith(STOCK_PHOTO_BASE);
+
 export const FACILITY_GALLERY_PHOTOS = Object.freeze([
-  "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcR6vQvGRB6gtHfaCHV6HGkSMY2MX6yms6f0fIWviNxwV-VPGg3qifeMjHvx&s=10",
-  "https://hips.hearstapps.com/hmg-prod/images/self-storage-facility-interior-with-tools-royalty-free-image-1727987323.jpg?crop=0.671xw:1.00xh;0.325xw,0&resize=1200:*",
-  "https://cdn-zero-one.storagekingusa.com/media/44f1a0b5-ad57-4a4c-b8af-06ebd9c6d8c9.webp",
-  "https://spacevalet.in/wp-content/uploads/2024/07/SpaceValet_Sewri_0042-6-scaled.webp",
-  "https://spacehubstore.com/assets/static/articles/v4/head/background-desktop.png",
-  "https://www.aa-ministorage.com/wp-content/uploads/2019/09/AA-139.jpg",
+  PHOTOS.steelCorridor,
+  PHOTOS.yellowDoors,
+  PHOTOS.greenRow,
+  PHOTOS.redRow,
+  PHOTOS.warehouse,
+  PHOTOS.redCorridor,
 ]);

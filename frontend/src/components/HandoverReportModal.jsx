@@ -73,7 +73,7 @@ export default function HandoverReportModal({ record, loading, error, onClose })
         <div className="p-5 sm:p-8">
           <header className="border-b-2 border-slate-900 pb-5">
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <p className="text-xs font-extrabold tracking-wider text-slate-600">G1 SELF STORAGE</p>
+              <p className="text-xs font-extrabold tracking-wider text-slate-600">GOBOX SELF STORAGE</p>
               <p className="text-xs text-slate-500">{text("Số biên bản", "Record No")}: <strong className="font-mono text-slate-900">{record?.handoverId ? `#${record.handoverId}` : missing}</strong></p>
             </div>
             <h2 id={titleId} className="mt-4 text-xl font-extrabold tracking-tight sm:text-2xl">{text("BIÊN BẢN BÀN GIAO Ô KHO", "STORAGE UNIT HANDOVER REPORT")}</h2>

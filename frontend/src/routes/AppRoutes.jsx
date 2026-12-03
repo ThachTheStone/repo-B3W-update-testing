@@ -13,6 +13,8 @@ import { useAuth } from "../hooks/useAuth";
 import CustomerHome from "../pages/CustomerHome";
 import AuthScene from "../pages/AuthScene";
 
+const CustomerStorageBooking = lazy(() => import("../pages/CustomerStorageBooking"));
+
 // Lazy-loaded customer routes (code-split on demand)
 const CustomerStorageDetail = lazy(() => import("../pages/CustomerStorageDetail"));
 const CustomerBilling = lazy(() => import("../pages/CustomerBilling"));
@@ -96,6 +98,7 @@ function AppRoutes() {
           {/* Public customer browsing */}
           <Route element={<CustomerLayouts />}>
             <Route path="/home" element={<RoleAwareHome />} />
+            <Route path="/unknown-storage" element={<CustomerStorageBooking />} />
             <Route path="/storage-detail" element={<CustomerStorageDetail />} />
             <Route path="/support" element={<CustomerSupport />} />
 
@@ -158,6 +161,9 @@ function AppRoutes() {
             <Route element={<RequireAuth allowedRoles={ADMIN_ROLES} />}>
               <Route path="/admin" element={<Navigate to="/admin-overview" replace />} />
               <Route path="/admin-overview" element={<AdminDashboard />} />
+              <Route path="/admin-revenue" element={<AdminDashboard key="revenue" section="revenue" />} />
+              <Route path="/admin-capacity" element={<AdminDashboard key="capacity" section="capacity" />} />
+              <Route path="/admin-facility-report" element={<AdminDashboard key="facilities" section="facilities" />} />
               <Route path="/admin-facilities" element={<AdminCrudPage key="facilities" resource="facilities" />} />
               <Route path="/admin-facilities/:id" element={<AdminCrudPage key="facility-detail" resource="facilities" />} />
               <Route path="/admin-users" element={<AdminUsers />} />

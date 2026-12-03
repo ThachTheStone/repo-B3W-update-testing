@@ -14,7 +14,7 @@ export const appConfig = Object.freeze({
     timeoutMs: Number.isFinite(rawTimeout) && rawTimeout > 0 ? rawTimeout : 30000,
   }),
   app: Object.freeze({
-    name: import.meta.env.VITE_APP_NAME || "G1 SelfStorage",
+    name: import.meta.env.VITE_APP_NAME || "GoBox",
     mode: import.meta.env.MODE || "development",
     isProduction: Boolean(import.meta.env.PROD),
     isDevelopment: Boolean(import.meta.env.DEV),

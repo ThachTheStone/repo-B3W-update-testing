@@ -9,22 +9,10 @@ import {
 } from "../data/homeRepository";
 import facilityService from "../api/facilityService";
 import storageUnitService from "../api/customerStorageUnitService";
-import { DEFAULT_STORAGE_UNIT_IMAGE as STANDARD_IMAGE, STORAGE_TYPE_PLACEHOLDERS as UNIT_TYPE_IMAGES } from "../constants/assets";
+import { DEFAULT_STORAGE_UNIT_IMAGE as STANDARD_IMAGE, getStorageUnitPhoto } from "../constants/assets";
 import BUSINESS_CONFIG from "../config/businessConfig";
 
 
-
-function getUnitTypeImage(unitType) {
-  if (!unitType) return STANDARD_IMAGE;
-  const code = String(unitType.code || "").toUpperCase();
-  if (UNIT_TYPE_IMAGES[code]) return UNIT_TYPE_IMAGES[code];
-  const name = String(unitType.name || "").toLowerCase();
-  if (name.includes("freeze") || name.includes("seafood")) return UNIT_TYPE_IMAGES["M-SEAFOOD"];
-  if (name.includes("warm") || name.includes("heat")) return UNIT_TYPE_IMAGES["L-WARM"];
-  if (name.includes("climate")) return UNIT_TYPE_IMAGES["XL-CLIMATE"];
-  if (name.includes("locker") || name.includes("mini")) return UNIT_TYPE_IMAGES["MINI-DRY"];
-  return UNIT_TYPE_IMAGES["S-DRY"];
-}
 
 function sizeCategoryOf(areaM2) {
   if (areaM2 == null) return "all";
@@ -233,7 +221,7 @@ export function useHome() {
         fitNote: unitType?.description || "",
         rentPrice: u.customMonthlyRate ?? u.monthlyRate ?? u.monthlyPrice ?? 0,
         depositPrice: null,
-        image: u.imageUrl || getUnitTypeImage(unitType),
+        image: u.imageUrl || getStorageUnitPhoto(unitType?.code, u.id),
       };
     });
   }, [rawUnits, facilityById, unitTypeById]);
@@ -275,6 +263,7 @@ export function useHome() {
         locationId: String(f.id),
         name: f.name,
         address: f.address,
+        city: f.city || "",
         badge: f.code,
         note: f.availableUnitCount > 0 ? `Còn ${f.availableUnitCount} ô kho trống` : "Hiện đã hết chỗ",
         noteTone: f.availableUnitCount > 0 ? "text-[#0e7b4c]" : "text-[#b45309]",
@@ -391,6 +380,8 @@ export function useHome() {
     storageTypes,
     sizeFilters,
     rentalTerms,
+    allUnits,
+    allFacilities: facilitiesWithFromPrice,
     filteredUnits,
     filteredFacilities,
     sizeGuideTabs,
