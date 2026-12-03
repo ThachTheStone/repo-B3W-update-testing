@@ -106,41 +106,35 @@ flowchart LR
 
 Các lệnh dưới đây chạy từ thư mục gốc repo, bằng PowerShell.
 
-### 1. Database
+### 1. Database và backend
 
-Tạo PostgreSQL local, ví dụ bằng Docker:
-
-```powershell
-docker run -d --name selfstorage-pg -p 5432:5432 `
-  -e POSTGRES_USER=app_user -e POSTGRES_PASSWORD=CHANGE_ME -e POSTGRES_DB=self_storage `
-  postgres:16
-```
-
-### 2. Backend
-
-Tạo file cấu hình từ file mẫu, rồi sửa connection string, `JwtSettings.Secret` (chuỗi ngẫu nhiên, tối thiểu 32 ký tự) và `PaymentSettings.SePay.ApiKey`:
-
-```powershell
-Copy-Item .\backend\SelfStorageSystem\appsettings.example.json .\backend\SelfStorageSystem\appsettings.json
-```
-
-Tạo schema, nạp dữ liệu mẫu và khởi chạy API:
+Một lệnh: chạy PostgreSQL 16 bằng Docker (container `selfstorage-pg`, cổng 5432), tạo `appsettings.json` với JWT secret và SePay ApiKey ngẫu nhiên, áp migration (schema + trigger), rồi nạp dữ liệu demo:
 
 ```powershell
 dotnet restore .\backend\SelfStorageSystem.sln
-dotnet ef database update --project .\backend\SelfStorageSystem.Infrastructure --startup-project .\backend\SelfStorageSystem
-dotnet run --project .\backend\SelfStorageSystem -- --seed     # nạp dữ liệu demo rồi thoát
+.\scripts\setup-local.ps1 -StartDocker -InitializeDatabase
+```
+
+Script từ chối chạy `-InitializeDatabase` nếu database trong container đã được migrate. Nếu `appsettings.json` đã tồn tại, script giữ nguyên file đó (connection string trong file là cái được dùng); riêng file có connection string SQL Server (tạo từ script cũ trên `main`/`dev`) thì script dừng và yêu cầu đổi tên hoặc xoá file đó trước. Khởi chạy API:
+
+```powershell
 dotnet run --project .\backend\SelfStorageSystem --launch-profile http
 ```
+
+**Không dùng Docker:** trỏ tới một PostgreSQL 16 có sẵn (tạo trước database và user) rồi chạy:
+
+```powershell
+.\scripts\setup-local.ps1 -DbHost localhost -Port 5432 -Database self_storage -Username app_user -Password <mật khẩu> -InitializeDatabase
+```
+
+Trường hợp này script không kiểm tra database đã có dữ liệu hay chưa; `ef database update` và `--seed` đều chạy lại được an toàn.
 
 - API: `http://localhost:51283`
 - Swagger: `http://localhost:51283/swagger`
 - SignalR hub: `/hubs/notifications`
 - Mật khẩu chung của tài khoản demo do seeder tạo: hằng `DefaultDemoPasswordPlain` trong [DbSeeder.cs](backend/SelfStorageSystem.Infrastructure/Persistence/DbSeeder.cs) (cùng file có email các tài khoản). Chỉ seed trên máy local và staging; không seed lên production.
 
-> [scripts/setup-local.ps1](scripts/setup-local.ps1) hiện vẫn sinh cấu hình cho SQL Server và chỉ dùng được trên nhánh `main`/`dev`. Bản cho PostgreSQL đang được làm theo [SUPABASE_MIGRATION_PLAN.md](docs/SUPABASE_MIGRATION_PLAN.md).
-
-### 3. Frontend
+### 2. Frontend
 
 ```powershell
 cd frontend

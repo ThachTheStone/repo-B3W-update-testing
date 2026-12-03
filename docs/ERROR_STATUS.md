@@ -27,7 +27,6 @@ Lần kiểm tra lại toàn bộ gần nhất: **03/12/2026**, trên `dev` (`ce
 | E-04 | BE | Không giới hạn số lần đăng nhập sai |
 | E-02 | BE | Đơn đặt chỗ hết hạn sau khi khách đã trả một phần không được hoàn tiền |
 | E-19 | Deploy | Render staging thiếu `PIN_PROTECTION_KEY` và tham số pool |
-| E-20 | BE/Docs | `scripts/setup-local.ps1` trên `feat/postgres` vẫn dựng SQL Server |
 | BR-07 | BE | Chuyển ô giải phóng ô cũ trước ngày dọn đi thực tế |
 | 1.1, 1.2 | BE/FE | Thiếu vai trò Business Operations Manager và màn hình quản lý chính sách thuê |
 | 2.1 | QA | Chưa có sandbox hoặc quy trình giả lập thanh toán, không test trọn được Flow 2, 3, 6, 7 |
@@ -121,7 +120,7 @@ Số test hiện tại: trên `feat/postgres`, CI chạy 1040 test với bộ l�
 | E-17 | Thấp | QA/Docs | Tài liệu nhắc tới test Playwright (E2E) nhưng repo chưa có | `docs/` | Viết test E2E hoặc sửa tài liệu | **Mở** |
 | E-18 | Trung bình | CI | Ruleset `protect-main` bật "branch phải cập nhật" + merge commit, nên sau mỗi release phải merge PR `main` → `dev`, nếu không PR release sau bị chặn | GitHub ruleset `protect-main` | Nhóm quyết: giữ bước đồng bộ (`WORKFLOW.md` 4.5) hoặc admin tắt strict | **Chờ quyết định** |
 | E-19 | Cao | Deploy | Render staging phải có `PIN_PROTECTION_KEY` (thiếu thì check-in, đổi PIN, đổi ô trả 500) và connection string có tham số pool | Biến môi trường Render | Đặt biến theo `DEPLOY_PLAN.md` | **Mở** |
-| E-20 | **Cao** | BE/Docs | Trên `feat/postgres`, `scripts/setup-local.ps1` vẫn dựng SQL Server (`SqlConnectionStringBuilder`, chạy script `.sql` của SQL Server) và ghi chuỗi kết nối SQL Server vào `appsettings.json`, trong khi app cần chuỗi Npgsql. Làm theo README sau khi PR #1 merge sẽ không chạy được | `scripts/setup-local.ps1:9-41` (nhánh pg) | Viết lại script cho PostgreSQL (`dotnet ef database update` + `--seed`) trước khi merge PR #1 | **Mở** (chỉ pg) |
+| E-20 | Trung bình | BE/Docs | Trên `feat/postgres`, `scripts/setup-local.ps1` vẫn dựng SQL Server (`SqlConnectionStringBuilder`, chạy script `.sql` của SQL Server) và ghi chuỗi kết nối SQL Server vào `appsettings.json`, trong khi app cần chuỗi Npgsql. README đã ghi chú điều này và có hướng dẫn cài tay cho PostgreSQL (`README.md:110-141`), nhưng ai chạy script theo thói quen sẽ nhận cấu hình sai, và cài tay phải tự sinh JWT secret | `scripts/setup-local.ps1:9-41` (nhánh pg) | Viết lại script cho PostgreSQL (`dotnet ef database update` + `--seed`) trước khi merge PR #1 | **Đã sửa** (pg, 03/12): script dựng PostgreSQL bằng Docker, migrate, seed; từ chối `appsettings.json` SQL Server cũ và database đã migrate |
 | E-21 | Trung bình | BE/QA | Phần SQL Server còn sót trên `feat/postgres`: script trong `database/`, package `Microsoft.EntityFrameworkCore.SqlServer` trong project test, 3 test `LiveSql` chạy trên schema SQL Server | `database/`, `SelfStorageSystem.Tests.csproj:16` (nhánh pg) | Xoá hoặc viết lại cho PostgreSQL | **Mở** (chỉ pg) |
 | E-22 | Trung bình | CI | CI không chạy `dotnet ef migrations has-pending-model-changes`, nên model và migration có thể lệch lại mà không ai biết (4.9) | `.github/workflows/backend-ci.yml` | Thêm bước kiểm tra vào job `build-test` | **Mở** |
 | E-23 | Thấp | CI | CI frontend không chạy `npm audit` | `.github/workflows/frontend-ci.yml` | Thêm `npm audit --audit-level=high` | **Mở** |
@@ -153,3 +152,5 @@ Số test hiện tại: trên `feat/postgres`, CI chạy 1040 test với bộ l�
 |---|---|---|
 | 01/12/2026 | Tester | Tạo danh sách ban đầu (`INITIAL_ISSUES.md`) |
 | 03/12/2026 | Tester + AI agent | Đổi tên thành `ERROR_STATUS.md`. Kiểm tra lại trạng thái mọi mục cũ trên `dev` và `feat/postgres`. Thêm E-01…E-23 (mở) và E-24…E-39 (đã sửa). Sửa mô tả sai ở 4.8 nhóm A: fixture đã dùng thư mục `database/` |
+| 03/12/2026 | AI agent | E-20 hạ từ Cao xuống Trung bình: mô tả cũ nói làm theo README sẽ không chạy được, nhưng README trên `feat/postgres` đã có hướng dẫn cài tay cho PostgreSQL |
+| 03/12/2026 | AI agent | E-20 đã sửa trên `feat/postgres`: viết lại `scripts/setup-local.ps1` cho PostgreSQL, cập nhật README. Đã chạy thử thật bằng container riêng: tạo được 7 user, 37 trigger; chạy lại thì từ chối; container dừng thì bật lại |
