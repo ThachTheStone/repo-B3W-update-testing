@@ -125,6 +125,7 @@ Số test hiện tại: trên `feat/postgres`, CI chạy 1040 test với bộ l�
 | E-21 | Trung bình | BE/QA | Phần SQL Server còn sót trên `feat/postgres`: script trong `database/`, package `Microsoft.EntityFrameworkCore.SqlServer` trong project test, 3 test `LiveSql` chạy trên schema SQL Server | `database/`, `SelfStorageSystem.Tests.csproj:16` (nhánh pg) | Xoá hoặc viết lại cho PostgreSQL | **Mở** (chỉ pg) |
 | E-22 | Trung bình | CI | CI không chạy `dotnet ef migrations has-pending-model-changes`, nên model và migration có thể lệch lại mà không ai biết (4.9) | `.github/workflows/backend-ci.yml` | Thêm bước kiểm tra vào job `build-test` | **Mở** |
 | E-23 | Thấp | CI | CI frontend không chạy `npm audit` | `.github/workflows/frontend-ci.yml` | Thêm `npm audit --audit-level=high` | **Mở** |
+| E-41 | Thấp | Docs | Luồng đọc tài liệu: (1) `docs/upstream/ROLES_AND_PERMISSIONS.md` có 2 link `file:///d:/SWP391/...` trỏ vào máy cá nhân và 1 link mục lục sai anchor; (2) báo cáo rà soát 03/12 chép lại lỗi mà không ghi mã `E-xx`, không link về ERROR_STATUS, và mô tả E-01 theo bản cũ (cho thuê trùng ô, mức Cao); (3) README mới (trên `feat/postgres`) không liệt kê `docs/reports/`, `SOUL.md` và vẫn ghi Playwright (E-17) | `docs/upstream/ROLES_AND_PERMISSIONS.md:15,88`; `docs/reports/2026-12-03-bao-cao-ra-soat-he-thong.md`; `README.md` trên `feat/postgres` | (1), (2) sửa trên nhánh `docs/fix-doc-links`; (3) sửa trên `feat/postgres` vì README đã được viết lại ở PR #1 | **Đang sửa (AI agent, `docs/fix-doc-links` + `feat/postgres`)** |
 
 ## 6. Đã sửa trong đợt rà soát 02–03/12/2026
 
@@ -153,3 +154,4 @@ Số test hiện tại: trên `feat/postgres`, CI chạy 1040 test với bộ l�
 |---|---|---|
 | 01/12/2026 | Tester | Tạo danh sách ban đầu (`INITIAL_ISSUES.md`) |
 | 03/12/2026 | Tester + AI agent | Đổi tên thành `ERROR_STATUS.md`. Kiểm tra lại trạng thái mọi mục cũ trên `dev` và `feat/postgres`. Thêm E-01…E-23 (mở) và E-24…E-39 (đã sửa). Sửa mô tả sai ở 4.8 nhóm A: fixture đã dùng thư mục `database/` |
+| 03/12/2026 | AI agent | Thêm E-41 (luồng đọc tài liệu). Sửa link trong `ROLES_AND_PERMISSIONS.md`, gắn mã `E-xx` và link ERROR_STATUS cho báo cáo rà soát 03/12, sửa mô tả E-01 trong báo cáo cho khớp ERROR_STATUS trên `feat/postgres` |
