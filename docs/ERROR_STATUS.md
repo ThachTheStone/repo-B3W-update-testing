@@ -68,7 +68,7 @@ Lần kiểm tra lại toàn bộ gần nhất: **03/12/2026**, trên `dev` (`ce
 | # | Vấn đề | Vị trí | Ưu tiên | Trạng thái (03/12) |
 |---|---|---|---|---|
 | 4.1 | **Cột decimal không khai báo precision** (`PricingConfig.PricePerSquareMeter`, `StorageCategory.SurchargeAmount`, `StorageUnit.BasePricePerSqm`, `CategorySurcharge`, `CustomAreaM2`, `CustomHeightM`, `CustomLengthM`, `CustomWidthM`, `CustomMonthlyRate`). | `Infrastructure/Persistence` | Trung bình | **dev: Mở** (EF cảnh báo "No store type was specified"). **pg: Một phần**: các cột là `numeric` không giới hạn nên không bị làm tròn, nhưng vẫn chưa có `HasPrecision` |
-| 4.2 | npm báo lỗ hổng mức high. | `frontend/package.json` | Thấp | **Đã sửa**: `npm audit` 0 lỗ hổng. CI chưa chạy `npm audit` (E-23) |
+| 4.2 | npm báo lỗ hổng mức high. | `frontend/package.json` | Thấp | **Mở lại 05/12/2026**: `npm audit` báo 6 dependency mức high: follow-redirects, react-router, react-router-dom, source-map-js, vite, ws. Cần cập nhật dependency và kiểm thử riêng; CI chưa chạy audit (E-23). |
 | 4.3 | **Hai phiên bản API song song** `/api/...` và `/api/v1/...` (Staff 36/19 endpoint, Manager 57/7), có route trùng. | `backend/SelfStorageSystem/Controllers` | Trung bình | **Mở** |
 | 4.4 | **Tên vai trò trùng**: kiểm tra bằng cả mã (`facility_manager`) lẫn tên (`Manager`). | `RoleConstants.cs:18-20`, `JwtTokenService.cs` | Thấp | **Mở** |
 | 4.5 | **Thông báo lỗi trộn tiếng Việt và tiếng Anh.** | `Domain/Errors/AuthErrors`, `RentalErrors`, `ManagerErrors`, `StaffErrors` | Thấp | **Mở** |
@@ -132,6 +132,7 @@ Số test hiện tại: trên `feat/postgres`, CI chạy 1040 test với bộ l�
 | E-45 | Thấp | FE/Docs | PR #9, các điểm nhỏ: (1) dòng nhật ký mới trong ERROR_STATUS có dòng trống phía trước nên tách khỏi bảng; (2) số ô trống trên thẻ kích thước đếm theo `sizeCategory` nhưng thẻ gắn ảnh và loại kho cụ thể; (3) chữ "Unknown" tiếng Anh viết cứng ở ảnh thiếu (`coverflow-carousel.tsx:370`, `CustomerStorageDetail.jsx`); (4) path `/unknown-storage` không mô tả trang; (5) đổi tên GoBox nhưng `SUPPORT_EMAIL`, `SUPPORT_HOTLINE` vẫn là VaultSpace (`frontend/src/constants/brand.js:5`); (6) PR gộp nhiều việc, trái WORKFLOW 4.2 | Nhánh `codex/separate-storage-booking` | Sửa trong PR #9 hoặc tách PR | **Mở** (đã báo trong review PR #9) |
 | E-46 | Thấp | CI/FE | PR #9 thêm script `npm test` (`node --test src/domain/usecases/*.test.js`, 2 file test) nhưng CI frontend không chạy nó; test có thể hỏng mà PR vẫn xanh | `frontend/package.json` (trên nhánh PR), `.github/workflows/frontend-ci.yml` | Thêm bước `npm test` vào job `lint-build` | **Mở** |
 | E-47 | Thấp | FE | Có từ trước PR #9 (PR chỉ đổi tên thương hiệu): trang hồ sơ hiện tên cơ sở giả `Kho Thủ Đức - ... Hồ Chí Minh` khi người dùng chưa được gán cơ sở, thay vì để trống hoặc ghi "Chưa phân công" | `frontend/src/pages/Profile.jsx:452` | Bỏ giá trị giả, hiện "Chưa phân công" | **Mở** |
+| E-48 | Trung bình | FE | Sau khi tách website và dapp, home hiện Đăng nhập dù app còn phiên; đồng bộ bằng iframe phụ thuộc khả năng đọc storage nhúng | `frontend/src/components/PublicAccount.jsx`, `PortalSessionStatus.jsx`, `routes/AppRoutes.jsx` | Kiểm tra phiên ở top-level app, trả riêng tên hiển thị và dashboard về home; bỏ qua login khi còn phiên. Tái hiện: đăng nhập app, bấm logo về home | **Đã sửa** trong PR #9, 04/12/2026; kiểm tra Brave với API giả lập và storage nhúng bị chặn |
 
 ## 6. Đã sửa trong đợt rà soát 02–03/12/2026
 
@@ -160,9 +161,17 @@ Số test hiện tại: trên `feat/postgres`, CI chạy 1040 test với bộ l�
 |---|---|---|
 | 01/12/2026 | Tester | Tạo danh sách ban đầu (`INITIAL_ISSUES.md`) |
 | 03/12/2026 | Tester + AI agent | Đổi tên thành `ERROR_STATUS.md`. Kiểm tra lại trạng thái mọi mục cũ trên `dev` và `feat/postgres`. Thêm E-01…E-23 (mở) và E-24…E-39 (đã sửa). Sửa mô tả sai ở 4.8 nhóm A: fixture đã dùng thư mục `database/` |
+| 03/12/2026 | zaris0406 | Kiểm tra bản FE GoBox và trang đặt kho riêng: lint không có error, vẫn có warning React hooks/static-components (bao gồm E-14); build PASS; 8/8 domain tests PASS. Giữ các bản sửa E-36–E-39 từ dev. Chưa kiểm thử thanh toán end-to-end. |
 | 03/12/2026 | AI agent | Thêm E-41 (luồng đọc tài liệu). Sửa link trong `ROLES_AND_PERMISSIONS.md`, gắn mã `E-xx` và link ERROR_STATUS cho báo cáo rà soát 03/12, sửa mô tả E-01 trong báo cáo cho khớp ERROR_STATUS trên `feat/postgres` |
 | 03/12/2026 | AI agent | Thêm E-42 → E-45 từ review PR #9 (`codex/separate-storage-booking`): 3 lỗi mức Trung bình (nút Thuê kho trỏ sai trang, trang chủ không báo lỗi API, `/unknown-storage` không chặn theo role) và các điểm nhỏ |
 | 03/12/2026 | Tester + AI agent | E-43: tái hiện bằng tay trên nhánh PR #9 (`beaaedf`), tắt backend thì trang chủ không báo lỗi |
 | 03/12/2026 | Tester + AI agent | E-42: tái hiện bằng tay trên nhánh PR #9 (`beaaedf`), nút "Thuê kho" ở "Kho của tôi" đưa về `/home` |
 | 03/12/2026 | Tester + AI agent | E-44: tái hiện bằng tay trên nhánh PR #9 (`beaaedf`), tài khoản staff vào được `/unknown-storage` |
 | 03/12/2026 | AI agent | Thêm E-46, E-47 khi rà tiếp phần logic còn lại của PR #9 (CI không chạy `npm test`; tên cơ sở giả trên trang hồ sơ, có từ trước) |
+
+| 03/12/2026 | zaris0406 | PR #9: bổ sung popup dịch vụ, giới thiệu GoBox, bản đồ và tiện ích hai cơ sở. Build PASS, 8/8 domain tests PASS; lint còn warning hiện có. E-45 (1) đã nối lại bảng nhật ký; (2) bỏ số lượng ô trên thẻ dịch vụ theo thiết kế đã chốt. Các mục còn lại E-42–E-47 vẫn mở. Đồng bộ dev và giữ cả hai phần nhật ký khi giải quyết xung đột. Chưa kiểm thử lại toàn bộ luồng BE/E2E. |
+| 04/12/2026 | zaris0406 | PR #9: thay mục lợi ích bằng dải ảnh lưu trữ, hover zoom/tạm dừng, thống nhất tiêu đề; cập nhật FAQ theo BE và liên kết chọn hai cơ sở. Build PASS, lint exit 0 (warning hiện có), 8/8 domain tests PASS. Đã kiểm tra mở FAQ và chọn Cầu Giấy/Thủ Đức từ liên kết trên local. Không thay đổi trạng thái các lỗi nghiệp vụ đã ghi nhận; chưa chạy lại BE/E2E. |
+
+| 04/12/2026 | zaris0406 | PR #9: tách website/dapp, thêm dashboard và 5 menu neo trang chủ; sửa E-48 bằng kiểm tra phiên top-level. 12 domain tests PASS; bài kiểm tra trình duyệt ở repo B dùng Brave/API giả lập bao phủ đi về home, tải lại, hết phiên và chặn storage iframe. Chưa kiểm thử OAuth/thanh toán thật hoặc triển khai DNS. Giữ các sửa lỗi cấu hình API và Vercel của repo A. |
+
+| 05/12/2026 | zaris0406 | PR #9: đồng bộ giao diện Hân và booking 5 bước, báo giá/ship/promo/thanh toán/hoàn tất dạng preview FE. Không sửa BE/database. Giữ E-36–E-39. npm ci, 12/12 tests, lint (warning có sẵn), build PASS; browser tests booking và portal trên bản B cùng mã nguồn PASS. Audit báo 6 high, mở lại mục 4.2; chưa nâng dependency trong bản giao diện này. Các lỗi nghiệp vụ khác giữ nguyên trạng thái. |

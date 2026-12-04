@@ -50,7 +50,7 @@ export function useLogin() {
       const returnUrl = location.state?.from?.pathname;
 
       const defaultRoute = getDefaultRouteForUser(user);
-      const targetRoute = returnUrl && defaultRoute === "/home" ? returnUrl : defaultRoute;
+      const targetRoute = returnUrl && defaultRoute === "/dashboard" ? returnUrl : defaultRoute;
 
       setTimeout(() => {
         navigate(targetRoute);

@@ -449,7 +449,7 @@ export default function Profile() {
                     {isVi ? "Cơ sở trực thuộc / phụ trách" : "Assigned Facility"}
                   </span>
                   <span className="font-bold text-slate-900 mt-0.5 block truncate">
-                    {profile?.assignedFacilityName || "Kho Thủ Đức - G1 Storage Hồ Chí Minh"}
+                    {profile?.assignedFacilityName || "Kho Thủ Đức - GoBox Hồ Chí Minh"}
                   </span>
                 </div>
 

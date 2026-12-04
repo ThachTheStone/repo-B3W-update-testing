@@ -1,3 +1,5 @@
+import { siteUrl } from "../config/portals";
+import BrandLogo from "../components/BrandLogo";
 import { useRef, useEffect, useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
@@ -243,14 +245,8 @@ export default function AuthScene() {
       {/* Header */}
       <header className="relative z-10 flex-shrink-0 h-[64px] sm:h-[68px] border-b border-zinc-200/80 dark:border-zinc-800 bg-white/85 dark:bg-zinc-900/85 backdrop-blur-md select-none">
         <div className="mx-auto flex h-full max-w-[1100px] items-center justify-between px-4 lg:px-6">
-          <Link to="/home" className="flex items-center gap-3 transition hover:opacity-90">
-            <div className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-[12px] bg-gradient-to-br from-zinc-900 to-zinc-800 text-white shadow-md">
-              <span className="material-symbols-outlined text-[20px] sm:text-[22px]">warehouse</span>
-            </div>
-            <span className="text-[20px] sm:text-[21px] tracking-tight">
-              <span className="font-black text-[#0a3d91]">G1</span>
-              <span className="font-bold text-[#0b1c30]">SelfStorage</span>
-            </span>
+          <Link to={siteUrl()} className="flex items-center gap-3 transition hover:opacity-90">
+            <BrandLogo />
           </Link>
           <div className="flex items-center gap-2">
             <ThemeSwitcher />
@@ -954,7 +950,7 @@ export default function AuthScene() {
       <footer className="relative z-10 flex-shrink-0 border-t border-zinc-200/80 dark:border-zinc-800 bg-white/85 dark:bg-zinc-900/85 px-4 py-3.5 sm:py-4 text-[12px] text-[#475569] backdrop-blur-md select-none">
         <div className="mx-auto flex max-w-[1100px] flex-col items-center justify-between gap-2 sm:flex-row">
           <div>
-            © 2025 <span className="font-black text-[#0a3d91]">G1</span><span className="font-bold text-[#0b1c30]">SelfStorage</span>. {t("auth.all_rights_reserved", "Bảo lưu mọi quyền.")}
+            © 2026 <span className="font-bold text-[#0b1c30]">GoBox</span>. {t("auth.all_rights_reserved", "Bảo lưu mọi quyền.")}
           </div>
           <div className="flex items-center gap-3 text-[12px] text-[#64748b]">
             <Link to="/support" className="transition hover:text-zinc-900 dark:text-zinc-100 hover:underline">{t("auth.help_center", "Trung tâm trợ giúp")}</Link>

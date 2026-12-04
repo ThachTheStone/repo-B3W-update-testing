@@ -1,16 +1,27 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { useLanguage } from "../context/LanguageContext";
 import { useSignalR } from "../context/SignalRContext";
+import { appUrl, siteUrl } from "../config/portals";
+import PublicAccount from "./PublicAccount";
+import BrandLogo from "./BrandLogo";
 import LanguageSwitcher from "./LanguageSwitcher";
 import ThemeSwitcher from "./ThemeSwitcher";
 import { ADMIN_ROLES, CUSTOMER_ROLES, MANAGER_ROLES, STAFF_ROLES, hasAnyRole } from "../constants/roles";
 
 const NAV_DEFINITIONS = [
-  { key: "rent", labelKey: "nav.rent", fallback: "Rent a Unit", to: "/home", style: "soft" },
+  { key: "rent", labelKey: "nav.rent", fallback: "Rent a Unit", to: "/unknown-storage", style: "soft" },
   { key: "my-units", labelKey: "nav.my_units", fallback: "My Units", to: "/my-units", style: "soft" },
   { key: "access", labelKey: "nav.pin_code", fallback: "PIN Code", to: "/access-control", style: "hard" },
+];
+
+const MARKETING_NAV = [
+  { to: "#sizes", vi: "Dịch vụ", en: "Services" },
+  { to: "#about", vi: "Về GoBox", en: "About GoBox" },
+  { to: "#storage-ideas", vi: "Giải pháp lưu trữ", en: "Storage solutions" },
+  { to: "#locations", vi: "Hệ thống kho", en: "Locations" },
+  { to: "#faq", vi: "Hỏi đáp", en: "FAQ" },
 ];
 
 const ACTIVE_CLASS = {
@@ -21,9 +32,10 @@ const ACTIVE_CLASS = {
 // Shared top navigation bar used by customer and staff portals.
 function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
   const { user, logout, refreshUser } = useAuth();
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
   const { subscribe } = useSignalR();
   const navigate = useNavigate();
+  const isMarketing = useLocation().pathname === "/home";
   const [menuOpen, setMenuOpen] = useState(false);
   const [liveNotice, setLiveNotice] = useState(null);
 
@@ -50,23 +62,23 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
   const isCustomerOnly = Boolean(user) &&
     hasAnyRole(user?.roles || [], CUSTOMER_ROLES) &&
     !hasAnyRole(user?.roles || [], [...ADMIN_ROLES, ...MANAGER_ROLES, ...STAFF_ROLES]);
-  const shouldHideCustomerNav = hideCustomerNav || (isStaffRole && (active === "ops" || active === "staff"));
+  const shouldHideCustomerNav = isMarketing || hideCustomerNav || (isStaffRole && (active === "ops" || active === "staff"));
 
   return (
-    <header className="relative z-50 border-b border-zinc-200/80 dark:border-zinc-800 bg-white/85 dark:bg-zinc-900/85 backdrop-blur-md">
+    <header className="g5-header relative z-50 border-b border-zinc-200/80 dark:border-zinc-800 bg-white/85 dark:bg-zinc-900/85 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between px-4 lg:px-6">
         <div className="flex items-center gap-6">
-          <Link to="/home" className="flex items-center gap-2.5 transition hover:opacity-90">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 shadow-xs">
-              <span className="material-symbols-outlined text-[20px]">warehouse</span>
-            </div>
-            <span className="text-[19px] tracking-tight">
-              <span className="font-black text-zinc-900 dark:text-zinc-100">G1</span>
-              <span className="font-bold text-zinc-600 dark:text-zinc-400">SelfStorage</span>
-            </span>
+          <Link to={siteUrl()} className="flex items-center gap-2.5 transition hover:opacity-90">
+            <BrandLogo />
           </Link>
 
         </div>
+
+        {isMarketing && (
+          <nav aria-label="GoBox" className="hidden items-center gap-1 xl:flex">
+            {MARKETING_NAV.map((item) => <a key={item.to} href={item.to} className="px-2 py-2">{lang === "vi" ? item.vi : item.en}</a>)}
+          </nav>
+        )}
 
         {!shouldHideCustomerNav && (
           <nav className="hidden items-center gap-1 lg:flex">
@@ -113,7 +125,7 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
           <ThemeSwitcher />
           <LanguageSwitcher className="mx-1" />
 
-          {user ? (
+          {isMarketing ? <PublicAccount /> : user ? (
             <div className="relative">
               <button
                 type="button"
@@ -209,13 +221,13 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
           ) : (
             <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
               <Link
-                to="/login"
+                to={appUrl("/login")}
                 className="whitespace-nowrap shrink-0 rounded-[8px] px-2.5 sm:px-3 py-1.5 text-[12px] font-bold text-[#0b1c30] hover:bg-[#f0f4fc] transition-colors"
               >
                 {t("nav.sign_in", "Sign in")}
               </Link>
               <Link
-                to="/register"
+                to={appUrl("/register")}
                 className="whitespace-nowrap shrink-0 rounded-[8px] bg-zinc-900 text-white px-2.5 sm:px-3 py-1.5 text-[12px] font-bold text-white shadow-sm hover:bg-zinc-800 transition-colors"
               >
                 {t("nav.register", "Register")}
@@ -225,7 +237,24 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
         </div>
       </div>
 
-      {isCustomerOnly && (!user?.phoneNumber || !user?.identityNumber) && (
+      {isMarketing && (
+        <nav aria-label="GoBox mobile" className="flex gap-1 overflow-x-auto border-t border-zinc-200 px-2 py-2 xl:hidden">
+          {MARKETING_NAV.map((item) => <a key={item.to} href={item.to} className="shrink-0 whitespace-nowrap px-3 py-2 text-sm">{lang === "vi" ? item.vi : item.en}</a>)}
+        </nav>
+      )}
+
+      {!shouldHideCustomerNav && (
+        <nav aria-label={t("nav.customer_portal", "Ứng dụng kho")} className="flex justify-center gap-1 overflow-x-auto border-t border-zinc-200 px-2 py-2 lg:hidden">
+          {NAV_DEFINITIONS.map((item) => (
+            <Link key={item.key} to={item.to} aria-current={item.key === active ? "page" : undefined}
+              className={`whitespace-nowrap px-3 py-2 text-sm ${item.key === active ? "font-bold underline" : "font-medium"}`}>
+              {t(item.labelKey, item.fallback)}
+            </Link>
+          ))}
+        </nav>
+      )}
+
+      {isCustomerOnly && !isMarketing && (!user?.phoneNumber || !user?.identityNumber) && (
         <div
           role="alert"
           className="border-t border-amber-300 bg-amber-50 px-4 py-2 text-amber-950"
