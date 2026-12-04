@@ -17,11 +17,11 @@ const NAV_DEFINITIONS = [
 ];
 
 const MARKETING_NAV = [
-  { to: "#sizes", vi: "Các loại kho", en: "Storage types" },
-  { to: "#about", vi: "Giới thiệu", en: "About us" },
-  { to: "#storage-ideas", vi: "Các loại hình thuê kho", en: "Storage uses" },
-  { to: "#locations", vi: "Địa điểm kho", en: "Locations" },
-  { to: "#faq", vi: "FAQ", en: "FAQ" },
+  { to: "#sizes", vi: "Dịch vụ", en: "Services" },
+  { to: "#about", vi: "Về GoBox", en: "About GoBox" },
+  { to: "#storage-ideas", vi: "Giải pháp lưu trữ", en: "Storage solutions" },
+  { to: "#locations", vi: "Hệ thống kho", en: "Locations" },
+  { to: "#faq", vi: "Hỏi đáp", en: "FAQ" },
 ];
 
 const ACTIVE_CLASS = {

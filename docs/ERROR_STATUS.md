@@ -68,7 +68,7 @@ Lần kiểm tra lại toàn bộ gần nhất: **03/12/2026**, trên `dev` (`ce
 | # | Vấn đề | Vị trí | Ưu tiên | Trạng thái (03/12) |
 |---|---|---|---|---|
 | 4.1 | **Cột decimal không khai báo precision** (`PricingConfig.PricePerSquareMeter`, `StorageCategory.SurchargeAmount`, `StorageUnit.BasePricePerSqm`, `CategorySurcharge`, `CustomAreaM2`, `CustomHeightM`, `CustomLengthM`, `CustomWidthM`, `CustomMonthlyRate`). | `Infrastructure/Persistence` | Trung bình | **dev: Mở** (EF cảnh báo "No store type was specified"). **pg: Một phần**: các cột là `numeric` không giới hạn nên không bị làm tròn, nhưng vẫn chưa có `HasPrecision` |
-| 4.2 | npm báo lỗ hổng mức high. | `frontend/package.json` | Thấp | **Đã sửa**: `npm audit` 0 lỗ hổng. CI chưa chạy `npm audit` (E-23) |
+| 4.2 | npm báo lỗ hổng mức high. | `frontend/package.json` | Thấp | **Mở lại 05/12/2026**: `npm audit` báo 6 dependency mức high: follow-redirects, react-router, react-router-dom, source-map-js, vite, ws. Cần cập nhật dependency và kiểm thử riêng; CI chưa chạy audit (E-23). |
 | 4.3 | **Hai phiên bản API song song** `/api/...` và `/api/v1/...` (Staff 36/19 endpoint, Manager 57/7), có route trùng. | `backend/SelfStorageSystem/Controllers` | Trung bình | **Mở** |
 | 4.4 | **Tên vai trò trùng**: kiểm tra bằng cả mã (`facility_manager`) lẫn tên (`Manager`). | `RoleConstants.cs:18-20`, `JwtTokenService.cs` | Thấp | **Mở** |
 | 4.5 | **Thông báo lỗi trộn tiếng Việt và tiếng Anh.** | `Domain/Errors/AuthErrors`, `RentalErrors`, `ManagerErrors`, `StaffErrors` | Thấp | **Mở** |
@@ -173,3 +173,5 @@ Số test hiện tại: trên `feat/postgres`, CI chạy 1040 test với bộ l�
 | 04/12/2026 | zaris0406 | PR #9: thay mục lợi ích bằng dải ảnh lưu trữ, hover zoom/tạm dừng, thống nhất tiêu đề; cập nhật FAQ theo BE và liên kết chọn hai cơ sở. Build PASS, lint exit 0 (warning hiện có), 8/8 domain tests PASS. Đã kiểm tra mở FAQ và chọn Cầu Giấy/Thủ Đức từ liên kết trên local. Không thay đổi trạng thái các lỗi nghiệp vụ đã ghi nhận; chưa chạy lại BE/E2E. |
 
 | 04/12/2026 | zaris0406 | PR #9: tách website/dapp, thêm dashboard và 5 menu neo trang chủ; sửa E-48 bằng kiểm tra phiên top-level. 12 domain tests PASS; bài kiểm tra trình duyệt ở repo B dùng Brave/API giả lập bao phủ đi về home, tải lại, hết phiên và chặn storage iframe. Chưa kiểm thử OAuth/thanh toán thật hoặc triển khai DNS. Giữ các sửa lỗi cấu hình API và Vercel của repo A. |
+
+| 05/12/2026 | zaris0406 | PR #9: đồng bộ giao diện Hân và booking 5 bước, báo giá/ship/promo/thanh toán/hoàn tất dạng preview FE. Không sửa BE/database. Giữ E-36–E-39. npm ci, 12/12 tests, lint (warning có sẵn), build PASS; browser tests booking và portal trên bản B cùng mã nguồn PASS. Audit báo 6 high, mở lại mục 4.2; chưa nâng dependency trong bản giao diện này. Các lỗi nghiệp vụ khác giữ nguyên trạng thái. |

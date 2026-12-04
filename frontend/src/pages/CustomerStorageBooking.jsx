@@ -1,255 +1,103 @@
-import { useMemo } from "react";
-import { useHome } from "../hooks/useHome";
-import { useLanguage } from "../context/LanguageContext";
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { Package, Truck, MapPin, ShieldCheck, Box, Clock, User, CalendarDays, Banknote, Warehouse, BadgeCheck } from "lucide-react";
+import BookingQuote from "../components/BookingQuote";
+import BookingComplete from "../components/BookingComplete";
+import { getBookingQuotePreview, quoteMoney } from "../data/bookingQuotePreview";
+import BookingServiceReveal from "../components/BookingServiceReveal";
 import Header from "../components/Header";
-import Footer from "../components/Footer";
-import PageBackground from "../components/PageBackground";
-import UnitShowcase from "../components/UnitShowcase";
-import { UnitsHeading } from "../components/HomeSections";
-import CustomSelect from "../components/ui/CustomSelect";
+import { Calendar } from "../components/ui/Calendar";
+import { useAuth } from "../context/AuthContext";
+import facilityService from "../api/facilityService";
+import { getStorageUnitPhoto } from "../constants/assets";
+import { bookingSizes, durations, timeSlots } from "../data/bookingOptions";
+import "../styles/booking.css";
 
+const steps = ["service", "space", "details", "quote", "complete"];
+const titles = ["Dịch vụ & địa điểm", "Chọn kích thước", "Thông tin & lịch gửi", "Xem báo giá", "Hoàn tất"];
+const services = [
+  { id: "dropoff", name: "Giao tại kho", icon: Package, photo: getStorageUnitPhoto("S-DRY"), description: "Tôi tự mang đồ đến. Tôi muốn truy cập 24/7 với chìa khóa riêng để chủ động quản lý đồ đạc của mình." },
+  { id: "pickup", name: "Lấy hàng tận nhà", icon: Truck, photo: getStorageUnitPhoto("XL-CLIMATE"), description: "Tôi muốn GoBox đến lấy. Tôi muốn các bạn thu gom, lưu trữ và trả lại đồ trong khi tôi tập trung vào việc khác." },
+];
+function Panel({ title, icon: Icon, children }) {
+  return <section className="booking-panel">{title && <h2>{Icon && <Icon size={23} />}{title}</h2>}{children}</section>;
+}
 export default function CustomerStorageBooking() {
-  const { lang, formatCurrency } = useLanguage();
-  const isVi = lang === "vi";
-  const label = (vi, en) => (isVi ? vi : en);
-
-  const {
-    selectedLocation,
-    setSelectedLocation,
-    selectedType,
-    setSelectedType,
-    searchKeyword,
-    setSearchKeyword,
-    resetFilters,
-    sortBy,
-    setSortBy,
-    locations,
-    storageTypes,
-    filteredUnits,
-    loading,
-    error,
-    handleSelectUnit,
-  } = useHome();
-
-  const isFiltering =
-    selectedLocation !== "all" ||
-    selectedType !== "all" ||
-    Boolean(searchKeyword.trim());
-
-  // Convert filteredUnits into CoverflowSlides with clean Category & Area badges (no old MINI-DRY/S-DRY)
-  const slides = useMemo(() => {
-    return filteredUnits.map((u) => {
-      const rawCategory = u.categoryName || u.typeName || "Kho hàng khô";
-      // Strip redundant area suffix like " 3 m2", " 3m2", " 3 m²", " 1m²" from category name
-      const cleanCategoryName = rawCategory.replace(/\s*\d+(\.\d+)?\s*(m2|m²)/gi, "").trim() || rawCategory;
-      const areaText = `${u.areaM2 || u.area || 3} m²`;
-      const cleanDimension = (u.dimension || `${u.length || 2}m × ${u.width || 1.5}m`).replace(/\s*\([^)]*m[2²][^)]*\)/gi, "").trim();
-
-      return {
-        src: u.image,
-        alt: `Unit ${u.unitCode} - ${u.facilityName}`,
-        title: `${label("Ô kho", "Unit")} ${u.unitCode}`,
-        subtitle: `${u.facilityName} • ${u.floor || label("Tầng 1", "Floor 1")}`,
-        badge: (
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="rounded-lg border border-white/20 bg-black/70 px-2 py-0.5 text-[10px] font-bold text-white backdrop-blur-xs">
-              {cleanCategoryName}
-            </span>
-            <span className="rounded-lg border border-white/20 bg-[#3f6593] px-2 py-0.5 text-[10px] font-extrabold text-white backdrop-blur-xs shadow-xs">
-              {areaText}
-            </span>
-          </div>
-        ),
-        meta: [
-          {
-            label: label("Giá thuê/tháng", "Rate / Month"),
-            value: `${formatCurrency(u.rentPrice)}/${label("th", "mo")}`,
-          },
-          {
-            label: label("Kích thước", "Specifications"),
-            value: cleanDimension,
-          },
-          {
-            label: label("Loại kho", "Category"),
-            value: cleanCategoryName,
-          },
-        ],
-        unitData: u,
-      };
-    });
-  }, [filteredUnits, isVi, formatCurrency]);
-
-  return (
-    <div className="g5-home relative flex min-h-screen flex-col text-[#0b1c30]">
-      <PageBackground />
-      <Header active="rent" subtitle="Smart Self Storage" />
-
-
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 space-y-6">
-        <UnitsHeading label={label} />
-
-        {/* Unified Search + Filter Bar (Zero Gap to Carousel) */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs dark:border-zinc-800 dark:bg-zinc-900 space-y-3">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-center">
-            {/* 1. Search Box (lg:col-span-4) */}
-            <div className="lg:col-span-4 relative">
-              <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[18px] text-slate-400">
-                search
-              </span>
-              <input
-                id="search-units-input"
-                name="searchUnits"
-                type="search"
-                value={searchKeyword}
-                onChange={(e) => setSearchKeyword(e.target.value)}
-                placeholder={label("Tìm theo mã kho (A-101), cơ sở...", "Search units (A-101), facility...")}
-                className="w-full h-10 rounded-xl border border-slate-200 bg-slate-50/70 pl-9 pr-3 text-xs text-slate-900 placeholder-slate-400 outline-none focus:border-zinc-900 focus:bg-white transition dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-100"
-              />
-            </div>
-
-            {/* 2. Facility Location (lg:col-span-3) */}
-            <div className="lg:col-span-3">
-              <CustomSelect
-                value={selectedLocation}
-                onChange={(e) => setSelectedLocation(e.target.value)}
-                className="w-full text-xs"
-              >
-                <option value="all">{label("Tất cả cơ sở kho", "All Facilities")}</option>
-                {locations
-                  .filter((l) => l.id !== "all")
-                  .map((loc) => (
-                    <option key={loc.id} value={loc.id}>
-                      {loc.name || loc.label}
-                    </option>
-                  ))}
-              </CustomSelect>
-            </div>
-
-            {/* 3. Category / Storage Type (lg:col-span-3) */}
-            <div className="lg:col-span-3">
-              <CustomSelect
-                value={selectedType}
-                onChange={(e) => setSelectedType(e.target.value)}
-                className="w-full text-xs"
-              >
-                <option value="all">{label("Tất cả loại kho", "All Categories")}</option>
-                {storageTypes
-                  .filter((st) => st.id !== "all")
-                  .map((st) => (
-                    <option key={st.id} value={st.id}>
-                      {isVi ? st.desc || st.label : st.label}
-                    </option>
-                  ))}
-              </CustomSelect>
-            </div>
-
-            {/* 4. Sort By (lg:col-span-2) */}
-            <div className="lg:col-span-2">
-              <CustomSelect
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value)}
-                className="w-full text-xs"
-              >
-                <option value="recommended">{label("Đề xuất tốt nhất", "Recommended")}</option>
-                <option value="price-asc">{label("Giá: Thấp đến cao", "Price: Low to High")}</option>
-                <option value="price-desc">{label("Giá: Cao đến thấp", "Price: High to Low")}</option>
-                <option value="size">{label("Diện tích: Lớn nhất", "Size: Largest")}</option>
-              </CustomSelect>
-            </div>
-          </div>
-
-          {/* Active Filters row */}
-          {isFiltering && (
-            <div className="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-zinc-800 text-xs">
-              <span className="text-slate-500">
-                {label("Đang áp dụng bộ lọc tùy chỉnh", "Custom filters active")}
-              </span>
-              <button
-                type="button"
-                onClick={resetFilters}
-                className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 hover:text-amber-800 dark:text-amber-400 cursor-pointer"
-              >
-                <span className="material-symbols-outlined text-[14px]">refresh</span>
-                <span>{label("Đặt lại bộ lọc", "Reset Filters")}</span>
-              </button>
-            </div>
-          )}
+  const { user } = useAuth();
+  const [params, setParams] = useSearchParams();
+  const step = Math.max(0, steps.indexOf(params.get("step")));
+  const [draft, setDraft] = useState({ service: "", facility: "", size: "", volume: "", ac: false, name: user?.fullName || "", email: user?.email || "", phone: user?.phoneNumber || "", duration: "1 tháng", date: undefined, time: "", paymentTiming: "now", paymentMethod: "card", pickupAddress: "", promoCode: "", salesContact: false });
+  const [facilities, setFacilities] = useState([]);
+  const [types, setTypes] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [retry, setRetry] = useState(0);
+  const [shipping, setShipping] = useState(null);
+  const [promo, setPromo] = useState(null);
+  const [completed, setCompleted] = useState(false);
+  const form = useRef(null);
+  const heading = useRef(null);
+  const patch = (values) => { setCompleted(false); setDraft((old) => ({ ...old, ...values })); };
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const validLocation = draft.service === "pickup" || facilities.some((f) => String(f.id) === draft.facility);
+  const validSpace = Number.isFinite(Number(draft.volume)) && Number(draft.volume) > 0 && bookingSizes.some((size) => size.id === draft.size);
+  const validDetails = draft.name.trim() && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.email) && /^[+\d ()-]{8,20}$/.test(draft.phone) && draft.date >= today && draft.time && draft.duration;
+  const maxStep = !draft.service || !validLocation ? 0 : !validSpace ? 1 : !validDetails ? 2 : completed ? 4 : 3;
+  useEffect(() => {
+    let active = true;
+    Promise.all([facilityService.getFacilities(), facilityService.getUnitTypes()]).then(([f, t]) => {
+      if (active) { setFacilities(f); setTypes(t); }
+    }).catch(() => { if (active) setError("Không tải được danh sách kho. Vui lòng thử lại."); }).finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [retry]);
+  useEffect(() => {
+    if (step > maxStep) setParams({ step: steps[maxStep] }, { replace: true });
+  }, [step, maxStep, setParams]);
+  useEffect(() => { heading.current?.focus({ preventScroll: true }); window.scrollTo({ top: 0 }); }, [step]);
+  const go = (index) => setParams({ step: steps[index] });
+  const shippingReady = draft.service !== "pickup" || (draft.pickupAddress.trim().length >= 10 && shipping?.address === draft.pickupAddress.trim());
+  const quote = getBookingQuotePreview({ pickup: draft.service === "pickup", shippingReady, promo: promo?.valid });
+  const canConfirm = shippingReady && (draft.paymentTiming === "cod" || ["card", "qr"].includes(draft.paymentMethod));
+  const next = (event) => {
+    event.preventDefault();
+    if (step === 2 && !validDetails) { form.current?.reportValidity(); return; }
+    if (step === 3 && canConfirm) { setCompleted(true); go(4); return; }
+    if (step < maxStep) go(step + 1);
+  };
+  const sizes = bookingSizes.flatMap((size) => {
+    const type = types.find((t) => t.code === size.code);
+    if (!type || ![type.widthM, type.lengthM, type.heightM, type.volumeM3].every((n) => Number(n) > 0)) return [];
+    return [{ ...size, area: Number(type.areaM2), volume: Number(type.volumeM3),
+      dimensions: `${type.lengthM} × ${type.widthM} × ${type.heightM} m` }];
+  });
+  const selectedSize = sizes.find((s) => s.id === draft.size);
+  const requestedVolume = Number(draft.volume);
+  const recommendedSize = Number.isFinite(requestedVolume) && requestedVolume > 0
+    ? [...sizes].sort((a, b) => a.volume - b.volume).find((size) => size.volume >= requestedVolume)
+    : undefined;
+  const previewSize = selectedSize || recommendedSize;
+  const service = services.find((s) => s.id === draft.service);
+  const facility = facilities.find((f) => String(f.id) === draft.facility);
+  return <div className="booking-page"><Header /><main className="booking-main">
+    <div className="booking-progress"><div><strong>BƯỚC {step + 1} TRÊN {steps.length}</strong><span>{titles[step]}</span></div><progress value={step + 1} max={steps.length} aria-label="Tiến độ đặt kho" /></div>
+    <h1 ref={heading} tabIndex={-1}>{[<span key="welcome">Sẵn sàng tìm cho đồ đạc <em>một mái nhà mới?</em></span>, "Đồ của bạn cần bao nhiêu không gian?", <em key="details">Sắp xong rồi!</em>, "Xem báo giá của bạn", "Cảm ơn bạn đã đặt chỗ!"][step]}</h1>
+    <p className="booking-intro">{["Chọn cách lưu trữ phù hợp với cuộc sống của bạn.", "Chọn kích thước phù hợp hoặc nhập thể tích bạn cần.", "Chỉ vài thông tin nữa để chuẩn bị cho lần gửi đồ của bạn.", "Vui lòng xem lại chi tiết đặt chỗ và chọn phương thức thanh toán.", "Hành trình lưu trữ của bạn sắp bắt đầu."][step]}</p>
+    <form ref={form} id="booking-form" onSubmit={next}>
+    {step === 0 && <div className="booking-two">{services.map(({ id, name, icon: Icon, photo, description }) => <button key={id} type="button" className={`booking-service ${draft.service === id ? "is-selected" : ""}`} aria-pressed={draft.service === id} aria-expanded={draft.service === id} aria-controls="booking-service-details" onClick={() => patch({ service: id, facility: draft.service === id ? draft.facility : "" })}><img src={photo} alt="" /><div><h2><Icon />{name}</h2><p>{description}</p></div></button>)}</div>}
+    {step === 0 && <BookingServiceReveal service={draft.service}>{(draft.service === "dropoff" ? <Panel title="Bạn muốn gặp chúng tôi ở đâu?" icon={MapPin}>
+      {loading ? <p role="status">Đang tải địa chỉ kho…</p> : error ? <div role="alert">{error} <button type="button" onClick={() => { setLoading(true); setError(""); setRetry((n) => n + 1); }}>Thử lại</button></div> : facilities.length === 0 ? <p>Chưa có địa điểm kho để lựa chọn.</p> : <div className="booking-two">{facilities.map((f, i) => <button key={f.id} type="button" className={`booking-location ${draft.facility === String(f.id) ? "is-selected" : ""}`} aria-pressed={draft.facility === String(f.id)} onClick={() => patch({ facility: String(f.id) })}><img src={f.imageUrl || getStorageUnitPhoto(i ? "M-DRY" : "S-DRY")} alt="Ảnh minh họa kho" /><div><h3><MapPin size={20} />{f.name}</h3><p>{[f.address, f.city].filter(Boolean).join(", ")}</p>
+        <div className="booking-location-info">
+          {f.openingTime && f.closingTime && <span><Clock size={16} /><span>Giờ mở cửa<strong>{f.openingTime.slice(0, 5)} – {f.closingTime.slice(0, 5)}</strong></span></span>}
+          {f.availableUnitCount != null && <span><Box size={16} /><span>Ô kho hiện có<strong>{f.availableUnitCount > 0 ? `Còn ${f.availableUnitCount} ô trống` : "Hiện hết chỗ"}</strong></span></span>}
+          {f.minMonthlyRate != null && <span><Banknote size={16} /><span>Giá thuê từ<strong>{new Intl.NumberFormat("vi-VN").format(f.minMonthlyRate)} đ/tháng</strong></span></span>}
+          {f.code && <span><Warehouse size={16} /><span>Mã cơ sở<strong>{f.code}</strong></span></span>}
         </div>
-
-        {/* Error Alert */}
-        {error && (
-          <div className="flex items-center gap-2.5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-semibold text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300">
-            <span className="material-symbols-outlined text-[18px]">error</span>
-            <span>{error}</span>
-          </div>
-        )}
-
-        {/* Carousel & Results Section */}
-        {loading ? (
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white p-14 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
-            <span className="material-symbols-outlined animate-spin text-[32px] text-zinc-900 dark:text-zinc-100">
-              progress_activity
-            </span>
-            <span className="mt-3 text-xs font-bold text-slate-800 dark:text-zinc-200">
-              {label("Đang tải danh sách kho khả dụng...", "Loading available storage units...")}
-            </span>
-          </div>
-        ) : (
-          <div className="space-y-4">
-            {/* Results Pill Count */}
-            <div className="flex items-center justify-between">
-              <div className="g5-unit-count inline-flex items-center gap-2 rounded-xl px-3.5 py-1.5 text-xs font-bold shadow-xs">
-                <span className="material-symbols-outlined text-[16px]">view_carousel</span>
-                <span>{label("Kho khả dụng", "Available Units")}</span>
-                <span className="g5-unit-count-value rounded-full px-2 py-0.5 text-[11px]">
-                  {slides.length}
-                </span>
-              </div>
-            </div>
-
-            {/* Featured unit and thumbnails */}
-            {slides.length === 0 ? (
-              <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
-                <span className="material-symbols-outlined text-[44px] text-slate-300 dark:text-zinc-600">
-                  inventory_2
-                </span>
-                <h3 className="mt-2 text-sm font-bold text-slate-900 dark:text-zinc-100">
-                  {label("Không tìm thấy ô kho phù hợp", "No matching units found")}
-                </h3>
-                <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400">
-                  {label(
-                    "Vui lòng thử chọn cơ sở khác hoặc điều chỉnh từ khóa tìm kiếm.",
-                    "Please try adjusting your facility, category, or search keywords."
-                  )}
-                </p>
-                <button
-                  type="button"
-                  onClick={resetFilters}
-                  className="mt-4 rounded-xl bg-zinc-900 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-zinc-800 transition dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
-                >
-                  {label("Xem tất cả ô kho", "View All Units")}
-                </button>
-              </div>
-            ) : (
-              <div className="rounded-2xl border border-slate-200 bg-gradient-to-b from-white to-slate-50/50 p-2 sm:p-6 shadow-xs dark:border-zinc-800 dark:from-zinc-900 dark:to-zinc-950">
-                <UnitShowcase
-                  slides={slides}
-                  label={label}
-                  bookNowText={label("Đặt thuê ô kho này", "Book this unit now")}
-                  onSelectSlide={(slide) => {
-                    if (slide.unitData) {
-                      handleSelectUnit(slide.unitData);
-                    }
-                  }}
-                />
-              </div>
-            )}
-          </div>
-        )}
-
-      </main>
-
-      <Footer />
-    </div>
-  );
+      </div></button>)}</div>}
+    </Panel> : <section className="booking-benefits"><h2><ShieldCheck />Lưu trữ không lo lắng</h2><p>GoBox hỗ trợ thu gom, lưu trữ và giao trả đồ của bạn.</p><div className="booking-two">{[[Truck, "Thu gom tận nơi", "Chúng tôi đến tận địa chỉ của bạn để lấy đồ."], [Package, "Lấy đồ theo yêu cầu", "Ghé thăm kho hoặc yêu cầu giao đồ khi cần."], [Box, "Vật liệu đóng gói miễn phí", "Thùng lưu trữ được bao gồm trong dịch vụ."], [ShieldCheck, "An toàn & bảo mật", "Bảo quản đồ đạc và giám sát kho 24/7."]].map(([Icon, title, text]) => <div key={title}><Icon /><section><h3>{title}</h3><p>{text}</p></section></div>)}</div><p className="booking-blue">Cứ ngồi thư giãn — chúng tôi sẽ đến lấy và lo liệu mọi thứ!</p></section>)}</BookingServiceReveal>}
+    {step === 1 && <Panel>{sizes.length === 0 && <p role="status">{loading ? "Đang tải kích thước kho…" : "Chưa tải được danh mục kích thước. Vui lòng quay lại và thử lại."}</p>}<div className="booking-space-controls"><label>Thể tích lưu trữ (m³)<input type="number" min="0.1" step="0.1" required value={draft.volume} onChange={(e) => patch({ volume: e.target.value, size: "" })} placeholder="Nhập thể tích" /></label><fieldset><legend>Điều hòa</legend><div className="booking-toggle">{[false, true].map((ac) => <button key={String(ac)} type="button" aria-pressed={draft.ac === ac} className={draft.ac === ac ? "active" : ""} onClick={() => patch({ ac })}>{ac ? "Có" : "Không"}</button>)}</div>{!draft.ac && <p className="booking-saving">Không điều hòa — giá tốt hơn</p>}</fieldset></div><div className="booking-space"><div className="booking-size-grid">{sizes.map((s) => <button type="button" key={s.id} aria-pressed={draft.size === s.id} className={draft.size === s.id ? "is-selected" : ""} onClick={() => patch({ size: s.id, ...(s.volume ? { volume: String(s.volume) } : {}) })}><img src={`/images/booking/${s.id}.svg`} alt="" /><strong>{s.name}</strong>{recommendedSize?.id === s.id && <span className="booking-recommendation"><BadgeCheck size={15} />Đề xuất chọn</span>}<small>{s.area ? `${s.area} m² · ${s.volume} m³` : "Nhập thể tích riêng"}</small></button>)}</div><div className="booking-size-preview"><h2>{previewSize?.name || "Chọn kích thước kho"}</h2>{previewSize ? <img src={`/images/booking/${previewSize.id}.svg`} alt="Minh họa sức chứa ô kho" /> : <Box className="booking-size-placeholder" size={72} aria-hidden="true" />}<p>{previewSize?.description || "Chọn một trong 5 kích thước kho bên cạnh."}</p><strong>{previewSize ? previewSize.volume : draft.volume || "—"} m³</strong><small aria-live="polite">{recommendedSize && !selectedSize ? `Đề xuất chọn ${recommendedSize.name}. Bấm vào thẻ kho để xác nhận.` : Number(draft.volume) > 0 && !previewSize ? "Thể tích vượt sức chứa của kho lớn nhất. Vui lòng liên hệ GoBox để được tư vấn." : ""}</small>{previewSize && <small>Dài × rộng × cao: {previewSize.dimensions}<br />Thể tích hình học; chừa khoảng trống để xếp và lấy đồ.</small>}</div></div></Panel>}
+    {step === 2 && <><div className="booking-summary"><span><Box />{draft.volume} m³ · {draft.ac ? "Có điều hòa" : "Không điều hòa"}</span><span><Truck />{service?.name}{facility ? ` · ${facility.name}` : ""}</span></div><div className="booking-details"><div><Panel title="Thông tin khách hàng" icon={User}><label>Họ và tên *<input required autoComplete="name" value={draft.name} onChange={(e) => patch({ name: e.target.value })} /></label><div className="booking-two"><label>Địa chỉ email *<input required type="email" autoComplete="email" value={draft.email} onChange={(e) => patch({ email: e.target.value })} /></label><label>Số điện thoại *<input required type="tel" pattern="[+0-9 ()\-]{8,20}" autoComplete="tel" value={draft.phone} onChange={(e) => patch({ phone: e.target.value })} /></label></div></Panel><Panel title="Bạn muốn gửi trong bao lâu?" icon={Clock}><div className="booking-duration">{durations.map((duration, i) => <button type="button" key={duration} className={draft.duration === duration ? "active" : ""} aria-pressed={draft.duration === duration} onClick={() => patch({ duration })}>{duration}{i > 2 && <small>Tiết kiệm {[10, 15, 20][i - 3]}%</small>}</button>)}</div><label className="booking-check"><input type="checkbox" checked={draft.duration === "unknown"} onChange={(e) => patch({ duration: e.target.checked ? "unknown" : "1 tháng" })} />Tôi chưa biết</label></Panel></div><Panel title="Chọn ngày gửi hàng" icon={CalendarDays}><Calendar mode="single" required selected={draft.date} onSelect={(date) => patch({ date })} disabled={{ before: today }} startMonth={today} /><fieldset className="booking-times"><legend>Thời gian nào tiện nhất? *</legend>{timeSlots.map((time, i) => <label key={time} className={draft.time === time ? "is-selected" : ""}><input required type="radio" name="time" value={time} checked={draft.time === time} onChange={() => patch({ time })} />Ca {i + 1}: {time}</label>)}</fieldset>{!draft.date && <p className="booking-hint">Vui lòng chọn ngày gửi hàng trên lịch.</p>}<div className="booking-contact"><p>Cần lấy hàng sớm hơn? Liên hệ GoBox để được hỗ trợ sắp xếp.</p><a href="https://zalo.me/0945419867" target="_blank" rel="noreferrer">Chat Zalo ngay ↗</a><a href="tel:0945419867">Gọi 0945 419 867</a></div></Panel></div></>}
+    {step === 3 && <BookingQuote draft={draft} patch={patch} facility={facility} size={selectedSize} quote={quote} shipping={shipping} setShipping={setShipping} promo={promo} setPromo={setPromo} />}
+    {step === 4 && <BookingComplete draft={draft} />}
+    </form>
+  </main>{step < 4 && <div className="booking-bottom"><button type="button" disabled={step === 0} onClick={() => go(step - 1)}>← Quay lại</button><div><small>BƯỚC {step + 1}/{steps.length}</small><strong>{titles[step]}</strong></div><button className={`booking-next ${step === 3 && draft.paymentTiming === "now" ? "quote-pay-button" : ""}`} form="booking-form" type="submit" disabled={step === 3 ? !canConfirm : step >= maxStep}>{step === 3 ? draft.paymentTiming === "cod" ? "Xác nhận đặt chỗ →" : `Thanh toán ${quoteMoney(quote.total)} →` : step === 2 ? "Xem báo giá →" : "Tiếp tục →"}</button></div>}</div>;
 }

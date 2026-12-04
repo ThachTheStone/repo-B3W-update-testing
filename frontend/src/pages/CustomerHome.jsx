@@ -17,7 +17,7 @@ export default function CustomerHome() {
     <div className="g5-home relative flex min-h-screen flex-col text-[#0b1c30]">
       <PageBackground />
       <Header subtitle="Smart Self Storage" />
-      <HomeHero label={label} units={allUnits} facilityCount={locations.length - 1} typeCount={storageTypes.length - 1} />
+      <HomeHero label={label} units={allUnits} facilityCount={locations.length - 1} typeCount={storageTypes.length - 1} formatCurrency={formatCurrency} />
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 space-y-6">
         <HomeSizes label={label} />
         <HomeAbout label={label} />
@@ -25,7 +25,7 @@ export default function CustomerHome() {
         <HomeFacilities label={label} facilities={allFacilities} formatCurrency={formatCurrency} selection={facilitySelection} onSelect={setFacilitySelection} />
         <HomeFaq label={label} facilities={allFacilities} onSelectFacility={(id) => setFacilitySelection({ city: "", selectedId: id })} />
       </main>
-      <Footer />
+      <Footer expanded />
     </div>
   );
 }

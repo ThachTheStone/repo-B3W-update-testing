@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@500;600;700&family=Instrument+Serif:ital@0;1&display=swap");
 @import url("https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0");
 
 @import "tailwindcss";
@@ -869,6 +869,23 @@ html.lenis, html.lenis body { height: auto; }
   --color-zinc-800: #1b3554;
   --color-zinc-900: #0b1f3a;
   --color-zinc-950: #000f22;
+}
+
+/* Design-system tokens from docs/trello.com-DESIGN.md (bg-ds-primary, text-ds-muted, ...).
+   The matching look lives in styles/trello-ui.css. */
+@theme {
+  --font-display: "Inter Tight", "Inter", sans-serif;
+  --color-ds-primary: #0065FF;
+  --color-ds-primary-hover: #0747A6;
+  --color-ds-primary-active: #0052CC;
+  --color-ds-primary-soft: #DEEBFF;
+  --color-ds-navy: #172B4D;
+  --color-ds-ink: #172B4D;
+  --color-ds-muted: #505F79;
+  --color-ds-line: #DCDFE4;
+  --color-ds-hairline: #E3E4F2;
+  --color-ds-sunken: #F7F8F9;
+  --color-ds-list: #F1F2F4;
 }
 :root {
   --g5-bg: #f3f9fe;

@@ -2,10 +2,6 @@ import { appUrl } from "../config/portals";
 import aboutWarehouse from "../assets/gobox-about-warehouse.png";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import ShelfIllustration from "./ShelfIllustration";
-import HeroDelivery from "./HeroDelivery";
-import heroDay from "../assets/hero-scene-day.svg";
-import heroNight from "../assets/hero-scene.svg";
 import { getStorageUnitPhoto } from "../constants/assets";
 
 // Presentational sections of the home page. `label(vi, en)` picks the language.
@@ -20,52 +16,100 @@ function SectionHeading({ eyebrow, title, text }) {
   );
 }
 
-export function HomeHero({ label, units, facilityCount, typeCount }) {
+// Hero: navy diagonal panel over the warehouse photo, then a price line and three facts.
+// Same copy, links and live numbers as before; only the layout and look changed
+// (design canvas artboard "06 · Trang chủ GoBox", styles in styles/trello-ui.css).
+export function HomeHero({ label, units, facilityCount, typeCount, formatCurrency }) {
   const areas = units.map((u) => Number(u.areaM2)).filter((n) => n > 0);
   const min = Math.min(...areas);
   const max = Math.max(...areas);
+  const prices = units.map((u) => Number(u.rentPrice)).filter((n) => n > 0);
+  const minPrice = prices.length ? Math.min(...prices) : null;
+  const money = (v) => (formatCurrency ? formatCurrency(v) : new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(v));
+  const facts = [
+    areas.length > 0 && [`${min === max ? min : `${min}–${max}`} m²`, label("Diện tích ô kho sẵn sàng cho thuê", "Unit sizes ready to rent")],
+    facilityCount > 0 && [facilityCount, label("Cơ sở còn chỗ trống", "Facilities with space")],
+    typeCount > 0 && [typeCount, label("Loại kho đang mở đặt chỗ", "Unit types open for booking")],
+  ].filter(Boolean);
+
   return (
-    <section className="g5-hero">
-      <div className="g5-scene">
-        <span className="g5-wordmark" aria-hidden="true">GOBOX</span>
-        <img className="g5-scene-art g5-day" src={heroDay} alt="" />
-        <img className="g5-scene-art g5-night" src={heroNight} alt="" />
-        <HeroDelivery />
-        <div className="g5-hero-links">
-          <Link to={appUrl("/login")} className="g5-cta">{label("Xem kho còn trống", "See available units")}</Link>
-          <a href="#sizes" className="g5-cta g5-cta-light">{label("Dịch vụ lưu kho", "Storage services")}</a>
-        </div>
-      </div>
-      <div className="g5-intro">
-        <div className="g5-intro-inner">
-          <div>
-            <p className="g5-eyebrow">{label("Đặt kho trực tuyến", "Book storage online")}</p>
-            <h1>
-              {label("Thuê kho dễ dàng,", "Easy to rent,")} <span>{label("quản lý chủ động", "simple to manage")}</span>
+    <>
+      <section className="ds-hero" aria-label="GoBox">
+        <img
+          className="ds-hero-photo"
+          src={aboutWarehouse}
+          alt={label("Kho GoBox Self Storage với cửa cuốn mở và xe tải đang nhận hàng", "GoBox Self Storage warehouse with an open shutter and a delivery truck")}
+        />
+        <div className="ds-hero-panel" aria-hidden="true" />
+        <div className="ds-hero-stripe" aria-hidden="true" />
+        <div className="ds-hero-inner">
+          <div className="flex max-w-[560px] flex-col gap-6 text-white">
+            <p className="flex items-center gap-2.5 text-[12px] font-medium uppercase text-[#B3D4FF]">
+              <span className="h-0.5 w-6 bg-ds-primary" aria-hidden="true" />
+              {label("Dịch vụ kho tự quản", "Self storage service")}
+            </p>
+            <h1 className="font-display text-[34px] font-medium leading-[1.12] text-white sm:text-[42px] lg:text-[46px]">
+              {label("Không gian lưu trữ riêng,", "Your own storage space,")} <span className="block text-[#85B8FF]">{label("quản lý trọn vẹn trực tuyến", "managed entirely online")}</span>
             </h1>
-            <p className="g5-intro-text">
+            <p className="text-[18px] leading-relaxed text-[#DFE1E6] sm:text-[20px]">
               {label(
-                "Xem kho trống, đặt chỗ, thanh toán và quản lý hợp đồng trên một trang.",
-                "See available units, book, pay and manage your contracts in one place."
+                "Chọn ô kho phù hợp, đặt chỗ và thanh toán trong vài phút. Theo dõi hợp đồng, hóa đơn và mã PIN ra vào trên cùng một tài khoản.",
+                "Choose the right unit, book and pay in minutes. Track contracts, invoices and your entry PIN from one account."
               )}
             </p>
-            <ul className="g5-chips">
-              {areas.length > 0 && (
-                <li><strong>{min === max ? min : `${min}–${max}`} m²</strong> {label("đang còn trống", "available now")}</li>
-              )}
-              {facilityCount > 0 && <li><strong>{facilityCount}</strong> {label("cơ sở còn chỗ", "facilities with space")}</li>}
-              {typeCount > 0 && <li><strong>{typeCount}</strong> {label("loại kho còn trống", "unit types available")}</li>}
-            </ul>
-            <Link to={appUrl("/login")} className="g5-cta">
-              {label("Đặt kho ngay", "Book now")} <span aria-hidden="true">→</span>
-            </Link>
+            <div className="flex flex-wrap gap-3">
+              <Link
+                to={appUrl("/login")}
+                className="inline-flex h-[52px] items-center rounded-[6px] border border-ds-primary bg-ds-primary px-6 text-[16px] font-medium text-white transition hover:border-ds-primary-hover hover:bg-ds-primary-hover"
+              >
+                {label("Tìm ô kho trống", "Find a free unit")}
+              </Link>
+              <a
+                href="#sizes"
+                className="inline-flex h-[52px] items-center rounded-[6px] border-[1.5px] border-white px-6 text-[16px] font-medium text-white transition hover:bg-white hover:text-ds-navy"
+              >
+                {label("Khám phá dịch vụ", "Explore services")}
+              </a>
+            </div>
           </div>
-          <ShelfIllustration
-            title={label("Kệ thùng hàng với hai nhân viên kiểm và chuyển hàng", "Storage rack with two workers checking and moving boxes")}
-          />
+        </div>
+      </section>
+
+      <div className="border-b border-ds-hairline dark:border-zinc-800">
+        <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-4 px-6 py-5">
+          <p className="text-[18px] leading-relaxed text-ds-ink dark:text-zinc-100">
+            {minPrice != null && (
+              <>
+                {label("Giá thuê từ ", "Rent from ")}
+                <strong>{money(minPrice)}/{label("tháng", "month")}</strong>{label(", niêm yết rõ theo từng ô kho. ", ", priced per unit. ")}
+              </>
+            )}
+            {label("Tham khảo ", "See our ")}
+            <a href="#sizes" className="font-bold text-ds-primary-active hover:underline dark:text-[#85B8FF]">
+              {label("bảng dịch vụ", "services")}
+            </a>
+            .
+          </p>
+          <Link
+            to={appUrl("/login")}
+            className="inline-flex h-11 items-center gap-2.5 rounded-[6px] bg-ds-primary px-5 text-[15px] font-medium text-white transition hover:bg-ds-primary-hover"
+          >
+            {label("Đặt kho ngay", "Book now")} <span aria-hidden="true">→</span>
+          </Link>
         </div>
       </div>
-    </section>
+
+      {facts.length > 0 && (
+        <section aria-label={label("Điểm chính", "Key facts")} className="mx-auto grid w-full max-w-[1280px] grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-5 px-6 pb-4 pt-10">
+          {facts.map(([big, small]) => (
+            <div key={small} className="flex flex-col gap-1.5 rounded-[6px] bg-ds-list p-6 dark:bg-zinc-900">
+              <span className="font-display text-[32px] font-bold text-ds-primary dark:text-[#579DFF]">{big}</span>
+              <span className="text-[15px] text-ds-muted dark:text-zinc-400">{small}</span>
+            </div>
+          ))}
+        </section>
+      )}
+    </>
   );
 }
 
@@ -76,18 +120,18 @@ export function HomeAbout({ label }) {
         <img src={aboutWarehouse} alt={label("Minh họa kho GoBox - Self Storage và xe vận chuyển", "Illustration of the GoBox - Self Storage warehouse and delivery truck")} loading="lazy" width="1448" height="1086" />
       </figure>
       <div className="g5-about-copy">
-        <h2 id="g5-about-title" className="g5-section-title">{label("Về GoBox - Self Storage", "About GoBox - Self Storage")}</h2>
+        <h2 id="g5-about-title" className="g5-section-title">{label("Về GoBox", "About GoBox")}</h2>
         <p>{label(
-          "GoBox - Self Storage được khởi nguồn từ một nhóm sinh viên trẻ có chung niềm đam mê học hỏi và khám phá lĩnh vực lưu trữ. Với tinh thần dám nghĩ, dám làm, chúng tôi dành trọn tâm huyết để phát triển một giải pháp lưu kho linh hoạt, gần gũi và thuận tiện hơn cho mọi người.",
-          "GoBox - Self Storage began with a group of young students who share a passion for learning and exploring the storage industry. With curiosity and a hands-on spirit, we are dedicated to developing a flexible, approachable and convenient storage solution."
+          "GoBox Self Storage cung cấp dịch vụ kho tự quản cho cá nhân, gia đình và doanh nghiệp. Mỗi khách hàng sở hữu một không gian riêng, ra vào bằng mã PIN cá nhân và quản lý toàn bộ hợp đồng trên nền tảng trực tuyến.",
+          "GoBox Self Storage provides self storage for individuals, families and businesses. Every customer gets a private space, enters with a personal PIN and manages their whole contract online."
         )}</p>
         <p>{label(
-          "Từ những ý tưởng đầu tiên đến từng tính năng của hệ thống, cả nhóm cùng nghiên cứu, thử nghiệm và lắng nghe phản hồi để từng bước hoàn thiện GoBox. Chúng tôi mong muốn kết nối kiến thức công nghệ với nhu cầu thực tế, giúp cá nhân, gia đình và doanh nghiệp tìm được không gian lưu trữ phù hợp, dễ dàng theo dõi và chủ động quản lý đồ dùng của mình.",
-          "From our first ideas to each feature of the platform, we research, experiment and listen to feedback to improve GoBox step by step. We aim to connect technology with practical needs, helping individuals, families and businesses find suitable storage and manage their belongings with greater ease and control."
+          "Được phát triển bởi một đội ngũ trẻ, GoBox số hóa toàn bộ quy trình thuê kho: tìm ô trống, đặt chỗ, thanh toán, gia hạn và trả kho đều thực hiện trực tuyến, không cần thủ tục giấy tờ tại quầy.",
+          "Built by a young team, GoBox puts the whole rental process online: finding a free unit, booking, paying, renewing and moving out, with no paperwork at the counter."
         )}</p>
         <p>{label(
-          "Thấu hiểu xu hướng thị trường và nhu cầu khách hàng, GoBox lấy chữ tín làm nền tảng, chuẩn hóa đồng bộ từ hạ tầng, quy trình đến đội ngũ vận hành. Đồng thời đẩy mạnh ứng dụng công nghệ và AI nhằm nâng cao hiệu quả quản lý và tối ưu vận hành.",
-          "Understanding market trends and customer needs, GoBox places trust at its foundation, standardizing infrastructure, processes and operations teams. At the same time, we advance the use of technology and AI to improve management efficiency and optimize operations."
+          "Chúng tôi đặt minh bạch và an toàn lên hàng đầu: giá niêm yết theo từng ô kho, hạ tầng và quy trình vận hành được chuẩn hóa đồng bộ giữa các cơ sở, cùng đội ngũ hỗ trợ khách hàng trong suốt thời gian thuê.",
+          "We put transparency and safety first: prices listed per unit, infrastructure and operations standardised across facilities, and a support team throughout your rental."
         )}</p>
       </div>
     </section>
@@ -109,20 +153,20 @@ export function HomeSizes({ label }) {
     };
   }, [selectedCode]);
   const sizes = [
-    ["mini", "MINI-DRY", "1 m²", label("Tủ mini", "Mini locker"), label("Lựa chọn lý tưởng cho cá nhân, linh hoạt trong việc lưu trữ đồ dùng cá nhân.", "An ideal choice for individuals, with flexible storage for personal belongings.")],
-    ["small", "S-DRY", "3 m²", label("Kho nhỏ", "Small"), label("Chuyên dụng cho bảo quản thực phẩm, đồ gia dụng.", "Designed for storing food and household items.")],
-    ["medium", "M-DRY", "6 m²", label("Kho vừa", "Medium"), label("Lý tưởng và tiện lợi cho việc để hàng tồn kho, các thiết bị, nội thất căn hộ...", "Ideal and convenient for inventory, equipment and apartment furniture.")],
-    ["large", "L-WARM", "10 m²", label("Kho lớn", "Large"), label("Tiện lợi cho các loại đồ gỗ, thiết bị dân dụng cỡ lớn.", "Convenient for wooden furniture and large household equipment.")],
-    ["xlarge", "XL-CLIMATE", "16 m²", label("Kho cỡ đại", "Extra large"), label("Chuyên dụng cho hàng hóa kinh doanh của doanh nghiệp.", "Designed for business goods and commercial inventory.")],
+    ["mini", "MINI-DRY", "1 m²", label("Tủ lưu trữ cá nhân", "Personal locker"), label("Lựa chọn lý tưởng cho cá nhân, linh hoạt trong việc lưu trữ đồ dùng cá nhân.", "An ideal choice for individuals, with flexible storage for personal belongings.")],
+    ["small", "S-DRY", "3 m²", label("Kho tiêu chuẩn S", "Standard S"), label("Chuyên dụng cho bảo quản thực phẩm, đồ gia dụng.", "Designed for storing food and household items.")],
+    ["medium", "M-DRY", "6 m²", label("Kho tiêu chuẩn M", "Standard M"), label("Lý tưởng và tiện lợi cho việc để hàng tồn kho, các thiết bị, nội thất căn hộ...", "Ideal and convenient for inventory, equipment and apartment furniture.")],
+    ["large", "L-WARM", "10 m²", label("Kho tiêu chuẩn L", "Standard L"), label("Tiện lợi cho các loại đồ gỗ, thiết bị dân dụng cỡ lớn.", "Convenient for wooden furniture and large household equipment.")],
+    ["xlarge", "XL-CLIMATE", "16 m²", label("Kho doanh nghiệp XL", "Business XL"), label("Chuyên dụng cho hàng hóa kinh doanh của doanh nghiệp.", "Designed for business goods and commercial inventory.")],
   ];
   const selected = sizes.find((item) => item[1] === selectedCode);
   return (
     <section id="sizes">
       <SectionHeading
-        title={label("Dịch vụ lưu kho chuyên nghiệp", "Professional storage services")}
+        title={label("Dịch vụ lưu trữ", "Storage services")}
         text={label(
-          "Chúng tôi sở hữu mô hình lưu trữ đa dạng, bảo đảm đáp ứng mọi trải nghiệm của quý khách",
-          "Our diverse storage options are designed to meet all your storage needs."
+          "Năm quy mô ô kho, từ tủ cá nhân 1 m² đến kho 16 m² cho doanh nghiệp, đáp ứng nhu cầu lưu trữ ngắn hạn lẫn dài hạn.",
+          "Five unit sizes, from a 1 m² personal locker to a 16 m² business unit, for short and long-term storage."
         )}
       />
       <div className="g5-sizes">
@@ -161,7 +205,7 @@ export function HomeSizes({ label }) {
             </div>
             <div className="g5-service-copy">
               <button type="button" className="g5-service-close" onClick={() => setSelectedCode(null)} aria-label={label("Đóng", "Close")} autoFocus>×</button>
-              <p className="g5-service-kicker">{label("Dịch vụ lưu kho", "Storage services")}</p>
+              <p className="g5-service-kicker">{label("Dịch vụ lưu trữ", "Storage services")}</p>
               <h2 id="service-dialog-title">{selected[3]}</h2>
               <dl className="g5-service-spec">
                 <dt>{label("Diện tích", "Floor area")}</dt>
@@ -226,7 +270,7 @@ export function HomeFacilities({ label, facilities, formatCurrency, selection, o
   if (!facilities.length) return null;
   return (
     <section id="locations" className="g5-network">
-      <SectionHeading title={label("Hệ thống kho toàn quốc", "Our nationwide storage network")} />
+      <SectionHeading title={label("Hệ thống kho GoBox", "GoBox facilities")} />
       <div className="g5-network-layout">
         <div>
           <div className="g5-network-tabs" role="group" aria-label={label("Lọc theo thành phố", "Filter by city")}>
@@ -252,7 +296,7 @@ export function HomeFacilities({ label, facilities, formatCurrency, selection, o
             ))}
           </div>
           {amenities.length > 0 && <div className="g5-network-amenities" aria-live="polite">
-            <h3>{label("Hạ tầng đồng bộ đi kèm:", "Included facilities & services:")}</h3>
+            <h3>{label("Tiện ích tại cơ sở", "On-site amenities")}</h3>
             <p>{selected.name}</p>
             <ul>
               {amenities.map(([vi, en]) => <li key={vi}>
@@ -291,11 +335,11 @@ export function HomeFacilities({ label, facilities, formatCurrency, selection, o
 
 export function HomeFaq({ label, facilities, onSelectFacility }) {
   const items = [
-    [label("GoBox cung cấp các dịch vụ lưu trữ nào?", "What storage services does GoBox offer?"),
+    [label("GoBox cung cấp những dịch vụ lưu trữ nào?", "What storage services does GoBox offer?"),
       <p>{label("GoBox cung cấp dịch vụ thuê ô kho tự quản với nhiều diện tích và loại kho phù hợp cho đồ dùng cá nhân, nội thất, hồ sơ và hàng hóa kinh doanh. Bạn có thể xem kho còn trống, chọn cơ sở và thời gian thuê, đặt kho, thanh toán và theo dõi hợp đồng trực tuyến. Các lựa chọn bảo quản được hiển thị theo loại kho đang có tại từng cơ sở.", "GoBox offers self-storage units in different sizes and types for personal belongings, furniture, documents and business inventory. Browse availability, choose a location and rental period, book, pay and manage your contract online. Preservation options depend on the unit types available at each facility.")}</p>],
-    [label("Các cơ sở của GoBox nằm ở đâu và làm thế nào để tôi có thể truy cập đồ đạc của mình?", "Where are GoBox facilities and how can I access my belongings?"),
+    [label("Cơ sở GoBox ở đâu và tôi ra vào kho như thế nào?", "Where are GoBox facilities and how do I access my unit?"),
       <>
-        <p>{label("Bạn có thể xem địa chỉ và bản đồ của từng cơ sở bên dưới. Nhấn vào tên kho để chuyển đến vị trí tương ứng trong mục Hệ thống kho toàn quốc.", "Find each facility's address and map below. Select a location to view it in our storage network section.")}</p>
+        <p>{label("Bạn có thể xem địa chỉ và bản đồ của từng cơ sở bên dưới. Nhấn vào tên kho để chuyển đến vị trí tương ứng trong mục Hệ thống kho GoBox.", "Find each facility's address and map below. Select a location to view it in our storage network section.")}</p>
         <div className="g5-faq-locations">
           {facilities.map((facility) => <a key={facility.id} href="#locations" onClick={() => onSelectFacility(facility.id)}>
             <span className="material-symbols-outlined" aria-hidden="true">location_on</span>
@@ -304,11 +348,11 @@ export function HomeFaq({ label, facilities, onSelectFacility }) {
         </div>
         <p>{label("Sau khi hoàn tất thanh toán và thủ tục nhận kho tại cơ sở, bạn sử dụng mã PIN cá nhân trong mục Mã PIN mở kho để truy cập ô kho theo quyền truy cập và thời hạn hợp đồng của mình.", "After payment and check-in at the facility, use your personal PIN from the PIN Code page to access your unit according to your access permissions and contract period.")}</p>
       </>],
-    [label("GoBox cung cấp các tính năng bảo mật nào để bảo vệ đồ đạc được lưu trữ?", "What security features does GoBox provide?"),
+    [label("Đồ đạc của tôi được bảo vệ ra sao?", "How are my belongings protected?"),
       <p>{label("Mỗi hợp đồng sử dụng mã PIN cá nhân để kiểm soát quyền truy cập ô kho. Bạn có thể quản lý và đổi mã PIN trên hệ thống; mã PIN được bảo vệ khi lưu trữ. Chức năng đổi PIN kiểm tra mã hiện tại, từ chối mã quá đơn giản và tạm khóa thao tác khi nhập sai quá nhiều lần. Hãy giữ kín mã PIN và liên hệ hỗ trợ ngay khi nghi ngờ mã bị lộ.", "Personal PINs control unit access for each contract. You can manage and change your PIN online, and PIN data is protected in storage. PIN changes verify your current code, reject overly simple codes and temporarily lock the operation after too many failed attempts. Keep your PIN private and contact support if you suspect it has been exposed.")}</p>],
-    [label("Các phương thức thanh toán nào được chấp nhận, và có yêu cầu đặt cọc không?", "Which payment methods are accepted, and is a deposit required?"),
+    [label("GoBox hỗ trợ hình thức thanh toán nào? Có cần đặt cọc không?", "Which payment methods are accepted? Is a deposit required?"),
       <p>{label("Hiện tại, GoBox hỗ trợ chuyển khoản ngân hàng qua mã QR trên trang thanh toán, được đối soát qua SePay. Vui lòng chuyển đúng số tiền và nội dung hiển thị để hệ thống ghi nhận. Tiền cọc được tính theo bảng giá của cơ sở và loại kho bạn chọn, hiển thị trước khi xác nhận đặt kho. Khoản thanh toán đầu tiên gồm tiền thuê tháng đầu, tiền cọc, phí đặt kho và thuế áp dụng, sau khi trừ ưu đãi nếu có.", "GoBox currently supports bank transfers using the QR code on the payment page, reconciled through SePay. Use the exact amount and payment reference shown. The deposit is determined by the selected facility and unit type and is displayed before you confirm your booking. The initial payment includes the first month's rent, deposit, booking fee and applicable tax, less any eligible discount.")}</p>],
-    [label("Nếu tôi gặp các vấn đề khác thì như thế nào?", "What if I need help with something else?"),
+    [label("Tôi cần hỗ trợ thêm thì liên hệ ở đâu?", "Where can I get more help?"),
       <p>{label("Bạn có thể gửi yêu cầu tại mục Hỗ trợ trên website hoặc liên hệ đội ngũ GoBox qua email ", "Submit a request on the Support page or contact GoBox at ")}
         <a href="mailto:hotrogobox@gmail.com">hotrogobox@gmail.com</a>
         {label(" hoặc số điện thoại ", " or call ")}<a href="tel:0945419867">0945419867</a>.
@@ -316,7 +360,7 @@ export function HomeFaq({ label, facilities, onSelectFacility }) {
   ];
   return (
     <section id="faq" className="g5-faq-section">
-      <SectionHeading title={label("Câu hỏi thường gặp", "Frequently asked questions")} />
+      <SectionHeading title={label("Hỏi đáp", "FAQ")} />
       <div className="g5-faq">
         {items.map(([q, a]) => (
           <details key={q}><summary><span>{q}</span><span className="g5-faq-toggle" aria-hidden="true" /></summary><div className="g5-faq-answer">{a}</div></details>

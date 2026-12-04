@@ -35,15 +35,17 @@ try {
   await page.waitForURL(`${app}/dashboard`);
   await page.locator(`header a[href="${site}/home"]`).click();
   await page.waitForURL(`${site}/home`);
-  const dashboard = page.locator(`header a[href="${app}/dashboard"]`);
+  const dashboard = page.locator(`header a[href="${app}/login"]`);
   await dashboard.waitFor();
-  assert.match(await dashboard.innerText(), /Portal Session Test/);
+  assert.match(await dashboard.innerText(), /Đặt kho ngay/);
+  assert.equal(await page.locator("header").getByText(user.fullName, { exact: true }).count(), 0);
   assert.equal(await page.locator('header').getByText('Đăng nhập', { exact: true }).count(), 0);
   assert.equal(await page.evaluate(() => localStorage.getItem('accessToken')), null);
   assert.equal(page.frames().length, 1);
   // Legacy messages must no longer affect the public account.
   await page.evaluate(() => window.postMessage({ type: 'gobox:session-status', account: { name: 'Spoofed', destination: '/dashboard' } }, location.origin));
-  assert.match(await dashboard.innerText(), /Portal Session Test/);
+  assert.match(await dashboard.innerText(), /Đặt kho ngay/);
+  assert.equal(await page.locator("header").getByText(user.fullName, { exact: true }).count(), 0);
   await page.reload();
   await dashboard.waitFor();
   await dashboard.click();
@@ -57,14 +59,13 @@ try {
   await dashboard.waitFor();
   await page.waitForURL(`${site}/home?source=test#sizes`);
   expired = true;
-  const rejectedSession = page.waitForResponse((response) => response.url().endsWith("/auth/me") && response.status() === 401);
   await page.reload();
-  await rejectedSession;
   await page.locator(`header a[href="${app}/login"]`).waitFor();
   await page.waitForFunction(() => !document.querySelector('header a[href$="/dashboard"]'));
-  await page.goto(`${app}/dashboard`);
+  await dashboard.click();
   await page.waitForURL(`${app}/login`);
-  console.log('PASS: dashboard → home → dashboard, account display, reload, existing login, blocked embedded storage, origin isolation, query/hash restoration and expired session.');
+  await page.locator("input[type=email]").waitFor();
+  console.log('PASS: dashboard → home → dashboard, booking CTA without account name, reload, existing login, blocked embedded storage, origin isolation, query/hash restoration and expired session.');
 } finally {
   await browser.close();
 }

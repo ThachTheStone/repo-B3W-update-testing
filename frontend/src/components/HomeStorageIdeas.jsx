@@ -8,10 +8,10 @@ import inventory from "../assets/storage-items/inventory.jpg";
 const items = [
   [furniture, "Nội thất & đồ gia dụng", "Furniture & household items"],
   [luggage, "Hành lý & đồ cá nhân", "Luggage & personal belongings"],
-  [documents, "Sách & hồ sơ", "Books & documents"],
-  [clothing, "Quần áo theo mùa", "Seasonal clothing"],
-  [bicycle, "Đồ thể thao & sở thích", "Sports & hobby equipment"],
-  [inventory, "Hàng hóa kinh doanh", "Business inventory"],
+  [documents, "Hồ sơ & tài liệu", "Files & documents"],
+  [clothing, "Trang phục theo mùa", "Seasonal clothing"],
+  [bicycle, "Thiết bị thể thao & giải trí", "Sports & leisure equipment"],
+  [inventory, "Hàng tồn kho doanh nghiệp", "Business stock"],
 ];
 
 export default function HomeStorageIdeas({ label }) {
@@ -19,10 +19,10 @@ export default function HomeStorageIdeas({ label }) {
     <section id="storage-ideas" className="g5-storage-ideas" aria-labelledby="storage-ideas-title">
       <div className="g5-storage-ideas-heading">
         <div>
-          <h2 id="storage-ideas-title" className="g5-section-title">{label("Tôi có thể lưu trữ những vật dụng gì?", "What can I store?")}</h2>
+          <h2 id="storage-ideas-title" className="g5-section-title">{label("Giải pháp lưu trữ", "Storage solutions")}</h2>
           <p className="g5-storage-ideas-intro">{label(
-            "Thêm chỗ cho cuộc sống của bạn. Từ đồ dùng cá nhân, nội thất đến hồ sơ và hàng hóa, GoBox giúp bạn tìm không gian lưu trữ phù hợp với từng nhu cầu.",
-            "Make room for your life. From personal belongings and furniture to documents and inventory, GoBox helps you find storage that fits your needs."
+            "Giải phóng không gian sống và làm việc. GoBox phù hợp cho đồ dùng cá nhân, nội thất, hồ sơ và hàng hóa kinh doanh, với quy mô ô kho linh hoạt theo từng nhu cầu.",
+            "Free up space at home and at work. GoBox suits personal belongings, furniture, documents and business stock, with unit sizes for every need."
           )}</p>
         </div>
       </div>
