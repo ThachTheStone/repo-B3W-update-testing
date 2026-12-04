@@ -10,7 +10,7 @@ const configuredApiBaseUrl = (import.meta.env.VITE_API_URL || "").trim();
 
 export const appConfig = Object.freeze({
   api: Object.freeze({
-    baseUrl: configuredApiBaseUrl || defaultApiBaseUrl,
+    baseUrl: import.meta.env.DEV ? "/api" : configuredApiBaseUrl || defaultApiBaseUrl,
     timeoutMs: Number.isFinite(rawTimeout) && rawTimeout > 0 ? rawTimeout : 30000,
   }),
   app: Object.freeze({

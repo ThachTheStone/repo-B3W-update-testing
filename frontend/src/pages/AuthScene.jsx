@@ -1,3 +1,4 @@
+import { siteUrl } from "../config/portals";
 import BrandLogo from "../components/BrandLogo";
 import { useRef, useEffect, useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
@@ -244,7 +245,7 @@ export default function AuthScene() {
       {/* Header */}
       <header className="relative z-10 flex-shrink-0 h-[64px] sm:h-[68px] border-b border-zinc-200/80 dark:border-zinc-800 bg-white/85 dark:bg-zinc-900/85 backdrop-blur-md select-none">
         <div className="mx-auto flex h-full max-w-[1100px] items-center justify-between px-4 lg:px-6">
-          <Link to="/home" className="flex items-center gap-3 transition hover:opacity-90">
+          <Link to={siteUrl()} className="flex items-center gap-3 transition hover:opacity-90">
             <BrandLogo />
           </Link>
           <div className="flex items-center gap-2">

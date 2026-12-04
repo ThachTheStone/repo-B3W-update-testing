@@ -1,3 +1,4 @@
+import { appUrl } from "../config/portals";
 import aboutWarehouse from "../assets/gobox-about-warehouse.png";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -31,7 +32,7 @@ export function HomeHero({ label, units, facilityCount, typeCount }) {
         <img className="g5-scene-art g5-night" src={heroNight} alt="" />
         <HeroDelivery />
         <div className="g5-hero-links">
-          <Link to="/unknown-storage" className="g5-cta">{label("Xem kho còn trống", "See available units")}</Link>
+          <Link to={appUrl("/login")} className="g5-cta">{label("Xem kho còn trống", "See available units")}</Link>
           <a href="#sizes" className="g5-cta g5-cta-light">{label("Dịch vụ lưu kho", "Storage services")}</a>
         </div>
       </div>
@@ -55,7 +56,7 @@ export function HomeHero({ label, units, facilityCount, typeCount }) {
               {facilityCount > 0 && <li><strong>{facilityCount}</strong> {label("cơ sở còn chỗ", "facilities with space")}</li>}
               {typeCount > 0 && <li><strong>{typeCount}</strong> {label("loại kho còn trống", "unit types available")}</li>}
             </ul>
-            <Link to="/unknown-storage" className="g5-cta">
+            <Link to={appUrl("/login")} className="g5-cta">
               {label("Đặt kho ngay", "Book now")} <span aria-hidden="true">→</span>
             </Link>
           </div>

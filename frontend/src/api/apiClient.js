@@ -62,7 +62,8 @@ apiClient.interceptors.response.use(
         localStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
         if (
           !window.location.pathname.includes("/login") &&
-          !window.location.pathname.includes("/register")
+          !window.location.pathname.includes("/register") &&
+          window.location.pathname !== "/session-status"
         ) {
           window.location.href = "/login?sessionExpired=true";
         }

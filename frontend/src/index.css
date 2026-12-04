@@ -916,7 +916,6 @@ html.dark header, html.dark footer, header, footer { background: var(--g5-surfac
 .g5-home input::placeholder, .dark .g5-home input::placeholder { color: var(--g5-muted) !important; opacity: 1; }
 @media (max-width: 1023px) {
  .g5-header > div:first-child { height: auto; min-height: 64px; flex-wrap: wrap; gap: .65rem; padding-top: .7rem; padding-bottom: .7rem; }
- .g5-header nav { display: flex; order: 3; width: 100%; justify-content: center; flex-wrap: wrap; }
 }
 @media (max-width: 480px) {
  .g5-header > div:first-child { justify-content: center; }

@@ -5,9 +5,12 @@ import CustomerLayouts from "../layouts/CustomerLayouts";
 import StaffLayouts from "../layouts/StaffLayouts";
 import AdminLayouts from "../layouts/AdminLayouts";
 import RequireAuth from "../components/RequireAuth";
-import { STAFF_ROLES, MANAGER_ROLES, ADMIN_ROLES, CUSTOMER_ROLES, getDefaultRouteForUser } from "../constants/roles";
+import { STAFF_ROLES, MANAGER_ROLES, ADMIN_ROLES, CUSTOMER_ROLES } from "../constants/roles";
 import { useLanguage } from "../context/LanguageContext";
+import PortalSessionStatus from "../components/PortalSessionStatus";
 import { useAuth } from "../hooks/useAuth";
+import { getDefaultRouteForUser } from "../constants/roles";
+import { portals } from "../config/portals";
 
 // Eagerly loaded critical guest routes for instant response
 import CustomerHome from "../pages/CustomerHome";
@@ -68,42 +71,43 @@ function RouteSuspenseFallback() {
   );
 }
 
-// Nhân viên/Quản lý/Admin đã đăng nhập không xem giao diện khách hàng ở "/home";
-// tự động điều hướng về đúng dashboard theo role. Khách/Customer vẫn thấy Home bình thường.
-function RoleAwareHome() {
+function GuestAuth() {
   const { user, loading } = useAuth();
+  const location = useLocation();
   if (loading) return <RouteSuspenseFallback />;
   if (user) {
-    const dest = getDefaultRouteForUser(user);
-    if (dest !== "/home") {
-      return <Navigate to={dest} replace />;
-    }
+    const destination = getDefaultRouteForUser(user);
+    const from = location.state?.from;
+    return <Navigate to={destination === "/dashboard" && from ? from : destination} replace />;
   }
-  return <CustomerHome />;
+  return <AuthScene />;
 }
 
 // Central route table: public guest exploration (/home) plus protected routes.
 function AppRoutes() {
   const location = useLocation();
 
+  if (location.pathname === "/session-status") return <PortalSessionStatus />;
+
   return (
     <PageTransition>
       <Suspense fallback={<RouteSuspenseFallback />}>
         <Routes location={location} key={location.pathname}>
           {/* Default route opens Home page directly for guest exploration */}
-          <Route path="/" element={<Navigate to="/home" replace />} />
-          <Route path="/login" element={<AuthScene />} />
-          <Route path="/register" element={<AuthScene />} />
+          <Route path="/" element={<Navigate to={window.location.origin === portals.app ? "/dashboard" : "/home"} replace />} />
+          <Route path="/login" element={<GuestAuth />} />
+          <Route path="/register" element={<GuestAuth />} />
 
           {/* Public customer browsing */}
           <Route element={<CustomerLayouts />}>
-            <Route path="/home" element={<RoleAwareHome />} />
-            <Route path="/unknown-storage" element={<CustomerStorageBooking />} />
+            <Route path="/home" element={<CustomerHome />} />
             <Route path="/storage-detail" element={<CustomerStorageDetail />} />
             <Route path="/support" element={<CustomerSupport />} />
 
             {/* Protected routes: require login (all roles: Customer, Staff, Manager, Admin) */}
             <Route element={<RequireAuth />}>
+              <Route path="/dashboard" element={<CustomerStorageBooking />} />
+              <Route path="/unknown-storage" element={<CustomerStorageBooking />} />
               <Route path="/profile" element={<Profile />} />
               <Route path="/my-units" element={<CustomerMyUnits />} />
               <Route path="/my-storages" element={<Navigate to="/my-units" replace />} />
@@ -174,7 +178,7 @@ function AppRoutes() {
           </Route>
 
           {/* Catch-all fallback */}
-          <Route path="*" element={<Navigate to="/home" replace />} />
+          <Route path="*" element={<Navigate to={window.location.origin === portals.app ? "/dashboard" : "/home"} replace />} />
         </Routes>
       </Suspense>
     </PageTransition>
