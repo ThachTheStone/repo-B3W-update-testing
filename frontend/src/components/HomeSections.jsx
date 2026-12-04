@@ -13,7 +13,7 @@ function SectionHeading({ eyebrow, title, text }) {
   return (
     <div className="g5-section-heading">
       {eyebrow && <p className="g5-eyebrow">{eyebrow}</p>}
-      <h2>{title}</h2>
+      <h2 className="g5-section-title">{title}</h2>
       {text && <p>{text}</p>}
     </div>
   );
@@ -68,31 +68,6 @@ export function HomeHero({ label, units, facilityCount, typeCount }) {
   );
 }
 
-export function HomeReasons({ label }) {
-  const items = [
-    ["lock", label("Mở khóa bằng mã PIN riêng", "Your own PIN access"), label("Không cần chìa khóa, truy cập 24/7.", "No keys needed, access 24/7.")],
-    ["device_thermostat", label("Nhiều chế độ bảo quản", "Specialised preservation"), label("Kho khô, kho lạnh, kho ấm và kho điều hòa.", "Dry, cold, warm and climate-controlled.")],
-    ["event_available", label("Thuê linh hoạt theo tháng", "Flexible monthly rental"), label("Chọn số tháng và ngày bắt đầu phù hợp.", "Choose your months and start date.")],
-    ["support_agent", label("Hỗ trợ trực tuyến", "Online support"), label("Gửi yêu cầu và theo dõi xử lý ngay trên web.", "Send and track requests on the site.")],
-  ];
-  return (
-    <section>
-      <SectionHeading
-        eyebrow={label("Vì sao chọn GoBox", "Why GoBox")}
-        title={label("Gửi đồ an tâm, lấy đồ dễ dàng", "Store with confidence, retrieve with ease")}
-      />
-      <div className="g5-reasons">
-        {items.map(([icon, title, text]) => (
-          <div key={icon}>
-            <span className="material-symbols-outlined" aria-hidden="true">{icon}</span>
-            <div><h3>{title}</h3><p>{text}</p></div>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
 export function HomeAbout({ label }) {
   return (
     <section id="about" className="g5-about" aria-labelledby="g5-about-title">
@@ -100,7 +75,7 @@ export function HomeAbout({ label }) {
         <img src={aboutWarehouse} alt={label("Minh họa kho GoBox - Self Storage và xe vận chuyển", "Illustration of the GoBox - Self Storage warehouse and delivery truck")} loading="lazy" width="1448" height="1086" />
       </figure>
       <div className="g5-about-copy">
-        <h2 id="g5-about-title">{label("Về GoBox - Self Storage", "About GoBox - Self Storage")}</h2>
+        <h2 id="g5-about-title" className="g5-section-title">{label("Về GoBox - Self Storage", "About GoBox - Self Storage")}</h2>
         <p>{label(
           "GoBox - Self Storage được khởi nguồn từ một nhóm sinh viên trẻ có chung niềm đam mê học hỏi và khám phá lĩnh vực lưu trữ. Với tinh thần dám nghĩ, dám làm, chúng tôi dành trọn tâm huyết để phát triển một giải pháp lưu kho linh hoạt, gần gũi và thuận tiện hơn cho mọi người.",
           "GoBox - Self Storage began with a group of young students who share a passion for learning and exploring the storage industry. With curiosity and a hands-on spirit, we are dedicated to developing a flexible, approachable and convenient storage solution."
@@ -231,9 +206,8 @@ const facilityAmenities = {
   ],
 };
 
-export function HomeFacilities({ label, facilities, formatCurrency }) {
-  const [city, setCity] = useState("");
-  const [selectedId, setSelectedId] = useState(null);
+export function HomeFacilities({ label, facilities, formatCurrency, selection, onSelect }) {
+  const { city, selectedId } = selection;
   const [satellite, setSatellite] = useState(true);
   const [zoom, setZoom] = useState(15);
   const cities = [...new Set(facilities.map((f) => f.city).filter(Boolean))];
@@ -256,14 +230,14 @@ export function HomeFacilities({ label, facilities, formatCurrency }) {
         <div>
           <div className="g5-network-tabs" role="group" aria-label={label("Lọc theo thành phố", "Filter by city")}>
             {["", ...cities].map((item) => (
-              <button key={item} type="button" aria-pressed={city === item} onClick={() => { setCity(item); setSelectedId(null); }}>
+              <button key={item} type="button" aria-pressed={city === item} onClick={() => onSelect({ city: item, selectedId: null })}>
                 {item || label("Tất cả", "All locations")}
               </button>
             ))}
           </div>
           <div className="g5-network-list">
             {visible.map((f) => (
-              <button type="button" key={f.id} className="g5-network-location" aria-pressed={selected?.id === f.id} onClick={() => setSelectedId(f.id)}>
+              <button type="button" key={f.id} className="g5-network-location" aria-pressed={selected?.id === f.id} onClick={() => onSelect({ city, selectedId: f.id })}>
                 <span className="material-symbols-outlined" aria-hidden="true">location_on</span>
                 <span>
                   <span className="g5-network-name">{f.name}</span>
@@ -314,22 +288,37 @@ export function HomeFacilities({ label, facilities, formatCurrency }) {
   );
 }
 
-export function HomeFaq({ label }) {
+export function HomeFaq({ label, facilities, onSelectFacility }) {
   const items = [
-    [label("Tôi mở kho bằng cách nào?", "How do I open my unit?"), label("Sau khi nhận kho, bạn dùng mã PIN cá nhân trong mục Mã PIN mở kho.", "After check-in, use your personal PIN from the PIN Code page.")],
-    [label("Tôi cần chuẩn bị gì trước khi đặt?", "What do I need before booking?"), label("Tài khoản có đầy đủ số điện thoại và số CCCD.", "An account with your phone number and ID number.")],
-    [label("Tiền cọc được xử lý thế nào khi trả kho?", "What happens to my deposit at move-out?"), label("Kho được kiểm tra khi trả. Tiền cọc hoàn lại sau khi trừ chi phí phát sinh, nếu có.", "The unit is inspected and the deposit is refunded less any charges.")],
-    [label("Gặp sự cố thì liên hệ ở đâu?", "Where do I report a problem?"), label("Gửi yêu cầu trong trang Hỗ trợ.", "Send a request on the Support page.")],
+    [label("GoBox cung cấp các dịch vụ lưu trữ nào?", "What storage services does GoBox offer?"),
+      <p>{label("GoBox cung cấp dịch vụ thuê ô kho tự quản với nhiều diện tích và loại kho phù hợp cho đồ dùng cá nhân, nội thất, hồ sơ và hàng hóa kinh doanh. Bạn có thể xem kho còn trống, chọn cơ sở và thời gian thuê, đặt kho, thanh toán và theo dõi hợp đồng trực tuyến. Các lựa chọn bảo quản được hiển thị theo loại kho đang có tại từng cơ sở.", "GoBox offers self-storage units in different sizes and types for personal belongings, furniture, documents and business inventory. Browse availability, choose a location and rental period, book, pay and manage your contract online. Preservation options depend on the unit types available at each facility.")}</p>],
+    [label("Các cơ sở của GoBox nằm ở đâu và làm thế nào để tôi có thể truy cập đồ đạc của mình?", "Where are GoBox facilities and how can I access my belongings?"),
+      <>
+        <p>{label("Bạn có thể xem địa chỉ và bản đồ của từng cơ sở bên dưới. Nhấn vào tên kho để chuyển đến vị trí tương ứng trong mục Hệ thống kho toàn quốc.", "Find each facility's address and map below. Select a location to view it in our storage network section.")}</p>
+        <div className="g5-faq-locations">
+          {facilities.map((facility) => <a key={facility.id} href="#locations" onClick={() => onSelectFacility(facility.id)}>
+            <span className="material-symbols-outlined" aria-hidden="true">location_on</span>
+            <span>{facility.name}<small>{[facility.address, facility.city].filter(Boolean).join(", ")}</small></span>
+          </a>)}
+        </div>
+        <p>{label("Sau khi hoàn tất thanh toán và thủ tục nhận kho tại cơ sở, bạn sử dụng mã PIN cá nhân trong mục Mã PIN mở kho để truy cập ô kho theo quyền truy cập và thời hạn hợp đồng của mình.", "After payment and check-in at the facility, use your personal PIN from the PIN Code page to access your unit according to your access permissions and contract period.")}</p>
+      </>],
+    [label("GoBox cung cấp các tính năng bảo mật nào để bảo vệ đồ đạc được lưu trữ?", "What security features does GoBox provide?"),
+      <p>{label("Mỗi hợp đồng sử dụng mã PIN cá nhân để kiểm soát quyền truy cập ô kho. Bạn có thể quản lý và đổi mã PIN trên hệ thống; mã PIN được bảo vệ khi lưu trữ. Chức năng đổi PIN kiểm tra mã hiện tại, từ chối mã quá đơn giản và tạm khóa thao tác khi nhập sai quá nhiều lần. Hãy giữ kín mã PIN và liên hệ hỗ trợ ngay khi nghi ngờ mã bị lộ.", "Personal PINs control unit access for each contract. You can manage and change your PIN online, and PIN data is protected in storage. PIN changes verify your current code, reject overly simple codes and temporarily lock the operation after too many failed attempts. Keep your PIN private and contact support if you suspect it has been exposed.")}</p>],
+    [label("Các phương thức thanh toán nào được chấp nhận, và có yêu cầu đặt cọc không?", "Which payment methods are accepted, and is a deposit required?"),
+      <p>{label("Hiện tại, GoBox hỗ trợ chuyển khoản ngân hàng qua mã QR trên trang thanh toán, được đối soát qua SePay. Vui lòng chuyển đúng số tiền và nội dung hiển thị để hệ thống ghi nhận. Tiền cọc được tính theo bảng giá của cơ sở và loại kho bạn chọn, hiển thị trước khi xác nhận đặt kho. Khoản thanh toán đầu tiên gồm tiền thuê tháng đầu, tiền cọc, phí đặt kho và thuế áp dụng, sau khi trừ ưu đãi nếu có.", "GoBox currently supports bank transfers using the QR code on the payment page, reconciled through SePay. Use the exact amount and payment reference shown. The deposit is determined by the selected facility and unit type and is displayed before you confirm your booking. The initial payment includes the first month's rent, deposit, booking fee and applicable tax, less any eligible discount.")}</p>],
+    [label("Nếu tôi gặp các vấn đề khác thì như thế nào?", "What if I need help with something else?"),
+      <p>{label("Bạn có thể gửi yêu cầu tại mục Hỗ trợ trên website hoặc liên hệ đội ngũ GoBox qua email ", "Submit a request on the Support page or contact GoBox at ")}
+        <a href="mailto:hotrogobox@gmail.com">hotrogobox@gmail.com</a>
+        {label(" hoặc số điện thoại ", " or call ")}<a href="tel:0945419867">0945419867</a>.
+      </p>],
   ];
   return (
-    <section>
-      <SectionHeading
-        eyebrow={label("Hỏi đáp", "FAQ")}
-        title={label("Câu hỏi thường gặp", "Frequently asked questions")}
-      />
+    <section id="faq" className="g5-faq-section">
+      <SectionHeading title={label("Câu hỏi thường gặp", "Frequently asked questions")} />
       <div className="g5-faq">
         {items.map(([q, a]) => (
-          <details key={q}><summary>{q}</summary><p>{a}</p></details>
+          <details key={q}><summary><span>{q}</span><span className="g5-faq-toggle" aria-hidden="true" /></summary><div className="g5-faq-answer">{a}</div></details>
         ))}
       </div>
     </section>

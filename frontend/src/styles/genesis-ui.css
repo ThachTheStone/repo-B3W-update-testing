@@ -163,17 +163,20 @@ main form .relative > .material-symbols-outlined.pointer-events-none { z-index: 
 }
 .g5-cta-light { color: #1b3554; background: #fff; }
 .g5-cta:hover { filter: brightness(1.1); }
-.g5-section-heading { margin-bottom: 1.5rem; }
+.g5-section-heading { margin-bottom: 1.5rem; text-align: center; }
+/* Shared convention for major section titles. */
+.g5-section-title { width: 100%; text-align: center; font-weight: 700; }
+.g5-section-title::after { content: ""; display: block; width: 88px; height: 4px; border-radius: 4px; background: var(--g5-accent); margin: 20px auto 0; }
 .g5-section-heading h2 { margin-top: .35rem; font-size: clamp(1.6rem, 2.6vw, 2.25rem); letter-spacing: -.03em; color: var(--g5-ink); }
 .g5-section-heading > p:last-child:not(.g5-eyebrow) { margin-top: .4rem; color: var(--g5-muted); }
-.g5-reasons, .g5-steps, .g5-sizes, .g5-facilities { display: grid; gap: 16px; }
-.g5-reasons > div, .g5-facilities article {
+.g5-steps, .g5-sizes, .g5-facilities { display: grid; gap: 16px; }
+.g5-facilities article {
   display: flex; gap: 16px; padding: 1.5rem; border-radius: 24px;
   background: var(--g5-surface); border: 1px solid var(--g5-line);
 }
-.g5-reasons .material-symbols-outlined, .g5-facilities .material-symbols-outlined { font-size: 30px; color: var(--g5-accent); }
-.g5-reasons h3, .g5-steps h3, .g5-sizes h3, .g5-facilities h3 { font-size: 17px; font-weight: 600; color: var(--g5-ink); }
-.g5-reasons p, .g5-steps p, .g5-sizes p, .g5-facilities p, .g5-faq p { margin-top: 4px; font-size: 14px; line-height: 1.55; color: var(--g5-muted); }
+.g5-facilities .material-symbols-outlined { font-size: 30px; color: var(--g5-accent); }
+.g5-steps h3, .g5-sizes h3, .g5-facilities h3 { font-size: 17px; font-weight: 600; color: var(--g5-ink); }
+.g5-steps p, .g5-sizes p, .g5-facilities p, .g5-faq p { margin-top: 4px; font-size: 14px; line-height: 1.55; color: var(--g5-muted); }
 .g5-steps li { padding-top: 1rem; border-top: 2px solid var(--g5-line); }
 .g5-steps span { font-size: 44px; font-weight: 300; line-height: 1.2; color: var(--g5-accent); }
 .g5-sizes article { overflow: hidden; border-radius: 24px; background: var(--g5-surface); border: 1px solid var(--g5-line); }
@@ -183,7 +186,7 @@ main form .relative > .material-symbols-outlined.pointer-events-none { z-index: 
 .g5-faq details { border-bottom: 1px solid var(--g5-line); padding: 1rem 0; }
 .g5-faq summary { cursor: pointer; font-size: 16px; font-weight: 500; color: var(--g5-ink); }
 @media (min-width: 640px) {
-  .g5-reasons, .g5-sizes, .g5-facilities { grid-template-columns: repeat(2, 1fr); }
+  .g5-sizes, .g5-facilities { grid-template-columns: repeat(2, 1fr); }
   .g5-steps { grid-template-columns: repeat(3, 1fr); gap: 24px; }
 }
 @media (min-width: 900px) {
@@ -460,7 +463,6 @@ html:not(.dark) .admin-shell:not(.admin-task-shell) .admin-task-sidebar :is(.g5-
 
 .g5-network > .g5-section-heading { text-align: center; margin-bottom: 40px; }
 .g5-network > .g5-section-heading h2 { font-weight: 700; text-transform: uppercase; }
-.g5-network > .g5-section-heading::after { content: ""; display: block; width: 88px; height: 4px; border-radius: 4px; background: var(--g5-accent); margin: 20px auto 0; }
 .g5-network-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; align-items: start; }
 .g5-network-tabs { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 24px; }
 .g5-network-tabs button, .g5-network-controls button { padding: 10px 18px; border: 1px solid var(--g5-line); border-radius: 999px; color: var(--g5-ink); background: var(--g5-surface); cursor: pointer; font-weight: 600; }
@@ -492,3 +494,51 @@ html:not(.dark) .admin-shell:not(.admin-task-shell) .admin-task-sidebar :is(.g5-
 .g5-network-directions { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 16px; padding: 12px; border-radius: 12px; background: var(--g5-ink); color: var(--g5-surface); font-size: 14px; font-weight: 600; }
 .g5-network button:focus-visible, .g5-network a:focus-visible { outline: 3px solid var(--g5-accent); outline-offset: 3px; }
 @media (max-width: 767px) { .g5-network-layout { grid-template-columns: 1fr; gap: 24px; } .g5-network-map { padding: 14px; } }
+
+/* Two identical groups keep the photo strip seamless at the loop boundary. */
+.g5-storage-ideas-heading { text-align: center; margin-bottom: 32px; }
+.g5-storage-ideas-heading h2 { margin-top: 12px; color: var(--g5-ink); font-size: clamp(28px, 3.1vw, 40px); font-weight: 700; line-height: 1.25; letter-spacing: -.025em; }
+.g5-storage-ideas-intro { max-width: 800px; margin: 18px auto 0; color: var(--g5-muted); font-size: 17px; line-height: 1.75; }
+.g5-storage-marquee { overflow: hidden; border-radius: 16px; }
+.g5-storage-track { display: flex; width: max-content; animation: g5-storage-scroll 48s linear infinite; }
+@media (hover: hover) {
+  .g5-storage-marquee:hover .g5-storage-track { animation-play-state: paused; }
+}
+.g5-storage-group { display: flex; flex-shrink: 0; gap: 20px; margin: 0; padding: 0 20px 0 0; list-style: none; }
+.g5-storage-item { flex: 0 0 auto; width: clamp(240px, 25vw, 300px); overflow: hidden; border: 1px solid var(--g5-line); border-radius: 16px; background: var(--g5-surface); }
+.g5-storage-photo { overflow: hidden; }
+.g5-storage-item img { display: block; width: 100%; height: 220px; object-fit: cover; transition: transform 650ms cubic-bezier(.22, 1, .36, 1); }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .g5-storage-photo:hover img { transform: scale(1.08); }
+}
+.g5-storage-item h3 { padding: 18px 16px; margin: 0; color: var(--g5-ink); font-size: 17px; font-weight: 600; line-height: 1.4; }
+@keyframes g5-storage-scroll { to { transform: translateX(-50%); } }
+@media (max-width: 639px) {
+  .g5-storage-ideas-heading { margin-bottom: 24px; }
+  .g5-storage-item img { height: 190px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .g5-storage-track { animation: none; }
+  .g5-storage-item img { transition: none; }
+  .g5-storage-marquee { overflow-x: auto; }
+  .g5-storage-group[aria-hidden="true"] { display: none; }
+}
+
+/* FAQ keeps a left-aligned heading and a compact reading column. */
+.g5-faq-section > .g5-section-heading, .g5-faq-section .g5-section-title { text-align: left; }
+.g5-faq-section .g5-section-title::after { margin-left: 0; }
+.g5-faq-section .g5-faq { max-width: 960px; margin: 36px auto 0; }
+.g5-faq summary { display: flex; align-items: center; justify-content: space-between; gap: 20px; list-style: none; font-weight: 600; line-height: 1.6; }
+.g5-faq summary::-webkit-details-marker { display: none; }
+.g5-faq-toggle { display: grid; place-items: center; flex: 0 0 28px; height: 28px; border: 1px solid var(--g5-line); border-radius: 50%; color: var(--g5-accent); font-size: 23px; font-weight: 400; }
+.g5-faq-toggle::before { content: "+"; }
+.g5-faq details[open] .g5-faq-toggle::before { content: "−"; }
+.g5-faq-answer { padding: 12px 48px 8px 0; }
+.g5-faq-answer p { font-size: 16px; line-height: 1.8; }
+.g5-faq-answer a { color: var(--g5-accent); text-decoration: underline; text-underline-offset: 4px; font-weight: 600; overflow-wrap: anywhere; }
+.g5-faq-locations { display: flex; flex-wrap: wrap; gap: 16px 28px; margin: 18px 0; }
+.g5-faq-locations a { display: flex; gap: 8px; align-items: flex-start; }
+.g5-faq-locations small { display: block; color: var(--g5-muted); font-size: 13px; font-weight: 400; margin-top: 4px; }
+.g5-faq summary:focus-visible, .g5-faq a:focus-visible { outline: 2px solid var(--g5-accent); outline-offset: 4px; }
+#locations { scroll-margin-top: 24px; }
+@media (max-width: 639px) { .g5-faq-answer { padding-right: 0; } }
