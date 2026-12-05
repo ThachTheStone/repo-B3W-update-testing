@@ -1,5 +1,7 @@
 # Kết quả chuẩn bị bản test — 01/12/2026
 
+> **Ảnh chụp tại thời điểm 01–02/12/2026, chỉ để tham khảo, không cập nhật tiếp.** Trạng thái lỗi hiện tại xem [ERROR_STATUS.md](ERROR_STATUS.md); thứ tự sửa nghiệp vụ xem [ROADMAP.md](ROADMAP.md).
+
 - Backend: `dotnet build backend/SelfStorageSystem.sln --nologo` PASS, 0 lỗi; có 1 warning CS8602 tại `FacilityManagerService.Agreements.cs:211` từ source gốc.
 - Frontend: `npm ci` và `npm run build` PASS. npm báo 5 lỗ hổng mức high trong dependency; chưa xử lý trong đợt đóng gói baseline. Kiểm tra lại ngày 02/12/2026 sau khi cập nhật `package-lock.json`: `npm audit` báo 0 lỗ hổng.
 - Setup: đã chạy tạo config, kiểm tra chạy lặp giữ nguyên config; config thật và `.env.local` được Git ignore.
