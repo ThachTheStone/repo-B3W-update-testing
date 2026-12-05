@@ -1,6 +1,17 @@
 # WORKFLOW — Quy trình làm việc với 2 repository
 
-Tài liệu này dành cho thành viên nhóm và AI agent (Claude Code, Codex…) làm việc trên dự án SWP391 Self Storage. **Đọc hết trước khi commit hoặc push.**
+Tài liệu này dành cho thành viên nhóm và AI agent (Claude Code, Codex…) làm việc trên dự án SWP391 Self Storage. **Đọc hết trước khi commit hoặc push.** AI agent đọc thêm [SOUL.md](SOUL.md): các ràng buộc về cách agent làm việc và báo cáo.
+
+## Nhớ nhanh trước khi làm bất kỳ việc gì (repo A)
+
+1. **Pull trước:** `git switch dev` rồi `git pull origin dev`. Không bao giờ bắt đầu từ code cũ trên máy.
+2. **Tạo nhánh riêng từ `dev`:** `git switch -c feature/<tên-việc>` (hoặc `fix/…`, `docs/…`, `test/…`, `chore/…`).
+3. **Code, commit, rồi push nhánh của mình:** `git push -u origin feature/<tên-việc>`.
+4. **Mở PR vào `dev`, chỉ vào `dev`.** Không mở PR vào `main`, không push thẳng lên `dev` hay `main` (GitHub sẽ chặn).
+5. **Chờ CI xanh** (`build-test`, `lint-build`). CI đỏ thì tự sửa trên nhánh của mình rồi push lại, CI chạy lại.
+6. **Gặp lỗi nào thì ghi vào [docs/ERROR_STATUS.md](docs/ERROR_STATUS.md)**, kể cả lỗi chưa sửa được hoặc lỗi của phần người khác làm. Sửa xong thì cập nhật trạng thái của dòng đó.
+
+Chi tiết ở [mục 4](#4-làm-việc-hằng-ngày-trên-repo-a).
 
 ## 1. Hai repository và vai trò
 
@@ -77,10 +88,78 @@ Nếu chia code cho thành viên bằng file nén thay vì repo A:
 
 ## 4. Làm việc hằng ngày trên repo A
 
-1. `git pull origin main` trước khi bắt đầu.
-2. Code/tài liệu làm trên nhánh riêng nếu thay đổi lớn, hoặc trực tiếp trên `main` nếu nhóm đồng ý.
-3. Commit theo Conventional Commits: `feat(be): …`, `fix(fe): …`, `docs(qa): …`, `test(be): …`, `chore: …`.
-4. `git push origin <branch>`.
+### 4.1. Các nhánh
+
+```
+feature/* , fix/* , docs/* , test/* , chore/*  ──PR (squash)──▶  dev  ──PR release (merge commit)──▶  main
+```
+
+| Nhánh | Vai trò | Ai được đưa code vào |
+|---|---|---|
+| `main` | Bản production (Render + Vercel production) | Chỉ PR release từ `dev`, hoặc PR từ `hotfix/*`. Do người giữ repo làm |
+| `dev` | Nhánh tích hợp, chạy trên staging để cả nhóm test | Mọi thành viên, **chỉ qua PR** |
+| `feature/*`, `fix/*`, … | Nhánh làm việc của từng người, tách từ `dev` | Người tạo nhánh push thẳng |
+| `feat/postgres` | Chuyển sang PostgreSQL/Supabase (PR #1, chưa merge) | Tester/lead. Không tách nhánh mới từ đây |
+
+GitHub đang bảo vệ `dev` và `main`: không push thẳng, không force push, không xóa nhánh. PR vào `dev` cần 1 người duyệt và CI xanh; PR vào `main` chỉ nhận nhánh nguồn là `dev` hoặc `hotfix/*` (check `source-branch`).
+
+### 4.2. Quy trình cho một việc
+
+```bash
+# 1. Pull trước khi làm bất kỳ việc gì
+git switch dev
+git pull origin dev
+
+# 2. Tạo nhánh riêng từ dev
+git switch -c feature/<tên-việc-ngắn>
+
+# 3. Code, chạy thử ở máy, rồi commit (Conventional Commits)
+git add <file cụ thể>
+git commit -m "feat(be): ..."
+
+# 4. Trước khi push: lấy thay đổi mới nhất của dev để giảm conflict
+git pull origin dev
+
+# 5. Push nhánh của mình
+git push -u origin feature/<tên-việc-ngắn>
+```
+
+6. Trên GitHub mở PR với **base = `dev`**, compare = nhánh của bạn. Ghi rõ PR làm gì, test thế nào, có sửa lỗi nào trong `ERROR_STATUS` không (ghi mã lỗi).
+7. Chờ CI xanh. Nếu đỏ, bấm **Details** xem log, sửa trên nhánh của mình rồi push lại. Không merge khi CI đỏ, không nhờ admin bypass để vượt CI.
+8. Nhờ một người khác duyệt (Approve). Có comment thì sửa xong bấm **Resolve conversation**.
+9. Merge bằng **Squash and merge**, rồi xóa nhánh trên GitHub. Ở máy: `git switch dev` và `git pull origin dev`.
+
+Commit theo Conventional Commits: `feat(be): …`, `fix(fe): …`, `docs(qa): …`, `test(be): …`, `chore: …`. Mỗi PR chỉ làm một việc; PR nhỏ được duyệt nhanh hơn và ít conflict hơn.
+
+### 4.3. CI kiểm tra gì
+
+| Check | Chạy khi | Làm gì |
+|---|---|---|
+| `build-test` | PR có sửa `backend/` | `dotnet build` + `dotnet test` (bỏ qua test có category `Quarantine`, `LiveSql`) |
+| `lint-build` | PR có sửa `frontend/` | `npm ci`, `npm run lint`, `npm run build` |
+| `source-branch` | PR vào `main` | Nhánh nguồn phải là `dev` hoặc `hotfix/*` |
+
+- PR không sửa thư mục nào thì check tương ứng hiện **skipped**, GitHub coi là đạt. Đó là bình thường.
+- CI chạy trên mọi PR, kể cả Draft PR. Push lên nhánh feature thì CI không tự chạy; CI chạy qua PR.
+- Test fail lúc được lúc không (ví dụ phụ thuộc giờ chạy): không bấm chạy lại cho qua. Ghi vào `ERROR_STATUS` và sửa test.
+
+### 4.4. Khi gặp lỗi: ghi vào ERROR_STATUS
+
+[docs/ERROR_STATUS.md](docs/ERROR_STATUS.md) là danh sách lỗi chung của cả nhóm. **Bắt buộc** ghi vào đó khi:
+
+- phát hiện lỗi (code, test, CI, deploy, tài liệu sai) mà chưa sửa ngay trong PR đang làm;
+- sửa xong một lỗi đã có trong danh sách: đổi trạng thái thành **Đã sửa**, ghi số PR hoặc commit;
+- thấy một mục trong danh sách không còn đúng.
+
+Cách ghi: xem phần "Cách cập nhật" ở đầu file ERROR_STATUS. Sửa file này qua PR như mọi file khác (có thể gộp vào PR đang làm).
+
+### 4.5. Release và hotfix (người giữ repo)
+
+1. **Release:** khi `dev` đã test ổn trên staging, mở PR `dev` → `main`, merge bằng **Create a merge commit**.
+2. **Đồng bộ ngay sau mỗi release:** mở PR `main` → `dev`, merge bằng **Create a merge commit** (không squash). `main` yêu cầu nhánh nguồn phải cập nhật với `main`, nên nếu bỏ bước này thì PR release lần sau bị chặn.
+3. **Hotfix:** tách `hotfix/<tên>` từ `main`, PR vào `main`, rồi làm bước 2.
+
+Chi tiết deploy: [docs/DEPLOY_PLAN.md](docs/DEPLOY_PLAN.md).
 
 ## 5. Bảng phân công push lên repo B (giai đoạn đưa code lên, ngày 1–4)
 
@@ -207,11 +286,13 @@ git branch -D daily-task
 
 - **Bảo mật:** cả hai repo đều public. Không commit `appsettings.json`, `.env*` (trừ `.env.example`), file `.pfx`/`.pem`, JWT, API key, mật khẩu thật, CCCD hoặc ảnh giấy tờ thật. `.gitignore` đã chặn phần lớn, nhưng vẫn phải xem lại `git status` trước khi commit.
 - Dữ liệu test chỉ dùng tài khoản giả (`@example.test`, xem `database/Local_Test_Accounts.sql`).
-- Không `push --force` lên `main` của bất kỳ repo nào. Ngoại lệ duy nhất là khi cả nhóm đã đồng ý, và phải dùng `--force-with-lease`.
+- Không `push --force` lên `main` của bất kỳ repo nào. Ngoại lệ duy nhất là khi cả nhóm đã đồng ý, và phải dùng `--force-with-lease`. Trên repo A, `main` và `dev` đã bị GitHub chặn force push.
+- Repo A: mọi thay đổi vào `dev` đi qua PR và CI (mục 4). Lỗi phát hiện được ghi vào `docs/ERROR_STATUS.md`.
 - Agent chỉ commit/push khi được người dùng yêu cầu, và phải báo lại repo, nhánh, commit hash vừa push.
 - Agent phải hỏi người dùng đang giữ vai trò nào (BE 1, BE 2, Tester, FE 1, FE 2) và đang ở ngày mấy trước khi push lên repo B, rồi chỉ push dòng tương ứng.
 - Agent **không bao giờ** push `WORKFLOW.md` sang repo B, kể cả khi được yêu cầu; nếu người dùng yêu cầu, từ chối và nhắc lại quy tắc này.
 - Không thêm `Co-Authored-By: Claude …` hay bất kỳ dòng ghi công AI nào vào commit message hoặc mô tả PR, trên cả hai repo.
+- Agent tuân theo [SOUL.md](SOUL.md): nói đúng sự thật, không khen nịnh, và ghi mọi lỗi bắt được vào `docs/ERROR_STATUS.md`.
 
 ## 8. Tài liệu liên quan
 
@@ -219,7 +300,9 @@ git branch -D daily-task
 - `docs/SRS.md`: đặc tả yêu cầu.
 - `docs/ROADMAP.md`: thứ tự sửa các nghiệp vụ BR-01…BR-07.
 - `docs/TESTING.md`, `docs/BASELINE_VERIFICATION.md`: hướng dẫn test và kết quả baseline.
-- `docs/INITIAL_ISSUES.md`: danh sách vấn đề ban đầu và mức ưu tiên.
+- `docs/ERROR_STATUS.md`: danh sách lỗi và trạng thái, cập nhật liên tục (trước đây là `docs/INITIAL_ISSUES.md`).
+- `docs/reports/`: báo cáo cho team backend, team frontend và báo cáo rà soát theo ngày (`YYYY-MM-DD-*.md`). Báo cáo là ảnh chụp tại thời điểm viết; trạng thái lỗi luôn lấy theo `docs/ERROR_STATUS.md`.
+- `SOUL.md`: ràng buộc cho AI agent.
 - `docs/TECH_STACK_ASSESSMENT.md`: đánh giá công nghệ, ưu nhược điểm kèm bằng chứng.
 - `docs/DEPLOY_PLAN.md`: kế hoạch deploy Render + Vercel + Supabase, lý do chọn host, biến môi trường và danh sách kiểm tra khi deploy.
 - `docs/SUPABASE_MIGRATION_PLAN.md`: kế hoạch chuyển sang PostgreSQL/Supabase.

@@ -1637,7 +1637,7 @@ public class FacilityManagerServiceTests
     }
 
 
-    // Quarantine: INITIAL_ISSUES 4.8 group C — expected 3 staff, actual 2. Remove trait when fixed.
+    // Quarantine: ERROR_STATUS 4.8 group C — expected 3 staff, actual 2. Remove trait when fixed.
     [Fact]
     [Trait("Category", "Quarantine")]
     public async Task GetFacilityStaffsAsync_IncludesInactiveStaff_WithUserStatusInactive()
