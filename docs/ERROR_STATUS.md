@@ -30,6 +30,8 @@ Lần kiểm tra lại toàn bộ gần nhất: **03/12/2026**, trên `dev` (`ce
 | E-20 | BE/Docs | `scripts/setup-local.ps1` trên `feat/postgres` vẫn dựng SQL Server |
 | BR-07 | BE | Chuyển ô giải phóng ô cũ trước ngày dọn đi thực tế |
 | 1.1, 1.2 | BE/FE | Thiếu vai trò Business Operations Manager và màn hình quản lý chính sách thuê |
+| E-57 | Repo/FE | GoBox chưa vào `dev` (chỉ ở PR #9 và repo B); chưa chốt bản FE để demo |
+| E-58 | Docs | Hai nguồn SRS: `docs/SRS.md` v1.2 và `SRS_Self_Storage_System.docx` v3.0 trên repo B |
 | 2.1 | QA | Chưa có sandbox hoặc quy trình giả lập thanh toán, không test trọn được Flow 2, 3, 6, 7 |
 
 ## 1. Thiếu sót so với yêu cầu của giảng viên
@@ -132,6 +134,9 @@ Số test hiện tại: trên `feat/postgres`, CI chạy 1040 test với bộ l�
 | E-45 | Thấp | FE/Docs | PR #9, các điểm nhỏ: (1) dòng nhật ký mới trong ERROR_STATUS có dòng trống phía trước nên tách khỏi bảng; (2) số ô trống trên thẻ kích thước đếm theo `sizeCategory` nhưng thẻ gắn ảnh và loại kho cụ thể; (3) chữ "Unknown" tiếng Anh viết cứng ở ảnh thiếu (`coverflow-carousel.tsx:370`, `CustomerStorageDetail.jsx`); (4) path `/unknown-storage` không mô tả trang; (5) đổi tên GoBox nhưng `SUPPORT_EMAIL`, `SUPPORT_HOTLINE` vẫn là VaultSpace (`frontend/src/constants/brand.js:5`); (6) PR gộp nhiều việc, trái WORKFLOW 4.2 | Nhánh `codex/separate-storage-booking` | Sửa trong PR #9 hoặc tách PR | **Mở** (đã báo trong review PR #9) |
 | E-46 | Thấp | CI/FE | PR #9 thêm script `npm test` (`node --test src/domain/usecases/*.test.js`, 2 file test) nhưng CI frontend không chạy nó; test có thể hỏng mà PR vẫn xanh | `frontend/package.json` (trên nhánh PR), `.github/workflows/frontend-ci.yml` | Thêm bước `npm test` vào job `lint-build` | **Mở** |
 | E-47 | Thấp | FE | Có từ trước PR #9 (PR chỉ đổi tên thương hiệu): trang hồ sơ hiện tên cơ sở giả `Kho Thủ Đức - ... Hồ Chí Minh` khi người dùng chưa được gán cơ sở, thay vì để trống hoặc ghi "Chưa phân công" | `frontend/src/pages/Profile.jsx:452` | Bỏ giá trị giả, hiện "Chưa phân công" | **Mở** |
+| E-57 | **Cao** | Repo/FE | Giao diện "GoBox" chưa vào `dev`: trên repo A chỉ có ở nhánh PR #9 (`codex/separate-storage-booking`, head `22ee0e4`, CI xanh, chờ review, còn lỗi review E-42 → E-45); trên repo B đã nằm ở `fe/` của `main` (FE push ngoài bảng phân công ngày 1–4). `frontend/src` của PR #9 và `fe/src` của repo B khác nhau 33 file (khoảng 150 dòng). Chưa kiểm tra GoBox gọi API thật hay dữ liệu tĩnh. Chặn việc chọn bản FE demo 08/12 | PR #9; `daily/main:fe/src` | Chốt bản FE demo; nếu chọn GoBox: sửa E-42 → E-45, đồng bộ phần khác với repo B, merge PR #9 vào `dev` trước giờ đóng băng | **Chờ quyết định** |
+| E-58 | **Cao** | Docs | Hai nguồn SRS: `docs/SRS.md` v1.2 (repo A, 03/12) và `SRS_Self_Storage_System.docx` v3.0 (gốc repo B, commit 02/12 "docs: add SRS_Self_Storage_System.docx (v3.0)"). Chưa so nội dung; `docs/README.md` coi `SRS.md` là nguồn duy nhất. File `.docx` nằm ngoài `be/`/`fe/`, không có trong ánh xạ WORKFLOW mục 2 | `docs/SRS.md`; `daily/main:SRS_Self_Storage_System.docx` | Chốt bản chính trước demo; bản còn lại ghi rõ là bản cũ hoặc gộp vào | **Chờ quyết định** |
+| E-59 | Trung bình | Repo B | Backend repo B chưa có project API `be/backend/SelfStorageSystem/` và `SelfStorageSystem.sln` (phần ngày 4 của BE 2), nên chưa build/chạy được backend từ repo B; bước "Cuối ngày 4 — xác nhận code đã lên đủ" chưa đạt | `daily/main:be/backend/` | BE 2 push phần ngày 4; Tester chạy build/test trên bản clone mới của repo B | **Mở** |
 
 ## 6. Đã sửa trong đợt rà soát 02–03/12/2026
 
@@ -166,3 +171,4 @@ Số test hiện tại: trên `feat/postgres`, CI chạy 1040 test với bộ l�
 | 03/12/2026 | Tester + AI agent | E-42: tái hiện bằng tay trên nhánh PR #9 (`beaaedf`), nút "Thuê kho" ở "Kho của tôi" đưa về `/home` |
 | 03/12/2026 | Tester + AI agent | E-44: tái hiện bằng tay trên nhánh PR #9 (`beaaedf`), tài khoản staff vào được `/unknown-storage` |
 | 03/12/2026 | AI agent | Thêm E-46, E-47 khi rà tiếp phần logic còn lại của PR #9 (CI không chạy `npm test`; tên cơ sở giả trên trang hồ sơ, có từ trước) |
+| 05/12/2026 | Tester + AI agent | So repo A với repo B (`git log daily/main`, `git ls-tree`) khi lập kế hoạch demo 08/12: thêm E-57 (GoBox chưa vào `dev`, chỉ ở PR #9 và repo B), E-58 (hai nguồn SRS), E-59 (repo B thiếu project API và `.sln`). E-56 đã được PR #12 dùng |
