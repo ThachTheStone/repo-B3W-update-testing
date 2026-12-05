@@ -227,4 +227,181 @@ public class CustomerPaymentSecurityTests
         // Assert
         Assert.Equal("123123", decrypted);
     }
+
+    [Theory]
+    [InlineData("Thanh toan INV-1")]
+    [InlineData("Thanh toan INV-1000")]
+    [InlineData("Dat cho RSV-1")]
+    [InlineData("Dat cho RSV-1000")]
+    public async Task SePayWebhook_SubstringInvoiceOrReservationCode_DoesNotMatchDifferentRecord(string memo)
+    {
+        using var dbContext = CreateInMemoryDbContext();
+        var user = new User { Id = 1, Email = "customer@test.com", PasswordHash = "hash", Status = "active" };
+        var customer = new CustomerProfile { UserId = 1, FullName = "Customer", IdentityNumber = "001" };
+        var rsv10 = new Reservation
+        {
+            Id = 10, FacilityId = 1, UnitTypeId = 1, FacilityRateId = 1, CustomerId = 1,
+            ReservationCode = "RSV-10", Status = ReservationStatusConstants.AwaitingDeposit,
+            StartDate = DateOnly.FromDateTime(DateTime.UtcNow), EndDate = DateOnly.FromDateTime(DateTime.UtcNow.AddMonths(1)),
+            HoldUntil = DateTimeOffset.UtcNow.AddMinutes(30)
+        };
+        var rsv100 = new Reservation
+        {
+            Id = 100, FacilityId = 1, UnitTypeId = 1, FacilityRateId = 1, CustomerId = 1,
+            ReservationCode = "RSV-100", Status = ReservationStatusConstants.AwaitingDeposit,
+            StartDate = DateOnly.FromDateTime(DateTime.UtcNow), EndDate = DateOnly.FromDateTime(DateTime.UtcNow.AddMonths(1)),
+            HoldUntil = DateTimeOffset.UtcNow.AddMinutes(30)
+        };
+        dbContext.Users.Add(user);
+        dbContext.CustomerProfiles.Add(customer);
+        dbContext.Reservations.AddRange(rsv10, rsv100);
+        dbContext.Invoices.AddRange(
+            new Invoice
+            {
+                Id = 10, InvoiceNo = "INV-10", CustomerId = 1, ReservationId = 10, Reservation = rsv10,
+                TotalAmount = 500000m, PaidAmount = 0m, Currency = PaymentConstants.CurrencyVnd,
+                Status = InvoiceStatusConstants.Open, DueDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(5))
+            },
+            new Invoice
+            {
+                Id = 100, InvoiceNo = "INV-100", CustomerId = 1, ReservationId = 100, Reservation = rsv100,
+                TotalAmount = 500000m, PaidAmount = 0m, Currency = PaymentConstants.CurrencyVnd,
+                Status = InvoiceStatusConstants.Open, DueDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(5))
+            });
+        await dbContext.SaveChangesAsync();
+
+        var paymentService = new CustomerPaymentService(
+            dbContext,
+            Mock.Of<IEmailService>(),
+            Options.Create(new PaymentSettings { SePay = new SePayConfig { ApiKey = "Secret123", InvoicePrefix = "DH" } }),
+            NullLogger<CustomerPaymentService>.Instance);
+
+        var result = await paymentService.ProcessSePayWebhookWithResultAsync(new SePayWebhookPayload
+        {
+            Id = 9001,
+            Content = memo,
+            TransferAmount = 500000m,
+            TransferType = "in"
+        });
+
+        Assert.False(result.Processed);
+        Assert.Equal("unmatched_ignored", result.Action);
+        Assert.All(await dbContext.Invoices.ToListAsync(), i =>
+        {
+            Assert.Equal(0m, i.PaidAmount);
+            Assert.Equal(InvoiceStatusConstants.Open, i.Status);
+        });
+    }
+
+    [Fact]
+    public async Task SePayWebhook_ExactInvoiceAndReservationCodes_MatchCaseInsensitively()
+    {
+        using var dbContext = CreateInMemoryDbContext();
+        var user = new User { Id = 1, Email = "customer@test.com", PasswordHash = "hash", Status = "active" };
+        var customer = new CustomerProfile { UserId = 1, FullName = "Customer", IdentityNumber = "001" };
+        var rsv10 = new Reservation
+        {
+            Id = 10, FacilityId = 1, UnitTypeId = 1, FacilityRateId = 1, CustomerId = 1,
+            ReservationCode = "RSV-10", Status = ReservationStatusConstants.AwaitingDeposit,
+            StartDate = DateOnly.FromDateTime(DateTime.UtcNow), EndDate = DateOnly.FromDateTime(DateTime.UtcNow.AddMonths(1)),
+            HoldUntil = DateTimeOffset.UtcNow.AddMinutes(30)
+        };
+        var rsv100 = new Reservation
+        {
+            Id = 100, FacilityId = 1, UnitTypeId = 1, FacilityRateId = 1, CustomerId = 1,
+            ReservationCode = "RSV-100", Status = ReservationStatusConstants.AwaitingDeposit,
+            StartDate = DateOnly.FromDateTime(DateTime.UtcNow), EndDate = DateOnly.FromDateTime(DateTime.UtcNow.AddMonths(1)),
+            HoldUntil = DateTimeOffset.UtcNow.AddMinutes(30)
+        };
+        dbContext.Users.Add(user);
+        dbContext.CustomerProfiles.Add(customer);
+        dbContext.Reservations.AddRange(rsv10, rsv100);
+        dbContext.Invoices.AddRange(
+            new Invoice
+            {
+                Id = 10, InvoiceNo = "INV-10", CustomerId = 1, ReservationId = 10, Reservation = rsv10,
+                TotalAmount = 500000m, PaidAmount = 0m, Currency = PaymentConstants.CurrencyVnd,
+                Status = InvoiceStatusConstants.Open, DueDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(5))
+            },
+            new Invoice
+            {
+                Id = 100, InvoiceNo = "INV-100", CustomerId = 1, ReservationId = 100, Reservation = rsv100,
+                TotalAmount = 500000m, PaidAmount = 0m, Currency = PaymentConstants.CurrencyVnd,
+                Status = InvoiceStatusConstants.Open, DueDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(5))
+            });
+        await dbContext.SaveChangesAsync();
+
+        var paymentService = new CustomerPaymentService(
+            dbContext,
+            Mock.Of<IEmailService>(),
+            Options.Create(new PaymentSettings { SePay = new SePayConfig { ApiKey = "Secret123", InvoicePrefix = "DH" } }),
+            NullLogger<CustomerPaymentService>.Instance);
+
+        var invResult = await paymentService.ProcessSePayWebhookWithResultAsync(new SePayWebhookPayload
+        {
+            Id = 9002,
+            ReferenceCode = "FT-EXACT-INV",
+            Content = "thanh toan inv-10",
+            TransferAmount = 500000m,
+            TransferType = "in"
+        });
+        var rsvResult = await paymentService.ProcessSePayWebhookWithResultAsync(new SePayWebhookPayload
+        {
+            Id = 9003,
+            ReferenceCode = "FT-EXACT-RSV",
+            Content = "dat cho rsv-100",
+            TransferAmount = 500000m,
+            TransferType = "in"
+        });
+
+        Assert.True(invResult.Processed);
+        Assert.Equal(10L, invResult.InvoiceId);
+        Assert.True(rsvResult.Processed);
+        Assert.Equal(100L, rsvResult.InvoiceId);
+    }
+
+    [Fact]
+    public async Task SePayWebhook_WithoutIdOrReferenceCode_UsesDeterministicSha256EventId()
+    {
+        using var dbContext = CreateInMemoryDbContext();
+        var user = new User { Id = 1, Email = "customer@test.com", PasswordHash = "hash", Status = "active" };
+        var customer = new CustomerProfile { UserId = 1, FullName = "Customer", IdentityNumber = "001" };
+        dbContext.Users.Add(user);
+        dbContext.CustomerProfiles.Add(customer);
+        dbContext.Invoices.Add(new Invoice
+        {
+            Id = 77, InvoiceNo = "INV-SHA256-77", CustomerId = 1,
+            TotalAmount = 500000m, PaidAmount = 0m, Currency = PaymentConstants.CurrencyVnd,
+            Status = InvoiceStatusConstants.Open, DueDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(5))
+        });
+        await dbContext.SaveChangesAsync();
+
+        var options = Options.Create(new PaymentSettings { SePay = new SePayConfig { ApiKey = "Secret123", InvoicePrefix = "DH" } });
+        var payload = new SePayWebhookPayload
+        {
+            Id = 0,
+            ReferenceCode = "",
+            Gateway = "MBBank",
+            AccountNumber = "0123456789",
+            TransactionDate = "2026-12-03 10:00:00",
+            TransferAmount = 500000m,
+            TransferType = "in",
+            Content = "Thanh toan INV-SHA256-77"
+        };
+
+        var firstService = new CustomerPaymentService(dbContext, Mock.Of<IEmailService>(), options, NullLogger<CustomerPaymentService>.Instance);
+        var first = await firstService.ProcessSePayWebhookWithResultAsync(payload);
+
+        var secondService = new CustomerPaymentService(dbContext, Mock.Of<IEmailService>(), options, NullLogger<CustomerPaymentService>.Instance);
+        var second = await secondService.ProcessSePayWebhookWithResultAsync(payload);
+
+        Assert.True(first.Processed);
+        Assert.True(second.Processed);
+        Assert.Equal("duplicate_ignored", second.Action);
+
+        var evt = Assert.Single(await dbContext.IntegrationEvents.ToListAsync());
+        Assert.StartsWith("SHA256:", evt.ExternalEventId, StringComparison.Ordinal);
+        Assert.Equal(71, evt.ExternalEventId.Length);
+        Assert.Single(await dbContext.Payments.ToListAsync());
+    }
 }

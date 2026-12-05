@@ -22,7 +22,7 @@ Lần kiểm tra lại toàn bộ gần nhất: **03/12/2026**, trên `dev` (`ce
 | Mã | Phần | Vấn đề |
 |---|---|---|
 | E-01 | BE | Worker hết hạn chuyển ô có thể huỷ lần chuyển ô đã trả tiền và mở ô cho người khác thuê |
-| E-15 | BE | Đối chiếu tiền SePay so khớp chuỗi con; chống xử lý trùng dựa vào `GetHashCode()` |
+| E-15 | BE | Đối chiếu tiền SePay so khớp chuỗi con; chống xử lý trùng dựa vào `GetHashCode()` (đang sửa ở PR #10) |
 | E-07 | BE | Khoá mã hoá PIN viết cứng trong code public, vẫn được thử khi giải mã ở Production |
 | E-04 | BE | Không giới hạn số lần đăng nhập sai |
 | E-02 | BE | Đơn đặt chỗ hết hạn sau khi khách đã trả một phần không được hoàn tiền |
@@ -118,7 +118,7 @@ Số test hiện tại: trên `feat/postgres`, CI chạy 1040 test với bộ l�
 | E-12 | Trung bình | FE | SignalR không kết nối lại sau khi `withAutomaticReconnect` bỏ cuộc: `onclose` không gọi `scheduleRetry()` | `frontend/src/services/signalrService.js:86` | Gọi `scheduleRetry()` trong `onclose` khi không phải người dùng chủ động ngắt | **Mở** |
 | E-13 | Thấp | FE | `withCredentials: true` không cần (xác thực bằng JWT trong header) | `frontend/src/api/apiClient.js:11` | Bỏ, rồi bỏ `AllowCredentials` ở backend (E-06) | **Mở** |
 | E-14 | Thấp | FE | Lint cảnh báo: tạo component trong lúc render; thiếu dependency `useEffect` | `frontend/src/pages/ManagerShifts.jsx:242,261,323` | Đưa component ra ngoài; sửa dependency | **Mở** |
-| E-15 | **Cao** | BE | Đối chiếu giao dịch SePay với hoá đơn có bước dự phòng so khớp chuỗi con hai chiều (`Contains`), có thể gắn tiền nhầm hoá đơn. Khoá chống xử lý trùng có lúc dùng `string.GetHashCode()`, giá trị đổi sau mỗi lần khởi động lại app | `Services/CustomerPaymentService.cs:674`, `:686`, `:1658` | So khớp chính xác mã; khoá trùng bằng mã giao dịch SePay hoặc hash cố định (SHA-256) | **Mở** |
+| E-15 | **Cao** | BE | Đối chiếu giao dịch SePay với hoá đơn có bước dự phòng so khớp chuỗi con hai chiều (`Contains`), có thể gắn tiền nhầm hoá đơn. Khoá chống xử lý trùng có lúc dùng `string.GetHashCode()`, giá trị đổi sau mỗi lần khởi động lại app | `Services/CustomerPaymentService.cs:674`, `:686`, `:1658` | So khớp chính xác mã; khoá trùng bằng mã giao dịch SePay hoặc hash cố định (SHA-256) | **Đang sửa (PR #10)** |
 | E-16 | Thấp | Deploy | Gói free Render có thể chặn SMTP; ảnh upload lưu trên ổ đĩa nên mất sau mỗi lần deploy | Hạ tầng; GĐ8 trong `DEPLOY_PLAN.md` | Kiểm tra SMTP trên staging; làm GĐ8 (Supabase Storage) | **Mở** |
 | E-17 | Thấp | QA/Docs | Tài liệu nhắc tới test Playwright (E2E) nhưng repo chưa có | `docs/` | Viết test E2E hoặc sửa tài liệu | **Mở** |
 | E-18 | Trung bình | CI | Ruleset `protect-main` bật "branch phải cập nhật" + merge commit, nên sau mỗi release phải merge PR `main` → `dev`, nếu không PR release sau bị chặn | GitHub ruleset `protect-main` | Nhóm quyết: giữ bước đồng bộ (`WORKFLOW.md` 4.5) hoặc admin tắt strict | **Chờ quyết định** |
@@ -173,6 +173,7 @@ Số test hiện tại: trên `feat/postgres`, CI chạy 1040 test với bộ l�
 |---|---|---|
 | 01/12/2026 | Tester | Tạo danh sách ban đầu (`INITIAL_ISSUES.md`) |
 | 03/12/2026 | Tester + AI agent | Đổi tên thành `ERROR_STATUS.md`. Kiểm tra lại trạng thái mọi mục cũ trên `dev` và `feat/postgres`. Thêm E-01…E-23 (mở) và E-24…E-39 (đã sửa). Sửa mô tả sai ở 4.8 nhóm A: fixture đã dùng thư mục `database/` |
+| 03/12/2026 | BE 1 (DungShunNguyen) | Sửa E-15 trên nhánh `fix/e15-sepay-matching-idempotency`: bỏ fallback `Contains` khi đối chiếu `INV`/`RSV` và thay `string.GetHashCode()` bằng SHA-256 trong `CustomerPaymentService` |
 | 03/12/2026 | AI agent | Thêm E-41 (luồng đọc tài liệu). Sửa link trong `ROLES_AND_PERMISSIONS.md`, gắn mã `E-xx` và link ERROR_STATUS cho báo cáo rà soát 03/12, sửa mô tả E-01 trong báo cáo cho khớp ERROR_STATUS trên `feat/postgres` |
 | 03/12/2026 | AI agent | Thêm E-42 → E-45 từ review PR #9 (`codex/separate-storage-booking`): 3 lỗi mức Trung bình (nút Thuê kho trỏ sai trang, trang chủ không báo lỗi API, `/unknown-storage` không chặn theo role) và các điểm nhỏ |
 | 03/12/2026 | Tester + AI agent | E-43: tái hiện bằng tay trên nhánh PR #9 (`beaaedf`), tắt backend thì trang chủ không báo lỗi |
@@ -183,3 +184,4 @@ Số test hiện tại: trên `feat/postgres`, CI chạy 1040 test với bộ l�
 | 05/12/2026 | Tester + AI agent | Review lại PR #9 tại `22ee0e4` (sau 4 commit mới): thêm E-60 → E-67 (E-60, E-61 là tính năng FE chờ BE, ghi rõ là tính năng chờ BE, nối theo `docs/API_CONTRACT.md`), cập nhật E-44 (còn và lan sang `/dashboard`). Đã đối chiếu E-60, E-61, E-62, E-64 và E-44 trực tiếp trong code; chưa chạy app |
 | 05/12/2026 | Tester + AI agent | Thêm `docs/API_CONTRACT.md` (thỏa thuận BE–FE cho luồng đặt kho 5 bước); đối chiếu route và DTO trên `dev` (`FacilitiesV1Controller`, `ReservationsV1Controller`, `PaymentsV1Controller`, `PricingQuoteDtos.cs`, `PricingEngine.cs`, `AppExceptionMiddleware.cs`) |
 | 05/12/2026 | Tester + AI agent | Cập nhật phần đầu `docs/ROADMAP.md` (bỏ nhánh `codex/business-rule-fixes` không còn tồn tại, trỏ trạng thái BR về mục 3 của file này, ghi cách làm qua `fix/*` → PR vào `dev`). Đánh dấu `docs/BASELINE_VERIFICATION.md` là ảnh chụp 01–02/12, không cập nhật tiếp. Giữ cả hai file vì WORKFLOW, SRS, README và API_CONTRACT còn dẫn tới |
+| 05/12/2026 | BE 1 (DungShunNguyen) | Gộp `dev` vào nhánh `fix/e15-sepay-matching-idempotency` (giải conflict `docs/ERROR_STATUS.md`) và đổi trạng thái E-15 thành `Đang sửa (PR #10)` theo review PR #10 |
