@@ -9,7 +9,7 @@ Tài liệu này dành cho thành viên nhóm và AI agent (Claude Code, Codex�
 3. **Code, commit, rồi push nhánh của mình:** `git push -u origin feature/<tên-việc>`.
 4. **Mở PR vào `dev`, chỉ vào `dev`.** Không mở PR vào `main`, không push thẳng lên `dev` hay `main` (GitHub sẽ chặn).
 5. **Chờ CI xanh** (`build-test`, `lint-build`). CI đỏ thì tự sửa trên nhánh của mình rồi push lại, CI chạy lại.
-6. **Gặp lỗi nào thì ghi vào [docs/ERROR_STATUS.md](docs/ERROR_STATUS.md)**, kể cả lỗi chưa sửa được hoặc lỗi của phần người khác làm. Sửa xong thì cập nhật trạng thái của dòng đó.
+6. **Gặp lỗi nào thì mở [GitHub Issue](https://github.com/ThachTheStone/repo-B3W-update-testing/issues)**, kể cả lỗi chưa sửa được hoặc lỗi của phần người khác làm. Nhận sửa thì tự gán mình vào issue; PR sửa ghi `Fixes #<số>`; PR merge vào `dev` thì đóng issue (xem mục 4.4).
 
 Chi tiết ở [mục 4](#4-làm-việc-hằng-ngày-trên-repo-a).
 
@@ -124,7 +124,7 @@ git pull origin dev
 git push -u origin feature/<tên-việc-ngắn>
 ```
 
-6. Trên GitHub mở PR với **base = `dev`**, compare = nhánh của bạn. Ghi rõ PR làm gì, test thế nào, có sửa lỗi nào trong `ERROR_STATUS` không (ghi mã lỗi).
+6. Trên GitHub mở PR với **base = `dev`**, compare = nhánh của bạn. Ghi rõ PR làm gì, test thế nào, và PR sửa issue nào: viết `Fixes #<số>` (mỗi issue một dòng) để issue và PR được liên kết với nhau.
 7. Chờ CI xanh. Nếu đỏ, bấm **Details** xem log, sửa trên nhánh của mình rồi push lại. Không merge khi CI đỏ, không nhờ admin bypass để vượt CI.
 8. Nhờ một người khác duyệt (Approve). Có comment thì sửa xong bấm **Resolve conversation**.
 9. Merge bằng **Squash and merge**, rồi xóa nhánh trên GitHub. Ở máy: `git switch dev` và `git pull origin dev`.
@@ -141,18 +141,21 @@ Commit theo Conventional Commits: `feat(be): …`, `fix(fe): …`, `docs(qa): �
 
 - PR không sửa thư mục nào thì check tương ứng hiện **skipped**, GitHub coi là đạt. Đó là bình thường.
 - CI chạy trên mọi PR, kể cả Draft PR. Push lên nhánh feature thì CI không tự chạy; CI chạy qua PR.
-- Test fail lúc được lúc không (ví dụ phụ thuộc giờ chạy): không bấm chạy lại cho qua. Ghi vào `ERROR_STATUS` và sửa test.
+- Test fail lúc được lúc không (ví dụ phụ thuộc giờ chạy): không bấm chạy lại cho qua. Mở issue (nhãn `area:qa`) và sửa test.
 
-### 4.4. Khi gặp lỗi: ghi vào ERROR_STATUS
+### 4.4. Khi gặp lỗi: mở GitHub Issue
 
-[docs/ERROR_STATUS.md](docs/ERROR_STATUS.md) là danh sách lỗi chung của cả nhóm. **Bắt buộc** ghi vào đó khi:
+Từ 05/12/2026, lỗi và việc cần làm được quản lý bằng **GitHub Issues** của repo A: <https://github.com/ThachTheStone/repo-B3W-update-testing/issues>. Mỗi issue là một task, có người nhận, nhãn và trạng thái. Không ghi lỗi mới vào file Markdown nữa.
 
-- phát hiện lỗi (code, test, CI, deploy, tài liệu sai) mà chưa sửa ngay trong PR đang làm;
-- sửa xong một lỗi đã có trong danh sách: đổi trạng thái thành **Đã sửa**, ghi số PR hoặc commit;
-- thấy một mục trong danh sách không còn đúng.
+**Bắt buộc** mở issue khi phát hiện lỗi (code, test, CI, deploy, tài liệu sai) mà chưa sửa ngay trong PR đang làm, kể cả lỗi thuộc phần người khác.
 
-Cách ghi: xem phần "Cách cập nhật" ở đầu file ERROR_STATUS. Sửa file này qua PR như mọi file khác (có thể gộp vào PR đang làm).
+1. **Mở issue:** tiêu đề ngắn nói rõ lỗi. Nội dung: các bước tái hiện, kết quả mong đợi và thực tế, môi trường (nhánh, commit, local/staging), vị trí `file:dòng`, hướng sửa nếu biết. Không ghi secret, mật khẩu, connection string, token hay dữ liệu cá nhân thật (repo public).
+2. **Gắn nhãn:** một nhãn mức độ `sev:high` / `sev:medium` / `sev:low`, ít nhất một nhãn phần `area:be`, `area:fe`, `area:deploy`, `area:ci`, `area:docs`, `area:qa`, `area:repo`. Thêm `bug` (lỗi), `enhancement` (thiếu chức năng), `business-rule` (BR-01 → BR-07), `lecturer-req` (thiếu so với yêu cầu giảng viên) khi phù hợp.
+3. **Người nhận:** gán người phụ trách phần code đó (BE 1: `Domain/`, `Contracts/`, `Application/`; BE 2: `Infrastructure/`, API project; FE 1, FE 2: `frontend/`; Tester: test, tài liệu, deploy). Không chắc thì để trống và báo nhóm. Ai bắt đầu sửa thì tự gán mình để người khác không làm trùng.
+4. **Sửa xong:** PR vào `dev` ghi `Fixes #<số>` trong mô tả. Nhánh mặc định của repo A là `main`, nên GitHub **không** tự đóng issue khi PR merge vào `dev`. Người merge PR **đóng issue bằng tay** ngay sau khi merge, comment "Đã sửa ở PR #<số>, đã vào `dev`".
+5. **Không phải lỗi / trùng:** đóng issue với lý do *not planned*, comment ghi lý do hoặc số issue trùng. Không xoá issue.
 
+[docs/ERROR_STATUS.md](docs/ERROR_STATUS.md) từ nay chỉ còn là **lưu trữ** các mục cũ (E-01 → E-70, BR-xx, 1.x, 2.x, 4.x) và ghi chú cho team BE/FE (mục 7). Mục nào đã có issue thì trạng thái theo issue. Mục chưa có issue mà bạn định sửa: mở issue cho nó trước.
 ### 4.5. Release và hotfix (người giữ repo)
 
 1. **Release:** khi `dev` đã test ổn trên staging, mở PR `dev` → `main`, merge bằng **Create a merge commit**.
@@ -287,12 +290,12 @@ git branch -D daily-task
 - **Bảo mật:** cả hai repo đều public. Không commit `appsettings.json`, `.env*` (trừ `.env.example`), file `.pfx`/`.pem`, JWT, API key, mật khẩu thật, CCCD hoặc ảnh giấy tờ thật. `.gitignore` đã chặn phần lớn, nhưng vẫn phải xem lại `git status` trước khi commit.
 - Dữ liệu test chỉ dùng tài khoản giả (`@example.test`, xem `database/Local_Test_Accounts.sql`).
 - Không `push --force` lên `main` của bất kỳ repo nào. Ngoại lệ duy nhất là khi cả nhóm đã đồng ý, và phải dùng `--force-with-lease`. Trên repo A, `main` và `dev` đã bị GitHub chặn force push.
-- Repo A: mọi thay đổi vào `dev` đi qua PR và CI (mục 4). Lỗi phát hiện được ghi vào `docs/ERROR_STATUS.md`.
+- Repo A: mọi thay đổi vào `dev` đi qua PR và CI (mục 4). Lỗi phát hiện được mở thành GitHub Issue (mục 4.4).
 - Agent chỉ commit/push khi được người dùng yêu cầu, và phải báo lại repo, nhánh, commit hash vừa push.
 - Agent phải hỏi người dùng đang giữ vai trò nào (BE 1, BE 2, Tester, FE 1, FE 2) và đang ở ngày mấy trước khi push lên repo B, rồi chỉ push dòng tương ứng.
 - Agent **không bao giờ** push `WORKFLOW.md` sang repo B, kể cả khi được yêu cầu; nếu người dùng yêu cầu, từ chối và nhắc lại quy tắc này.
 - Không thêm `Co-Authored-By: Claude …` hay bất kỳ dòng ghi công AI nào vào commit message hoặc mô tả PR, trên cả hai repo.
-- Agent tuân theo [SOUL.md](SOUL.md): nói đúng sự thật, không khen nịnh, và ghi mọi lỗi bắt được vào `docs/ERROR_STATUS.md`.
+- Agent tuân theo [SOUL.md](SOUL.md): nói đúng sự thật, không khen nịnh, và mở GitHub Issue cho mọi lỗi bắt được (mục 4.4).
 
 ## 8. Tài liệu liên quan
 
@@ -300,8 +303,8 @@ git branch -D daily-task
 - `docs/SRS.md`: đặc tả yêu cầu.
 - `docs/ROADMAP.md`: thứ tự sửa các nghiệp vụ BR-01…BR-07.
 - `docs/TESTING.md`, `docs/BASELINE_VERIFICATION.md`: hướng dẫn test và kết quả baseline.
-- `docs/ERROR_STATUS.md`: danh sách lỗi và trạng thái, cập nhật liên tục (trước đây là `docs/INITIAL_ISSUES.md`).
-- `docs/reports/`: báo cáo cho team backend, team frontend và báo cáo rà soát theo ngày (`YYYY-MM-DD-*.md`). Báo cáo là ảnh chụp tại thời điểm viết; trạng thái lỗi luôn lấy theo `docs/ERROR_STATUS.md`.
+- GitHub Issues của repo A: danh sách lỗi và task, trạng thái hiện tại (mục 4.4).
+- `docs/reports/`: báo cáo rà soát theo ngày (`YYYY-MM-DD-*.md`). Báo cáo là ảnh chụp tại thời điểm viết; trạng thái lỗi luôn lấy theo GitHub Issues.
 - `SOUL.md`: ràng buộc cho AI agent.
 - `docs/TECH_STACK_ASSESSMENT.md`: đánh giá công nghệ, ưu nhược điểm kèm bằng chứng.
 - `docs/DEPLOY_PLAN.md`: kế hoạch deploy Render + Vercel + Supabase, lý do chọn host, biến môi trường và danh sách kiểm tra khi deploy.

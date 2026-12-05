@@ -1,11 +1,11 @@
 # Roadmap sửa nghiệp vụ — dễ trước, khó sau
 
-File này giữ **thứ tự và tiêu chí nghiệm thu** cho BR-01 → BR-07. **Trạng thái** từng BR (mở/đang sửa/đã sửa, vị trí trong code) lấy theo [ERROR_STATUS.md mục 3](ERROR_STATUS.md#3-lỗi-quy-tắc-nghiệp-vụ-br), không theo các ô `[ ]` dưới đây.
+File này giữ **thứ tự và tiêu chí nghiệm thu** cho BR-01 → BR-07. **Trạng thái** từng BR lấy theo GitHub Issue có nhãn `business-rule` (BR chưa có issue: xem [ERROR_STATUS.md mục 3](ERROR_STATUS.md#3-lỗi-quy-tắc-nghiệp-vụ-br)), không theo các ô `[ ]` dưới đây.
 
 - Baseline ban đầu: `main`, commit `c3bab26` (01/12/2026). Kết quả kiểm tra baseline: [BASELINE_VERIFICATION.md](BASELINE_VERIFICATION.md).
 - Cách làm: mỗi BR một nhánh `fix/br-0x-<tên>` tách từ `dev`, PR vào `dev` (xem [WORKFLOW.md](../WORKFLOW.md) mục 4). Nhánh `codex/business-rule-fixes` ghi trong bản khởi tạo không còn dùng.
-- Tình trạng 05/12/2026: cả 7 BR đều **Mở** trong ERROR_STATUS. BR-07 mức Cao, cùng gốc với E-03.
-- Góp ý của giảng viên sau buổi demo 08/12 sẽ được bổ sung vào đây và vào ERROR_STATUS.
+- Tình trạng 05/12/2026: cả 7 BR đều **Mở**. BR-07 mức Cao, cùng gốc với E-03, đã có issue [#25](https://github.com/ThachTheStone/repo-B3W-update-testing/issues/25). BR-01 → BR-06 sẽ được mở issue khi bắt đầu làm.
+- Góp ý của giảng viên sau buổi demo 08/12 sẽ được bổ sung vào đây và mở thành GitHub Issue.
 
 ## 0. Chốt quy tắc và môi trường
 

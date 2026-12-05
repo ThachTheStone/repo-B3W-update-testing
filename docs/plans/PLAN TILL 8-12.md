@@ -51,7 +51,7 @@ Kết quả họp ghi vào mục 7 của file này.
 | **BE 1** (DungShunNguyen, chủ repo B) | Chủ trì họp. Cùng Thạch so `.docx` v3.0 với `SRS.md` để chốt bản SRS chính (E-58) | Cập nhật SRS bản chính theo phạm vi MVP. Viết **script SQL dữ liệu demo** (hợp đồng đang thuê, quá hạn, sắp hết hạn) | Duyệt tài liệu demo. Duyệt PR sửa lỗi | Mở đầu: bài toán, SRS, phân công, quy trình |
 | **BE 2** (nguyeht-se) | **Push phần ngày 4 lên repo B** (project API và `.sln`, E-59). Dựng backend chạy được trên **máy demo** bằng `scripts/setup-local.ps1` | Sửa lỗi BE chặn demo theo danh sách của Thạch, mỗi lỗi một nhánh `fix/*` có PR vào `dev`. Nếu chọn hướng (b) thì làm script giả lập webhook | Trước 12h: merge xong và đóng băng code. Chiều: dựng lại DB sạch và nạp dữ liệu demo trên máy demo | Lo máy demo, backend và DB. Xử lý sự cố |
 | **FE** (zaris0406, Nguyen Ngoc Han) | **Kiểm tra GoBox (nhánh PR #9) có gọi API thật không**, chạy thử với backend repo A, báo trong cuộc họp (E-57) | Sửa lỗi FE chặn demo. Nếu chọn GoBox: sửa E-42 → E-45 trên PR #9, đồng bộ 33 file đang khác với `fe/` repo B, nhờ duyệt và **merge PR #9 vào `dev` trước 12h T2** | Trước 12h: đóng băng code. Chiều: tổng duyệt, **quay video dự phòng** từng luồng demo | Thao tác demo trên giao diện |
-| **Tester** (Thạch) | Dựng app trên local từ nhánh `dev`, smoke test các luồng chính theo vai trò, gửi **danh sách lỗi chặn demo** trước tối nay (ghi vào `ERROR_STATUS`) | Viết bộ tài liệu demo (mục 5) | Chạy lại smoke test sau khi đóng băng. Điều phối tổng duyệt có bấm giờ | Trình bày test, lỗi đã biết và câu hỏi xin góp ý. Ghi lại góp ý của thầy |
+| **Tester** (Thạch) | Dựng app trên local từ nhánh `dev`, smoke test các luồng chính theo vai trò, gửi **danh sách lỗi chặn demo** trước tối nay (mở GitHub Issue) | Viết bộ tài liệu demo (mục 5) | Chạy lại smoke test sau khi đóng băng. Điều phối tổng duyệt có bấm giờ | Trình bày test, lỗi đã biết và câu hỏi xin góp ý. Ghi lại góp ý của thầy |
 
 Hai người FE tự chia nhau: một người lo luồng **Customer**, một người lo màn hình **Staff, Manager, Admin**.
 
@@ -79,7 +79,7 @@ Smoke test của Thạch (T7) phủ các luồng:
 1. **Chỉ sửa lỗi chặn demo**, không thêm tính năng. Mỗi bản sửa đi qua PR vào `dev`, CI xanh, có người duyệt.
 2. **Đóng băng code 12h trưa T2 07/12.** Sau giờ đó không merge gì nữa. Mọi người demo từ cùng một bản `dev`.
 3. Lỗi chưa sửa kịp thì đưa vào danh sách "lỗi đã biết". Nói trước với thầy tốt hơn là để lỗi lộ ra giữa buổi demo.
-4. Phát hiện lỗi thì ghi vào [ERROR_STATUS.md](../ERROR_STATUS.md).
+4. Phát hiện lỗi thì mở GitHub Issue (WORKFLOW mục 4.4).
 5. Push lên repo B đúng bảng phân công trong `WORKFLOW.md` mục 5, commit message giống hệt bảng (xem E-56). FE cần thống nhất lại phần đang lệch bảng (E-57).
 6. **Phương án dự phòng:** nếu app lỗi lúc demo thì chiếu video đã quay ở T2.
 7. Tối T2: không sửa gì nữa.
@@ -98,7 +98,7 @@ _Điền sau cuộc họp._
 
 ## 8. Sau buổi demo (từ 09/12)
 
-- Ghi góp ý của thầy vào `docs/reports/2026-12-08-feedback-demo.md`, rồi chuyển thành mục trong `ERROR_STATUS.md` và `ROADMAP.md`.
+- Ghi góp ý của thầy vào `docs/reports/2026-12-08-feedback-demo.md`, rồi chuyển thành GitHub Issue và cập nhật `ROADMAP.md`.
 - Viết lại SRS từng bước (bối cảnh → vấn đề → nhu cầu → tầm nhìn → yêu cầu chức năng), có truy vết yêu cầu.
 - Bổ sung ADR (vì sao chọn PostgreSQL, Render + Vercel + Supabase).
 - Dọn tài liệu: thống nhất mã lỗi trong `ERROR_STATUS.md`, cập nhật phần đầu `ROADMAP.md` đang lỗi thời.
