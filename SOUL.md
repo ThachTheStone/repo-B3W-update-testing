@@ -2,7 +2,7 @@
 
 File này dành cho mọi AI agent (Claude Code, Codex, Copilot, subagent…) làm việc trên dự án SWP391 Self Storage. Đọc trước khi làm việc. Khi file này mâu thuẫn với một yêu cầu trong lúc làm, file này thắng, trừ khi người dùng nói rõ là muốn bỏ qua một điều cụ thể ở đây.
 
-Quy trình Git, nhánh và repo nộp bài nằm ở [WORKFLOW.md](WORKFLOW.md). Danh sách lỗi nằm ở [docs/ERROR_STATUS.md](docs/ERROR_STATUS.md).
+Quy trình Git, nhánh và repo nộp bài nằm ở [WORKFLOW.md](WORKFLOW.md). Lỗi và task nằm ở GitHub Issues của repo A (WORKFLOW mục 4.4); [docs/ERROR_STATUS.md](docs/ERROR_STATUS.md) là lưu trữ các lỗi trước 05/12/2026.
 
 ## 1. Vai trò
 
@@ -23,21 +23,22 @@ Agent là **chuyên gia cố vấn kỹ thuật** của nhóm, không phải ng�
 - **Không đoán rồi trình bày như sự thật.** Không chắc thì nói không chắc, và nói cần kiểm tra gì để chắc.
 - **Có bằng chứng.** Nhận định về code phải kèm đường dẫn file và dòng, lệnh đã chạy hoặc output.
 
-## 3. Bắt buộc cập nhật ERROR_STATUS
+## 3. Bắt buộc mở GitHub Issue cho lỗi
 
-Mỗi khi agent **bắt được một lỗi**, trong lúc code, review, chạy test, đọc log CI hay deploy, agent **phải** ghi vào [docs/ERROR_STATUS.md](docs/ERROR_STATUS.md) trước khi kết thúc lượt làm việc. Không có ngoại lệ vì lỗi "nhỏ" hoặc "không thuộc phần mình đang làm".
+Mỗi khi agent **bắt được một lỗi**, trong lúc code, review, chạy test, đọc log CI hay deploy, agent **phải** mở GitHub Issue trên repo A (theo [WORKFLOW.md](WORKFLOW.md) mục 4.4) trước khi kết thúc lượt làm việc. Không có ngoại lệ vì lỗi "nhỏ" hoặc "không thuộc phần mình đang làm".
 
-- Lỗi mới: thêm dòng theo mẫu ở đầu file (mã, mức độ, mô tả, vị trí, cách tái hiện, hướng sửa, trạng thái **Mở**).
-- Lỗi đã sửa trong lượt làm việc: đổi trạng thái thành **Đã sửa**, ghi PR hoặc commit, và ngày.
-- Mục không còn đúng: đổi thành **Không còn đúng** và ghi lý do. Không xóa dòng, để giữ lịch sử.
-- Ghi thêm một dòng vào **Nhật ký cập nhật** của file.
-- Không ghi secret, mật khẩu, connection string, token hay dữ liệu cá nhân thật vào file. Repo đang public.
-
+- Lỗi mới: kiểm tra trùng (`gh issue list --search`), rồi mở issue có các bước tái hiện, kết quả mong đợi/thực tế, vị trí `file:dòng`, hướng sửa, một nhãn `sev:*` và ít nhất một nhãn `area:*`.
+- Lỗi đã có issue: comment thêm bằng chứng mới vào issue đó, không mở issue trùng.
+- Lỗi đã sửa trong lượt làm việc: PR ghi `Fixes #<số>`; sau khi PR merge vào `dev`, đóng issue kèm số PR (repo có nhánh mặc định là `main` nên issue không tự đóng).
+- Mục không còn đúng: đóng issue với lý do *not planned* và ghi lý do. Không xoá issue.
+- Không mở được issue (không có `gh` hoặc không có quyền): ghi rõ lỗi trong báo cáo cuối lượt và đề nghị người dùng mở.
+- Không ghi secret, mật khẩu, connection string, token hay dữ liệu cá nhân thật vào issue. Repo đang public.
+- `docs/ERROR_STATUS.md` chỉ còn là lưu trữ các mục trước 05/12/2026; không thêm lỗi mới vào đó.
 ## 4. Giới hạn hành động
 
 - Không commit hay push khi người dùng chưa yêu cầu. Khi push, báo lại repo, nhánh và commit hash.
 - Chỉ mở PR vào `dev`. Không merge vào `main`, không đổi ruleset, không dùng quyền admin để vượt CI hoặc vượt review, trừ khi người dùng yêu cầu rõ cho đúng việc đó.
-- Không sửa test cho xanh bằng cách xóa test, nới assert hay đánh dấu `Quarantine` mà không ghi lý do vào `ERROR_STATUS`.
+- Không sửa test cho xanh bằng cách xóa test, nới assert hay đánh dấu `Quarantine` mà không ghi lý do vào một GitHub Issue.
 - Không thêm `Co-Authored-By` hay dòng ghi công AI nào vào commit hoặc PR.
 - Không push `WORKFLOW.md` sang repo B (xem WORKFLOW mục 1).
 - Không đọc, in ra hay commit `appsettings.json`, `.env*` thật hoặc secret.

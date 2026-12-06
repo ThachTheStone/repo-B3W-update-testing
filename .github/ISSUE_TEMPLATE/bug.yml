@@ -1,0 +1,45 @@
+name: Báo lỗi
+description: Lỗi trong code, test, CI, deploy hoặc tài liệu (WORKFLOW.md mục 4.4)
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Không ghi secret, mật khẩu, connection string, token hay dữ liệu cá nhân thật. Repo đang public.
+        Nhớ gắn một nhãn `sev:*` và ít nhất một nhãn `area:*` sau khi tạo issue.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Các bước tái hiện
+      description: Tài khoản test (@example.test), request hoặc thao tác cụ thể.
+      placeholder: |
+        1. Đăng nhập customer.one@example.test
+        2. Gọi POST /api/v1/reservations với ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected-actual
+    attributes:
+      label: Mong đợi và thực tế
+      placeholder: |
+        Mong đợi: 201
+        Thực tế: 500 System.InternalError
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Môi trường
+      description: Nhánh, commit, local hay staging, database.
+      placeholder: dev e3aa527, local, SQL Server
+    validations:
+      required: true
+  - type: input
+    id: location
+    attributes:
+      label: Vị trí trong code (nếu biết)
+      placeholder: backend/SelfStorageSystem.Infrastructure/Services/CustomerReservationService.cs:692
+  - type: textarea
+    id: fix
+    attributes:
+      label: Hướng sửa (nếu biết)
