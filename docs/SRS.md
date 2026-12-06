@@ -232,7 +232,7 @@ flowchart LR
     Sys --> UC20
 ```
 
-> Source: `SRS_Self_Storage_System.docx` (v3.0, §3.1). Note: §3.2 below keeps the 36-use-case breakdown (`UC-01`–`UC-36`) mapped to Flows 1–7 pending full reconciliation of `E-58` / issue #29.
+> Source: `SRS_Self_Storage_System.docx` (v3.0, §3.1) · Editable UML file for draw.io: [use-case-diagram.drawio](diagrams/use-case-diagram.drawio). Note: §3.2 below keeps the 36-use-case breakdown (`UC-01`–`UC-36`) mapped to Flows 1–7 pending full reconciliation of `E-58` / issue #29.
 
 ### 3.2 Use case list
 
