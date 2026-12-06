@@ -1,6 +1,6 @@
 import { useLanguage } from "../context/LanguageContext";
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import {
   ArrowRight,
   ArrowUpRight,
@@ -60,7 +60,7 @@ function SummaryCard({ label, value, detail, icon: Icon, to, linkLabel, badge, t
       <p className="reference-card-label">{label}</p>
       <div className="reference-summary-value">
         <strong>{format(value, type)}</strong>
-        {badge && <span className="reference-lime">{badge}</span>}
+        {badge && <>{" "}<span className="reference-lime">{badge}</span></>}
       </div>
       <span className="reference-summary-icon">
         <Icon size={22} strokeWidth={1.8} />
@@ -145,6 +145,9 @@ function OccupancyChart({ occupancy }) {
 }
 
 export default function AdminDashboard({ section = "overview" }) {
+  const { pathname } = useLocation();
+  const isOpsPortal = pathname.startsWith("/ops-");
+  const basePath = isOpsPortal ? "/ops" : "/admin";
   const { t, lang } = useLanguage();
   const label = (vi, en) => lang === "vi" ? vi : en;
   const titles = {
@@ -293,24 +296,24 @@ export default function AdminDashboard({ section = "overview" }) {
                 value={users.totalCustomers}
                 detail={`${format(users.totalUsers)} ${label("tài khoản", "accounts")} · ${format(users.totalStaff)} ${label("nhân viên", "staff")}`}
                 icon={Users}
-                to="/admin-users"
-                linkLabel={label("Quản lý tài khoản", "Manage Accounts")}
+                to={isOpsPortal ? `${basePath}-facility-report` : "/admin-users"}
+                linkLabel={isOpsPortal ? label("Xem báo cáo hệ thống", "View System Report") : label("Quản lý tài khoản", "Manage Accounts")}
               />
               <SummaryCard
                 label={label("Tổng ô kho", "Total Storage Units")}
                 value={occupancy.totalStorageUnits}
                 detail={`${format(occupancy.totalFacilities)} ${label("cơ sở toàn hệ thống", "facilities network-wide")}`}
                 icon={Building2}
-                to="/admin-facilities"
+                to={`${basePath}-facilities`}
                 linkLabel={label("Xem các cơ sở", "View All Facilities")}
                 badge={`${format(occupancy.availableUnits)} ${label("còn trống", "available")}`}
               />
               <SummaryCard label={label("Doanh thu tháng này", "Revenue this month")} value={revenue.thisMonthRevenue} type="money"
                 detail={label("So sánh theo tháng và tổng doanh thu", "Monthly comparison and total revenue")}
-                icon={ChartNoAxesCombined} to="/admin-revenue" linkLabel={label("Xem doanh thu", "View revenue")} />
+                icon={ChartNoAxesCombined} to={`${basePath}-revenue`} linkLabel={label("Xem doanh thu", "View revenue")} />
               <SummaryCard label={label("Tỷ lệ lấp đầy", "Occupancy rate")} value={occupancy.systemOccupancyRate} type="rate"
                 detail={label("Phân bố trạng thái ô kho toàn hệ thống", "System-wide unit status distribution")}
-                icon={Boxes} to="/admin-capacity" linkLabel={label("Xem công suất", "View capacity")} />
+                icon={Boxes} to={`${basePath}-capacity`} linkLabel={label("Xem công suất", "View capacity")} />
             </div>}
 
             {/* Revenue Card (Royal Blue accent) */}
@@ -386,7 +389,7 @@ export default function AdminDashboard({ section = "overview" }) {
                   <h2>{label("Tình trạng cơ sở", "Facility Overview")}</h2>
                   <p className="reference-muted">{label("Theo dõi sức chứa, tỷ lệ lấp đầy và trạng thái hoạt động của từng cơ sở.", "Monitor facility capacity, occupancy and operational status.")}</p>
                 </div>
-                <Link className="reference-pill reference-view-all hover:bg-slate-100 transition" to="/admin-facilities">
+                <Link className="reference-pill reference-view-all hover:bg-slate-100 transition" to={`${basePath}-facilities`}>
                   {label("Quản lý cơ sở", "Manage Facilities")} <ArrowRight size={14} />
                 </Link>
               </div>

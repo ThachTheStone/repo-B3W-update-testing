@@ -6,7 +6,7 @@ import CustomerLayouts from "../layouts/CustomerLayouts";
 import StaffLayouts from "../layouts/StaffLayouts";
 import AdminLayouts from "../layouts/AdminLayouts";
 import RequireAuth from "../components/RequireAuth";
-import { STAFF_ROLES, MANAGER_ROLES, ADMIN_ROLES, CUSTOMER_ROLES } from "../constants/roles";
+import { STAFF_ROLES, MANAGER_ROLES, BUSINESS_OPERATIONS_ROLES, ADMIN_ROLES, CUSTOMER_ROLES } from "../constants/roles";
 import { useLanguage } from "../context/LanguageContext";
 import PortalSessionStatus from "../components/PortalSessionStatus";
 import { useAuth } from "../hooks/useAuth";
@@ -194,19 +194,31 @@ function AppRoutes() {
               <Route path="/manager-facility-users" element={<ManagerFacilityUsersPage />} />
             </Route>
 
-            {/* Admin governance portal: strictly restricted to System Administrators */}
+            {/* Business Operations Manager portal (Role 4): system-wide facilities, pricing policies & reports */}
+            <Route element={<RequireAuth allowedRoles={BUSINESS_OPERATIONS_ROLES} />}>
+              <Route path="/ops" element={<Navigate to="/ops-overview" replace />} />
+              <Route path="/ops-overview" element={<AdminDashboard />} />
+              <Route path="/ops-revenue" element={<AdminDashboard key="ops-revenue" section="revenue" />} />
+              <Route path="/ops-capacity" element={<AdminDashboard key="ops-capacity" section="capacity" />} />
+              <Route path="/ops-facility-report" element={<AdminDashboard key="ops-facilities" section="facilities" />} />
+              <Route path="/ops-facilities" element={<AdminCrudPage key="ops-facilities" resource="facilities" />} />
+              <Route path="/ops-facilities/:id" element={<AdminCrudPage key="ops-facility-detail" resource="facilities" />} />
+              <Route path="/ops-pricing" element={<ManagerPricing />} />
+            </Route>
+
+            {/* Admin governance portal (Role 5): strictly restricted to System Administrators */}
             <Route element={<RequireAuth allowedRoles={ADMIN_ROLES} />}>
-              <Route path="/admin" element={<Navigate to="/admin-overview" replace />} />
-              <Route path="/admin-overview" element={<AdminDashboard />} />
-              <Route path="/admin-revenue" element={<AdminDashboard key="revenue" section="revenue" />} />
-              <Route path="/admin-capacity" element={<AdminDashboard key="capacity" section="capacity" />} />
-              <Route path="/admin-facility-report" element={<AdminDashboard key="facilities" section="facilities" />} />
-              <Route path="/admin-facilities" element={<AdminCrudPage key="facilities" resource="facilities" />} />
-              <Route path="/admin-facilities/:id" element={<AdminCrudPage key="facility-detail" resource="facilities" />} />
+              <Route path="/admin" element={<Navigate to="/admin-users" replace />} />
+              <Route path="/admin-overview" element={<Navigate to="/admin-users" replace />} />
+              <Route path="/admin-revenue" element={<Navigate to="/admin-users" replace />} />
+              <Route path="/admin-capacity" element={<Navigate to="/admin-users" replace />} />
+              <Route path="/admin-facility-report" element={<Navigate to="/admin-users" replace />} />
+              <Route path="/admin-facilities" element={<Navigate to="/admin-users" replace />} />
+              <Route path="/admin-facilities/:id" element={<Navigate to="/admin-users" replace />} />
               <Route path="/admin-users" element={<AdminUsers />} />
               <Route path="/admin-users/:id" element={<AdminUserDetail />} />
               <Route path="/admin-audit-log" element={<AdminAuditLog />} />
-              <Route path="/admin-pricing" element={<ManagerPricing />} />
+              <Route path="/admin-pricing" element={<Navigate to="/admin-users" replace />} />
             </Route>
           </Route>
 

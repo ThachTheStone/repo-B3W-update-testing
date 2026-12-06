@@ -17,9 +17,10 @@ export const USER_ROLES = Object.freeze({
 });
 
 export const ROLE_OPTIONS = Object.freeze([
-  [USER_ROLES.CUSTOMER, "Customer"],
+  [USER_ROLES.CUSTOMER, "Storage Customer"],
   [USER_ROLES.FACILITY_STAFF, "Facility Staff"],
   [USER_ROLES.FACILITY_MANAGER, "Facility Manager"],
+  [USER_ROLES.BUSINESS_OPERATIONS_MANAGER, "Business Operations Manager"],
   [USER_ROLES.SYSTEM_ADMINISTRATOR, "System Administrator"],
 ]);
 
@@ -41,9 +42,14 @@ export const ADMIN_ROLES = Object.freeze([
   USER_ROLES.SYSTEM_ADMIN,
 ]);
 
+export const BUSINESS_OPERATIONS_ROLES = Object.freeze([
+  USER_ROLES.BUSINESS_OPERATIONS_MANAGER,
+  "businessoperationsmanager",
+  "operations",
+]);
+
 export const MANAGER_ROLES = Object.freeze([
   USER_ROLES.FACILITY_MANAGER,
-  USER_ROLES.BUSINESS_OPERATIONS_MANAGER,
   USER_ROLES.MANAGER,
 ]);
 
@@ -63,9 +69,10 @@ export function hasAnyRole(userRoles = [], targetRoles = []) {
 
 export function getDefaultRouteForUser(user) {
   const roles = (user?.roles || []).map((r) => r.toLowerCase());
+  if (hasAnyRole(roles, BUSINESS_OPERATIONS_ROLES)) return "/ops-overview";
   if (hasAnyRole(roles, MANAGER_ROLES)) return "/manager-dashboard";
   if (hasAnyRole(roles, STAFF_ROLES)) return "/staff-dashboard";
-  if (hasAnyRole(roles, ADMIN_ROLES)) return "/admin-overview";
+  if (hasAnyRole(roles, ADMIN_ROLES)) return "/admin-users";
   // Customers land on their home page ("Trang chủ") after signing in.
   return "/dashboard";
 }
