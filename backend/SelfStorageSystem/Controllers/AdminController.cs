@@ -194,7 +194,7 @@ public class AdminController : ControllerBase
     /// <summary>
     /// Thống kê KPI chuỗi kho (doanh thu tổng, tỷ lệ lấp đầy toàn hệ thống).
     /// </summary>
-    [Authorize(Roles = RoleConstants.SystemAdministrator)]
+    [Authorize(Roles = RoleConstants.BusinessOperationsOrAdmin)]
     [HttpGet("dashboard/overview")]
     [ProducesResponseType(typeof(ApiResponse<AdminDashboardOverviewDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetDashboardOverview(CancellationToken cancellationToken)
@@ -210,7 +210,7 @@ public class AdminController : ControllerBase
     /// <summary>
     /// Danh sách cơ sở (kèm số ô kho và nhân sự đang hoạt động).
     /// </summary>
-    [Authorize(Roles = RoleConstants.SystemAdministrator)]
+    [Authorize(Roles = RoleConstants.BusinessOperationsOrAdmin)]
     [HttpGet("facilities")]
     [ProducesResponseType(typeof(ApiResponse<PagedResult<AdminFacilitySummaryDto>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
@@ -225,7 +225,7 @@ public class AdminController : ControllerBase
     /// <summary>
     /// Chi tiết cơ sở (kèm nhân sự đang gán và thống kê trạng thái ô kho).
     /// </summary>
-    [Authorize(Roles = RoleConstants.SystemAdministrator)]
+    [Authorize(Roles = RoleConstants.BusinessOperationsOrAdmin)]
     [HttpGet("facilities/{id:long}")]
     [ProducesResponseType(typeof(ApiResponse<AdminFacilityDetailDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
@@ -240,7 +240,7 @@ public class AdminController : ControllerBase
     /// <summary>
     /// Tạo cơ sở mới.
     /// </summary>
-    [Authorize(Roles = RoleConstants.SystemAdministrator)]
+    [Authorize(Roles = RoleConstants.BusinessOperationsOrAdmin)]
     [HttpPost("facilities")]
     [ProducesResponseType(typeof(ApiResponse<AdminFacilityDetailDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
@@ -259,7 +259,7 @@ public class AdminController : ControllerBase
     /// <summary>
     /// Cập nhật thông tin cơ sở.
     /// </summary>
-    [Authorize(Roles = RoleConstants.SystemAdministrator)]
+    [Authorize(Roles = RoleConstants.BusinessOperationsOrAdmin)]
     [HttpPut("facilities/{id:long}")]
     [ProducesResponseType(typeof(ApiResponse<AdminFacilityDetailDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
@@ -280,7 +280,7 @@ public class AdminController : ControllerBase
     /// <summary>
     /// Cập nhật nhanh trạng thái cơ sở (active / inactive / maintenance).
     /// </summary>
-    [Authorize(Roles = RoleConstants.SystemAdministrator)]
+    [Authorize(Roles = RoleConstants.BusinessOperationsOrAdmin)]
     [HttpPut("facilities/{id:long}/status")]
     [ProducesResponseType(typeof(ApiResponse<AdminFacilityDetailDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
@@ -317,7 +317,7 @@ public class AdminController : ControllerBase
     /// <summary>
     /// Thiết lập / cập nhật quy tắc tính phí toàn hệ thống hoặc theo cơ sở.
     /// </summary>
-    [Authorize(Roles = RoleConstants.SystemAdministrator)]
+    [Authorize(Roles = RoleConstants.BusinessOperationsOrAdmin)]
     [HttpPut("pricing/fees")]
     [ProducesResponseType(typeof(ApiResponse<OperationsFeeDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]

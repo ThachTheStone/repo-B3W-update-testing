@@ -619,7 +619,7 @@ public class ManagerController : ControllerBase
     /// Cap nhat / thiet lap bieu gia thue moi cho loai kho tai co so.
     /// Chi danh rieng cho system_administrator (Manager chi co quyen xem GET).
     /// </summary>
-    [Authorize(Roles = RoleConstants.SystemAdministrator)]
+    [Authorize(Roles = RoleConstants.BusinessOperationsOrAdmin)]
     [HttpPut("facilities/{facilityId:long}/pricing/rates")]
     [HttpPut("pricing/rates")]
     [ProducesResponseType(typeof(ApiResponse<OperationsRateDto>), StatusCodes.Status200OK)]
@@ -696,7 +696,7 @@ public class ManagerController : ControllerBase
     /// Thiet lap / cap nhat quy tac tinh phi toan he thong hoac theo co so.
     /// Chi danh rieng cho system_administrator (Manager chi co quyen xem GET).
     /// </summary>
-    [Authorize(Roles = RoleConstants.SystemAdministrator)]
+    [Authorize(Roles = RoleConstants.BusinessOperationsOrAdmin)]
     [HttpPut("pricing/fees")]
     [ProducesResponseType(typeof(ApiResponse<OperationsFeeDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status400BadRequest)]
@@ -797,9 +797,8 @@ public class ManagerController : ControllerBase
         isSystemAdmin = User.IsInRole(RoleConstants.SystemAdministrator) ||
                         User.IsInRole("system_administrator") ||
                         User.IsInRole("admin") ||
-#pragma warning disable CS0618 // Type or member is obsolete - retained for backward compatibility with legacy tokens
                         User.IsInRole(RoleConstants.BusinessOperationsManager) ||
-#pragma warning restore CS0618
+                        User.IsInRole("BusinessOperationsManager") ||
                         User.IsInRole("business_operations_manager");
         userId = 0;
         var claim = User.FindFirstValue(ClaimTypes.NameIdentifier);
