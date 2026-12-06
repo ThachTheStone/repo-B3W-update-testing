@@ -538,7 +538,7 @@ export default function CustomerStorageBooking() {
                       </label>
                       <label>
                         Số điện thoại *
-                        <input required type="tel" pattern="[+0-9 ()-]{8,20}" autoComplete="tel" value={draft.phone} onChange={(e) => patch({ phone: e.target.value })} />
+                        <input required type="tel" pattern="(?:[0-9+ ]|\(|\)|-){8,20}" autoComplete="tel" value={draft.phone} onChange={(e) => patch({ phone: e.target.value })} />
                       </label>
                     </div>
                   </Panel>

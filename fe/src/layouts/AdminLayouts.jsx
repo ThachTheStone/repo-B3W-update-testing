@@ -48,6 +48,8 @@ function ManagementShell() {
         isOpen={mobileSidebarOpen}
         onClose={closeMobileSidebar}
         isAdmin={Boolean(isAdminView)}
+        homeTo={profile?.isAdmin ? "/admin-users" : profile?.isOperations ? "/ops-overview" : "/manager-dashboard"}
+        consoleLabel={profile?.isOperations ? "Business Operations Console" : undefined}
       />
       <div className="flex min-w-0 flex-1 flex-col w-full">
         <AdminTopbar

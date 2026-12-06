@@ -59,7 +59,7 @@ export default function StaffFacilityUnits({ initialFacilityId = "1" }) {
 
   const counts = useMemo(() => {
     return units.reduce((result, unit) => {
-      const status = String(unit.status || "unknown").toLowerCase();
+      const status = String(unit.physicalStatus || unit.status || "unknown").toLowerCase();
       result[status] = (result[status] || 0) + 1;
       return result;
     }, {});
@@ -98,7 +98,7 @@ export default function StaffFacilityUnits({ initialFacilityId = "1" }) {
 
   const filteredUnits = useMemo(() => {
     return units.filter((unit) => {
-      const status = String(unit.status || "").toLowerCase();
+      const status = String(unit.physicalStatus || unit.status || "").toLowerCase();
       const matchesFilter =
         activeFilter === "all" ||
         status === activeFilter ||
@@ -240,7 +240,8 @@ export default function StaffFacilityUnits({ initialFacilityId = "1" }) {
 
             <div className="max-h-[440px] divide-y divide-slate-100 overflow-y-auto">
               {filteredUnits.map((unit) => {
-                const status = STATUS_CONFIG[String(unit.status || "").toLowerCase()] || STATUS_CONFIG.available;
+                const rawStatus = String(unit.physicalStatus || unit.status || "available").toLowerCase();
+                const status = STATUS_CONFIG[rawStatus] || STATUS_CONFIG.available;
                 const expanded = expandedUnitId === unit.unitId;
                 return (
                   <div key={unit.unitId} className="grid grid-cols-[72px_minmax(0,1fr)_88px_72px] items-center gap-2 px-3 py-2.5 text-xs transition hover:bg-blue-50/30 sm:grid-cols-[82px_minmax(0,1.3fr)_92px_minmax(0,1fr)_100px]">
@@ -248,7 +249,7 @@ export default function StaffFacilityUnits({ initialFacilityId = "1" }) {
                     <span className="truncate text-slate-600" title={unit.unitTypeName}>{compactUnitType(unit.unitTypeName)}</span>
                     <span className={`inline-flex w-fit items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${status.badge}`}>
                       <span className={`h-1.5 w-1.5 rounded-full ${status.dot}`} />
-                      {translateStatus ? translateStatus(unit.status) : status.label}
+                      {translateStatus ? translateStatus(rawStatus) : status.label}
                     </span>
                     <span className="hidden truncate text-slate-600 sm:block">{unit.customerName || "—"}</span>
                     <button
