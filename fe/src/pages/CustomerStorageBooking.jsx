@@ -12,6 +12,7 @@ import facilityService from "../api/facilityService";
 import { getStorageUnitPhoto } from "../constants/assets";
 import { bookingSizes, durations, timeSlots } from "../data/bookingOptions";
 import { TYPE_INFO, num } from "../data/storageCatalog";
+import { SEPAY_ORDER_STORAGE_KEY, buildBookingQrOrder } from "../constants/sepayConfig";
 import "../styles/booking.css";
 
 const steps = ["service", "space", "details", "quote", "complete"];
@@ -27,7 +28,7 @@ export default function CustomerStorageBooking() {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const step = Math.max(0, steps.indexOf(params.get("step")));
-  const [draft, setDraft] = useState({ service: "", facility: "", size: "", volume: "", ac: false, name: user?.fullName || "", email: user?.email || "", phone: user?.phoneNumber || "", duration: "1 tháng", date: undefined, time: "", paymentTiming: "now", paymentMethod: "card", pickupAddress: "", promoCode: "", salesContact: false });
+  const [draft, setDraft] = useState({ service: "", facility: "", size: "", volume: "", ac: false, name: user?.fullName || "", email: user?.email || "", phone: user?.phoneNumber || "", duration: "1 tháng", date: undefined, time: "", paymentTiming: "now", paymentMethod: "qr", pickupAddress: "", promoCode: "", salesContact: false });
   const [facilities, setFacilities] = useState([]);
   const [types, setTypes] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -81,24 +82,25 @@ export default function CustomerStorageBooking() {
   const shippingReady = draft.service !== "pickup" || (draft.pickupAddress.trim().length >= 10 && shipping?.address === draft.pickupAddress.trim());
   const quote = getBookingQuotePreview({ pickup: draft.service === "pickup", shippingReady, promo: promo?.valid });
   const canConfirm = shippingReady && (draft.paymentTiming === "cod" || ["card", "qr"].includes(draft.paymentMethod));
-  // "Thanh toán QR, MoMo Banking": open the QR payment page with this booking's summary.
-  const payByQr = () => {
-    const d = draft.date;
-    const stamp = d ? `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}` : "";
-    navigate("/qr-payment", { state: { order: {
-      code: `RSV-${stamp}-${String(Math.floor(Math.random() * 100000)).padStart(5, "0")}`,
-      amount: quote.total,
-      facility: draft.service === "pickup" ? "Lấy hàng tận nhà" : facility?.name,
-      size: sizes.find((s) => s.id === draft.size)?.name,
-      duration: draft.duration === "unknown" ? "Chưa xác định" : draft.duration,
-      date: d ? `${d.toLocaleDateString("vi-VN")}${draft.time ? ` · ${draft.time}` : ""}` : "",
-      email: draft.email,
-    } } });
+  // "Thanh toán QR Code (SePay / VietQR)": open the QR payment page with full storage, customer, and price details.
+  const openQrPayment = () => {
+    const order = buildBookingQrOrder({
+      draft,
+      facility,
+      selectedSize,
+      serviceName: service?.name,
+      quote,
+      promoCode: promo?.valid ? promo.code : "",
+    });
+    try {
+      sessionStorage.setItem(SEPAY_ORDER_STORAGE_KEY, JSON.stringify(order));
+    } catch { /* ignore storage restrictions */ }
+    navigate("/qr-payment", { state: { order } });
   };
   const next = (event) => {
     event.preventDefault();
     if (step === 2 && !validDetails) { form.current?.reportValidity(); return; }
-    if (step === 3 && canConfirm && draft.paymentTiming === "now" && draft.paymentMethod === "qr") { payByQr(); return; }
+    if (step === 3 && canConfirm && draft.paymentTiming === "now" && draft.paymentMethod === "qr") { openQrPayment(); return; }
     if (step === 3 && canConfirm) { setCompleted(true); go(4); return; }
     if (step < maxStep) go(step + 1);
   };
@@ -137,5 +139,5 @@ export default function CustomerStorageBooking() {
     {step === 3 && <BookingQuote draft={draft} patch={patch} facility={facility} size={selectedSize} quote={quote} shipping={shipping} setShipping={setShipping} promo={promo} setPromo={setPromo} />}
     {step === 4 && <BookingComplete draft={draft} />}
     </form>
-  </main>{step < 4 && <div className="booking-bottom"><button type="button" disabled={step === 0} onClick={() => go(step - 1)}>← Quay lại</button><div><small>BƯỚC {step + 1}/{steps.length}</small><strong>{titles[step]}</strong></div><button className={`booking-next ${step === 3 && draft.paymentTiming === "now" ? "quote-pay-button" : ""}`} form="booking-form" type="submit" disabled={step === 3 ? !canConfirm : step >= maxStep}>{step === 3 ? draft.paymentTiming === "cod" ? "Xác nhận đặt chỗ →" : `Thanh toán ${quoteMoney(quote.total)} →` : step === 2 ? "Xem báo giá →" : "Tiếp tục →"}</button></div>}</div>;
+  </main>{step < 4 && <div className="booking-bottom"><button type="button" disabled={step === 0} onClick={() => go(step - 1)}>← Quay lại</button><div><small>BƯỚC {step + 1}/{steps.length}</small><strong>{titles[step]}</strong></div><button className={`booking-next ${step === 3 && draft.paymentTiming === "now" ? "quote-pay-button" : ""}`} form="booking-form" type="submit" disabled={step === 3 ? !canConfirm : step >= maxStep}>{step === 3 ? draft.paymentTiming === "cod" ? "Xác nhận đặt chỗ →" : draft.paymentMethod === "qr" ? `Thanh toán QR Code ${quoteMoney(quote.total)} →` : `Thanh toán ${quoteMoney(quote.total)} →` : step === 2 ? "Xem báo giá →" : "Tiếp tục →"}</button></div>}</div>;
 }
