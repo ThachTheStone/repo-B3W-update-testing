@@ -14,6 +14,25 @@ export const SEPAY_CONFIG = Object.freeze({
   template: env.VITE_SEPAY_QR_TEMPLATE || "compact",
 });
 
+export function durationToMonths(duration) {
+  if (!duration || duration === "unknown") return 1;
+  if (String(duration).includes("1+")) return 12;
+  const match = String(duration).match(/(\d+)/);
+  if (!match) return 1;
+  const parsed = Number(match[1]);
+  return Number.isFinite(parsed) && parsed >= 1 ? Math.min(12, parsed) : 1;
+}
+
+export function toLocalIsoDate(date) {
+  if (!date) return "";
+  const d = date instanceof Date ? date : new Date(date);
+  if (Number.isNaN(d.getTime())) return "";
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
 export function buildSePayQrUrl({ amount, description, bankCode, accountNo, template } = {}) {
   const params = new URLSearchParams({
     acc: accountNo || SEPAY_CONFIG.accountNo,
@@ -40,24 +59,56 @@ export function buildVietQrFallbackUrl({ amount, description, bankCode, accountN
   return `${SEPAY_CONFIG.fallbackBaseUrl}?${params.toString()}`;
 }
 
-export function buildBookingQrOrder({ draft, facility, selectedSize, serviceName, quote, promoCode }) {
+export function buildBookingQrOrder({
+  draft,
+  facility,
+  selectedSize,
+  serviceName,
+  quote,
+  promoCode,
+  reservation,
+  checkout,
+}) {
   const d = draft?.date ? new Date(draft.date) : null;
   const stamp = d
     ? `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}`
     : "";
   const randomSuffix = String(Math.floor(Math.random() * 100000)).padStart(5, "0");
-  const durationLabel = draft?.duration === "unknown" ? "Chưa xác định" : draft?.duration || "";
+  const durationLabel = draft?.duration === "unknown" ? "Chưa xác định (1 tháng)" : draft?.duration || "";
   const dateLabel = d ? `${d.toLocaleDateString("vi-VN")}${draft?.time ? ` · ${draft.time}` : ""}` : "";
   const now = Date.now();
   const isPickup = draft?.service === "pickup";
+  const isLiveOrder = Boolean(reservation?.reservationId && checkout?.paymentId);
+
+  const vietQr = checkout?.vietQr || null;
+  const orderCode = reservation?.reservationCode || `RSV${stamp}${randomSuffix}`;
+  const transferContent =
+    vietQr?.transferContent || (checkout?.invoiceId ? `DH${checkout.invoiceId}` : orderCode);
+  const payableAmount =
+    checkout?.amount ?? vietQr?.amount ?? reservation?.firstPaymentAmount ?? quote?.firstPaymentAmount ?? quote?.total ?? 0;
+
+  const expiresAt = reservation?.holdUntil
+    ? new Date(reservation.holdUntil).getTime()
+    : now + (checkout?.expiresInSeconds || 15 * 60) * 1000;
 
   return {
-    code: `RSV${stamp}${randomSuffix}`,
-    amount: quote?.total || 0,
+    isLiveOrder,
+    reservationId: reservation?.reservationId || null,
+    paymentId: checkout?.paymentId || null,
+    invoiceId: checkout?.invoiceId || reservation?.invoiceId || null,
+    invoiceNo: checkout?.invoiceNo || reservation?.invoiceNo || "",
+    code: orderCode,
+    transferContent,
+    amount: payableAmount,
+    bankCode: vietQr?.bankCode || SEPAY_CONFIG.bankCode,
+    bankName: vietQr?.bankCode && vietQr.bankCode !== "Techcombank" ? vietQr.bankCode : SEPAY_CONFIG.bankDisplayName,
+    accountNo: vietQr?.accountNo || SEPAY_CONFIG.accountNo,
+    accountName: vietQr?.accountName || SEPAY_CONFIG.accountName,
+    qrImageUrl: vietQr?.qrImageUrl || "",
     createdAt: now,
-    expiresAt: now + 15 * 60 * 1000,
-    facility: isPickup ? "Lấy hàng tận nhà" : facility?.name || "",
-    size: selectedSize?.name || "",
+    expiresAt,
+    facility: isPickup ? "Lấy hàng tận nhà" : reservation?.facilityName || facility?.name || "",
+    size: reservation?.unitTypeName || selectedSize?.name || "",
     duration: durationLabel,
     date: dateLabel,
     email: draft?.email?.trim() || "",
@@ -70,10 +121,11 @@ export function buildBookingQrOrder({ draft, facility, selectedSize, serviceName
     storage: {
       serviceId: draft?.service || "",
       serviceName: serviceName || (isPickup ? "Lấy hàng tận nhà" : "Giao tại kho"),
-      facilityName: facility?.name || "",
+      facilityName: reservation?.facilityName || facility?.name || "",
       facilityCode: facility?.code || "",
       facilityAddress: [facility?.address, facility?.city].filter(Boolean).join(", "),
-      sizeName: selectedSize?.name || "",
+      unitCode: reservation?.unitCode || "",
+      sizeName: reservation?.unitTypeName || selectedSize?.name || "",
       dimensions: selectedSize?.dimensions || "",
       volume: draft?.volume || "",
       ac: Boolean(draft?.ac),
@@ -82,14 +134,16 @@ export function buildBookingQrOrder({ draft, facility, selectedSize, serviceName
     },
     breakdown: quote
       ? {
-          storage: quote.storage,
-          shipping: quote.shipping,
-          subtotal: quote.subtotal,
-          tax: quote.tax,
-          deposit: quote.deposit,
-          discount: quote.discount,
-          promoCode: promoCode || "",
-          total: quote.total,
+          storage: quote.rentSubtotal ?? quote.storage ?? 0,
+          shipping: quote.shipping ?? 0,
+          bookingFee: quote.bookingFee ?? reservation?.bookingFee ?? 0,
+          subtotal: quote.rentSubtotal ?? quote.subtotal ?? 0,
+          tax: quote.totalTaxAmount ?? quote.tax ?? reservation?.taxAmount ?? 0,
+          deposit: quote.depositAmount ?? quote.deposit ?? reservation?.securityDeposit ?? 0,
+          discount: quote.discountAmount ?? quote.discount ?? reservation?.discountAmount ?? 0,
+          promoCode: quote.appliedPromotionCode || promoCode || "",
+          total: payableAmount,
+          totalContract: quote.totalContractAmount ?? reservation?.quotedTotal ?? payableAmount,
         }
       : null,
   };
