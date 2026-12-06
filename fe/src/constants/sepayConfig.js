@@ -7,10 +7,10 @@ const env = (typeof import.meta !== "undefined" && import.meta.env) || {};
 export const SEPAY_CONFIG = Object.freeze({
   qrBaseUrl: (env.VITE_SEPAY_QR_BASE_URL || "https://qr.sepay.vn/img").replace(/\/+$/, ""),
   fallbackBaseUrl: "https://vietqr.app/img",
-  bankCode: env.VITE_SEPAY_BANK_CODE || "MBBank",
-  bankDisplayName: env.VITE_SEPAY_BANK_NAME || "MB Bank (Ngân hàng Quân Đội)",
-  accountNo: env.VITE_SEPAY_ACCOUNT_NO || "0817495759",
-  accountName: env.VITE_SEPAY_ACCOUNT_NAME || "GO BOX SELF STORAGE",
+  bankCode: env.VITE_SEPAY_BANK_CODE || "Techcombank",
+  bankDisplayName: env.VITE_SEPAY_BANK_NAME || "Techcombank (Ngân hàng Kỹ Thương Việt Nam)",
+  accountNo: env.VITE_SEPAY_ACCOUNT_NO || "19072510876018",
+  accountName: env.VITE_SEPAY_ACCOUNT_NAME || "NGUYEN TAN DUNG",
   template: env.VITE_SEPAY_QR_TEMPLATE || "compact",
 });
 

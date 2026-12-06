@@ -6,8 +6,8 @@ test("buildSePayQrUrl builds valid SePay QR URL with bank, account, amount and m
   const url = new URL(buildSePayQrUrl({ amount: 1768000, description: "RSV2026120612345" }));
   assert.equal(url.origin, "https://qr.sepay.vn");
   assert.equal(url.pathname, "/img");
-  assert.equal(url.searchParams.get("bank"), "MBBank");
-  assert.equal(url.searchParams.get("acc"), "0817495759");
+  assert.equal(url.searchParams.get("bank"), "Techcombank");
+  assert.equal(url.searchParams.get("acc"), "19072510876018");
   assert.equal(url.searchParams.get("amount"), "1768000");
   assert.equal(url.searchParams.get("des"), "RSV2026120612345");
 });
