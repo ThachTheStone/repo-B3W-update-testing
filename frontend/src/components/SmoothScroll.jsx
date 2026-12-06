@@ -21,6 +21,8 @@ export default function SmoothScroll({ children }) {
     });
 
     lenisRef.current = lenis;
+    // Exposed so in-page anchor menus (Header) can scroll through Lenis instead of fighting it.
+    window.__goboxLenis = lenis;
 
     let animId;
     function raf(time) {
@@ -33,6 +35,7 @@ export default function SmoothScroll({ children }) {
       cancelAnimationFrame(animId);
       lenis.destroy();
       lenisRef.current = null;
+      if (window.__goboxLenis === lenis) delete window.__goboxLenis;
     };
   }, [nativeScroll]);
 

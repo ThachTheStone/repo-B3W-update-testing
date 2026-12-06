@@ -54,12 +54,12 @@ function exportFacilities(facilities) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function SummaryCard({ label, value, detail, icon: Icon, to, linkLabel, badge }) {
+function SummaryCard({ label, value, detail, icon: Icon, to, linkLabel, badge, type }) {
   return (
     <article className="reference-card reference-summary">
       <p className="reference-card-label">{label}</p>
       <div className="reference-summary-value">
-        <strong>{format(value)}</strong>
+        <strong>{format(value, type)}</strong>
         {badge && <span className="reference-lime">{badge}</span>}
       </div>
       <span className="reference-summary-icon">
@@ -75,12 +75,13 @@ function SummaryCard({ label, value, detail, icon: Icon, to, linkLabel, badge })
 }
 
 function OccupancyChart({ occupancy }) {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const label = (vi, en) => lang === "vi" ? vi : en;
   const segments = [
-    ["Occupied", occupancy.occupiedUnits, "#2563eb"],     // Royal Blue
-    ["Available", occupancy.availableUnits, "#94a3b8"],    // Slate Gray
-    ["Reserved", occupancy.reservedUnits, "#f59e0b"],     // Amber
-    ["Maintenance", occupancy.maintenanceUnits, "#f43f5e"], // Rose
+    [label("Đang thuê", "Occupied"), occupancy.occupiedUnits, "#2563eb"],     // Royal Blue
+    [label("Còn trống", "Available"), occupancy.availableUnits, "#94a3b8"],    // Slate Gray
+    [label("Đã giữ chỗ", "Reserved"), occupancy.reservedUnits, "#f59e0b"],     // Amber
+    [label("Bảo trì", "Maintenance"), occupancy.maintenanceUnits, "#f43f5e"], // Rose
   ];
   const total = segments.reduce((sum, [, value]) => sum + Math.max(0, Number(value) || 0), 0);
   let offset = 0;
@@ -123,7 +124,7 @@ function OccupancyChart({ occupancy }) {
         </svg>
         <div className="reference-ring-center">
           <strong>{format(occupancy.totalStorageUnits)}</strong>
-          <span className="reference-lime">{format(occupancy.systemOccupancyRate, "rate")} occupied</span>
+          <span className="reference-lime">{format(occupancy.systemOccupancyRate, "rate")} {label("đã sử dụng", "occupied")}</span>
         </div>
       </div>
       <div className="reference-ring-legend">
@@ -143,8 +144,21 @@ function OccupancyChart({ occupancy }) {
   );
 }
 
-export default function AdminDashboard() {
-  const { t, formatCurrency } = useLanguage();
+export default function AdminDashboard({ section = "overview" }) {
+  const { t, lang } = useLanguage();
+  const label = (vi, en) => lang === "vi" ? vi : en;
+  const titles = {
+    overview: ["Tổng quan hệ thống", "System overview"],
+    revenue: ["Báo cáo doanh thu", "Revenue report"],
+    capacity: ["Công suất kho", "Storage capacity"],
+    facilities: ["Báo cáo cơ sở", "Facility report"],
+  };
+  const descriptions = {
+    overview: ["Các chỉ số chính. Chọn tác vụ bên trái để xem chi tiết hoặc quản lý.", "Key metrics at a glance. Choose a task on the left for details or management."],
+    revenue: ["Theo dõi doanh thu tháng này, tháng trước và tổng doanh thu.", "Compare this month with last month and review total revenue."],
+    capacity: ["Theo dõi ô kho đang thuê, còn trống, đã giữ chỗ và bảo trì.", "Review occupied, available, reserved and maintenance units."],
+    facilities: ["Tìm kiếm, so sánh công suất các cơ sở và xuất dữ liệu đang lọc.", "Search facilities, compare capacity and export the filtered records."],
+  };
   const [overview, setOverview] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -196,22 +210,22 @@ export default function AdminDashboard() {
   const ready = !loading && !error && Boolean(overview);
 
   return (
-    <div className="reference-dashboard max-w-7xl mx-auto">
+    <div className={`reference-dashboard admin-task-page admin-task-${section} max-w-7xl mx-auto`}>
       {/* Top Toolbar */}
       <div className="reference-toolbar">
         <div>
-          <h1>{t("nav.admin_dashboard", "Admin Dashboard")}</h1>
+          <h1>{label(...titles[section])}</h1>
           <p className="reference-muted mt-0.5">
-            System overview, revenue trends, and facility capacity across the enterprise.
+            {label(...descriptions[section])}
           </p>
         </div>
         <div className="reference-toolbar-actions">
-          <label className="reference-search">
+          {section === "facilities" && <><label className="reference-search">
             <Search size={16} strokeWidth={1.8} className="text-slate-400" />
             <input
               type="search"
-              aria-label="Search facility"
-              placeholder="Search facilities..."
+              aria-label={label("Tìm cơ sở", "Search facility")}
+              placeholder={label("Tìm tên, mã hoặc thành phố…", "Search name, code or city…")}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />
@@ -224,7 +238,7 @@ export default function AdminDashboard() {
           >
             <Upload size={14} />
             <span>{t("common.export_csv", "Xuất CSV")}</span>
-          </button>
+          </button></>}
           <button
             className="reference-outline-button"
             type="button"
@@ -273,30 +287,36 @@ export default function AdminDashboard() {
         <>
           {/* Top 3 KPI Cards */}
           <div className="reference-overview-grid">
-            <div className="reference-summary-stack">
+            {section === "overview" && <div className="reference-summary-stack">
               <SummaryCard
-                label="Total Customers"
+                label={label("Tổng khách hàng", "Total Customers")}
                 value={users.totalCustomers}
-                detail={`${format(users.totalUsers)} accounts · ${format(users.totalStaff)} staff`}
+                detail={`${format(users.totalUsers)} ${label("tài khoản", "accounts")} · ${format(users.totalStaff)} ${label("nhân viên", "staff")}`}
                 icon={Users}
                 to="/admin-users"
-                linkLabel="Manage Accounts"
+                linkLabel={label("Quản lý tài khoản", "Manage Accounts")}
               />
               <SummaryCard
-                label="Total Storage Units"
+                label={label("Tổng ô kho", "Total Storage Units")}
                 value={occupancy.totalStorageUnits}
-                detail={`${format(occupancy.totalFacilities)} facilities network-wide`}
+                detail={`${format(occupancy.totalFacilities)} ${label("cơ sở toàn hệ thống", "facilities network-wide")}`}
                 icon={Building2}
                 to="/admin-facilities"
-                linkLabel="View All Facilities"
-                badge={`${format(occupancy.availableUnits)} available`}
+                linkLabel={label("Xem các cơ sở", "View All Facilities")}
+                badge={`${format(occupancy.availableUnits)} ${label("còn trống", "available")}`}
               />
-            </div>
+              <SummaryCard label={label("Doanh thu tháng này", "Revenue this month")} value={revenue.thisMonthRevenue} type="money"
+                detail={label("So sánh theo tháng và tổng doanh thu", "Monthly comparison and total revenue")}
+                icon={ChartNoAxesCombined} to="/admin-revenue" linkLabel={label("Xem doanh thu", "View revenue")} />
+              <SummaryCard label={label("Tỷ lệ lấp đầy", "Occupancy rate")} value={occupancy.systemOccupancyRate} type="rate"
+                detail={label("Phân bố trạng thái ô kho toàn hệ thống", "System-wide unit status distribution")}
+                icon={Boxes} to="/admin-capacity" linkLabel={label("Xem công suất", "View capacity")} />
+            </div>}
 
             {/* Revenue Card (Royal Blue accent) */}
-            <section className="reference-card reference-revenue">
+            {section === "revenue" && <section className="reference-card reference-revenue">
               <div className="reference-card-heading">
-                <h2>Revenue This Month</h2>
+                <h2>{label("Doanh thu tháng này", "Revenue This Month")}</h2>
                 <span className="reference-chart-icon">
                   <ChartNoAxesCombined size={20} strokeWidth={1.8} />
                 </span>
@@ -311,13 +331,13 @@ export default function AdminDashboard() {
                     {format(growth, "rate")} <ArrowUpRight size={12} />
                   </span>
                 ) : (
-                  <span className="reference-muted">No baseline</span>
+                  <span className="reference-muted">{label("Chưa có dữ liệu so sánh", "No baseline")}</span>
                 )}
-                {growth !== null && <span className="reference-muted">vs last month</span>}
+                {growth !== null && <span className="reference-muted">{label("so với tháng trước", "vs last month")}</span>}
               </div>
               <div className="reference-chart-legend">
-                <span><i className="reference-solid-key" />This month</span>
-                <span><i className="reference-stripe-key" />Last month</span>
+                <span><i className="reference-solid-key" />{label("Tháng này", "This month")}</span>
+                <span><i className="reference-stripe-key" />{label("Tháng trước", "Last month")}</span>
               </div>
               <div
                 className="reference-revenue-chart"
@@ -331,8 +351,8 @@ export default function AdminDashboard() {
                 </div>
                 <div className="reference-chart-columns">
                   {[
-                    ["Last month", revenue.lastMonthRevenue, "striped"],
-                    ["This month", revenue.thisMonthRevenue, "solid"],
+                    [label("Tháng trước", "Last month"), revenue.lastMonthRevenue, "striped"],
+                    [label("Tháng này", "This month"), revenue.thisMonthRevenue, "solid"],
                   ].map(([label, value, kind]) => (
                     <div key={kind} className="reference-chart-column">
                       <div className="reference-bar-space">
@@ -349,25 +369,25 @@ export default function AdminDashboard() {
                 </div>
               </div>
               <div className="reference-revenue-foot">
-                <span>Total Corporate Revenue</span>
+                <span>{label("Tổng doanh thu hệ thống", "Total Corporate Revenue")}</span>
                 <strong>{format(revenue.totalRevenue, "money")}</strong>
               </div>
-            </section>
+            </section>}
 
             {/* Occupancy Donut Chart */}
-            <OccupancyChart occupancy={occupancy} />
+            {section === "capacity" && <OccupancyChart occupancy={occupancy} />}
           </div>
 
           {/* Consolidated 100% Full-Width Facility Overview Table with Inline Progress Bars */}
-          <div className="reference-details-grid">
+          {section === "facilities" && <div className="reference-details-grid">
             <section className="reference-card reference-table-card">
               <div className="reference-card-heading">
                 <div>
-                  <h2>Facility Overview</h2>
-                  <p className="reference-muted">Monitor facility capacity, real-time occupancy rates, and operational status.</p>
+                  <h2>{label("Tình trạng cơ sở", "Facility Overview")}</h2>
+                  <p className="reference-muted">{label("Theo dõi sức chứa, tỷ lệ lấp đầy và trạng thái hoạt động của từng cơ sở.", "Monitor facility capacity, occupancy and operational status.")}</p>
                 </div>
                 <Link className="reference-pill reference-view-all hover:bg-slate-100 transition" to="/admin-facilities">
-                  Manage Facilities <ArrowRight size={14} />
+                  {label("Quản lý cơ sở", "Manage Facilities")} <ArrowRight size={14} />
                 </Link>
               </div>
 
@@ -375,13 +395,13 @@ export default function AdminDashboard() {
                 <table className="reference-table">
                   <thead>
                     <tr>
-                      <th scope="col">Facility</th>
-                      <th scope="col">City</th>
-                      <th scope="col">Total Units</th>
-                      <th scope="col">Occupied</th>
-                      <th scope="col">Available</th>
-                      <th scope="col">Status</th>
-                      <th scope="col" className="min-w-[180px]">Occupancy Rate</th>
+                      <th scope="col">{label("Cơ sở", "Facility")}</th>
+                      <th scope="col">{label("Thành phố", "City")}</th>
+                      <th scope="col">{label("Tổng ô kho", "Total Units")}</th>
+                      <th scope="col">{label("Đang thuê", "Occupied")}</th>
+                      <th scope="col">{label("Còn trống", "Available")}</th>
+                      <th scope="col">{label("Trạng thái", "Status")}</th>
+                      <th scope="col" className="min-w-[180px]">{label("Tỷ lệ lấp đầy", "Occupancy Rate")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -440,8 +460,8 @@ export default function AdminDashboard() {
               {!facilities.length && (
                 <div className="admin-empty py-8 text-center">
                   <Boxes size={28} className="mx-auto text-slate-400 mb-2" />
-                  <strong className="block text-slate-800">{query ? "No matching facilities found" : "No facilities registered"}</strong>
-                  <p className="text-xs text-slate-500 mt-1">{query ? "Try searching with a different name, code or city." : "Facility records will appear here once configured."}</p>
+                  <strong className="block text-slate-800">{query ? label("Không tìm thấy cơ sở phù hợp", "No matching facilities found") : label("Chưa có cơ sở", "No facilities registered")}</strong>
+                  <p className="text-xs text-slate-500 mt-1">{query ? label("Thử tên, mã hoặc thành phố khác.", "Try another name, code or city.") : label("Cơ sở sẽ xuất hiện sau khi được cấu hình.", "Facilities will appear once configured.")}</p>
                   {query && (
                     <button type="button" onClick={() => setQuery("")} className="mt-2 text-xs font-semibold text-blue-600 underline">
                       Clear search
@@ -451,11 +471,11 @@ export default function AdminDashboard() {
               )}
 
               <div className="reference-table-footer">
-                <span>Showing {facilities.length} / {overview.facilityBreakdown.length} facilities network-wide</span>
-                <span className="font-semibold text-slate-700">{format(users.activeRentals)} active rental agreements</span>
+                <span>{label("Hiển thị", "Showing")} {facilities.length} / {(overview.facilityBreakdown || []).length} {label("cơ sở", "facilities")}</span>
+                <span className="font-semibold text-slate-700">{format(users.activeRentals)} {label("hợp đồng đang thuê", "active rental agreements")}</span>
               </div>
             </section>
-          </div>
+          </div>}
         </>
       )}
     </div>

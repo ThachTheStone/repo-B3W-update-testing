@@ -66,7 +66,7 @@ export function getDefaultRouteForUser(user) {
   if (hasAnyRole(roles, MANAGER_ROLES)) return "/manager-dashboard";
   if (hasAnyRole(roles, STAFF_ROLES)) return "/staff-dashboard";
   if (hasAnyRole(roles, ADMIN_ROLES)) return "/admin-overview";
-  return "/home";
+  return "/dashboard";
 }
 
 export const CAPABILITIES = Object.freeze({

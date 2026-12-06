@@ -1566,4 +1566,3 @@ export default function ManagerUnits() {
     </>
   );
 }
-

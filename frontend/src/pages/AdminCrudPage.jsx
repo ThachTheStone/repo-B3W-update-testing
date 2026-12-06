@@ -419,7 +419,7 @@ export default function AdminCrudPage() {
               {data ? `${data.totalCount} Facilities` : "Network Hubs"}
             </span>
           </div>
-          
+
         </div>
         <div className="reference-toolbar-actions">
           <button

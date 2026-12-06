@@ -1,0 +1,143 @@
+/* Customer portal uses the shared Trello layer; no navigation or business changes. */
+.customer-portal{--cp-ink:var(--g5-ink);--cp-muted:var(--g5-muted);--cp-line:var(--g5-line);--cp-blue:#0065FF;--cp-bg:#FFFFFF;--cp-surface:#FFFFFF;--cp-raised:#F1F2F4;--cp-soft:#DEEBFF;--cp-link:#0052CC;--cp-on-primary:#FFFFFF;position:relative;min-height:100dvh;background:var(--cp-bg);color:var(--cp-ink);font-family:inherit}
+.customer-sidebar{position:fixed;inset:0 auto 0 0;width:260px;background:var(--cp-surface);border-right:1px solid var(--cp-line);z-index:40;display:flex;flex-direction:column}
+.customer-brand{height:90px;display:flex;align-items:center;padding:24px;border-bottom:1px solid var(--cp-line)}
+.customer-nav-heading{padding:26px 25px 12px;font-size:11px;letter-spacing:1.2px;font-weight:700;color:var(--cp-muted)}
+.customer-sidebar nav{padding:0 14px;overflow:auto;flex:1}
+.customer-sidebar nav a{display:flex;gap:13px;align-items:center;padding:13px 14px;margin:3px 0;border-radius:6px;font-size:14px;font-weight:600;color:var(--cp-ink)}
+.customer-sidebar nav a:hover{background:var(--cp-raised)}
+.customer-sidebar nav a.active{background:var(--cp-soft);color:var(--cp-link)}
+.customer-sidebar-user{display:flex;gap:10px;align-items:center;border-top:1px solid var(--cp-line);padding:20px 16px;font-size:13px}
+.customer-sidebar-user>div{flex:1;min-width:0}
+.customer-sidebar-user strong{display:block;overflow-wrap:anywhere}
+.customer-sidebar-user small{color:var(--cp-muted);display:block;margin-top:3px}
+.customer-sidebar-user button{padding:8px;border-radius:6px;cursor:pointer}
+.customer-avatar{display:inline-flex;width:36px;height:36px;align-items:center;justify-content:center;background:var(--cp-soft);color:var(--cp-link);border-radius:50%;font-weight:700;flex-shrink:0}
+.customer-workspace{margin-left:260px;min-width:0}
+.customer-topbar{height:90px;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 38px;background:var(--cp-surface);border-bottom:1px solid var(--cp-line)}
+.customer-topbar>span{font-size:18px;font-weight:700}
+.customer-topbar>a{display:flex;align-items:center;gap:12px;font-size:13px;font-weight:600}
+.customer-content{min-width:0}
+.customer-dashboard{max-width:1140px;margin:auto;padding:40px 16px 48px}
+.customer-welcome{display:flex;align-items:center;justify-content:space-between;gap:24px;padding-bottom:30px;border-bottom:1px solid var(--cp-line);margin-bottom:30px}
+.customer-welcome h1{font-size:clamp(24px,2.3vw,32px);font-weight:700;letter-spacing:0;line-height:1.3}
+.customer-welcome p,.customer-rental-panel p{margin-top:10px;color:var(--cp-muted);font-size:14px;line-height:1.6}
+.customer-primary{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:50px;padding:12px 16px;border-radius:6px;background:var(--cp-blue);color:var(--cp-on-primary);font-size:16px;font-weight:500;white-space:nowrap}
+.customer-primary:hover{background:var(--ds-primary-hover)}
+.customer-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;margin-bottom:28px}
+.customer-stat{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--cp-surface);border:1px solid var(--cp-line);border-radius:6px;padding:24px;box-shadow:none}
+.customer-stat h2{font-size:13px;font-weight:600;color:var(--cp-muted);margin-bottom:14px}
+.customer-stat strong{font-size:29px;line-height:1.2;font-weight:700;overflow-wrap:anywhere}
+.customer-stat small{display:block;font-size:12px;color:var(--cp-muted);margin-top:5px}
+.customer-stat-icon{display:flex;padding:12px;border-radius:6px;background:var(--cp-soft);color:var(--cp-link)}
+.customer-rental-panel{display:flex;align-items:center;gap:24px;padding:32px;background:var(--cp-soft);border:1px solid var(--cp-line);border-radius:6px;margin-bottom:40px}
+.customer-rental-panel>div{flex:1}
+.customer-rental-panel h2{font-size:19px;font-weight:500;line-height:1.4}
+.customer-rental-icon{color:var(--cp-link)}
+.customer-services>h2{font-size:24px;font-weight:500;margin-bottom:20px}
+.customer-services-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+.customer-service{display:flex;flex-direction:column;background:var(--cp-surface);border:1px solid var(--cp-line);padding:24px;border-radius:6px;transition:border-color .15s}
+.customer-service:hover{border-color:var(--cp-link)}
+.customer-service>svg{color:var(--cp-link);margin-bottom:22px}
+.customer-service h3{font-size:16px;font-weight:500;margin-bottom:9px}
+.customer-service p{font-size:14px;line-height:1.5;color:var(--cp-muted);flex:1}
+.customer-service>span{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--cp-line);margin-top:22px;padding-top:15px;font-size:12px;font-weight:500;color:var(--cp-link)}
+.customer-error{padding:16px;background:var(--cp-soft);margin-bottom:20px;border-radius:6px;font-size:14px}
+.customer-error button{margin-left:14px;text-decoration:underline;cursor:pointer}
+.customer-mobile-toggle{display:none}
+.customer-portal :focus-visible{outline:2px solid var(--ds-focus);outline-offset:3px}
+.customer-content .booking-bottom{left:260px}
+.customer-content .min-h-screen{min-height:calc(100dvh - 90px)}
+
+@media(max-width:1200px){.customer-services-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.customer-dashboard{padding:32px 24px}
+.customer-stat{padding:18px}
+.customer-rental-panel{flex-wrap:wrap}
+.customer-stat strong{font-size:25px}
+}
+
+@media(max-width:767px){.customer-sidebar{position:relative;width:100%;border-right:0}
+.customer-brand{height:72px;padding:16px 20px}
+.customer-nav-heading,.customer-sidebar-user{display:none}
+.customer-mobile-toggle{display:flex;position:absolute;right:20px;top:23px}
+.customer-sidebar nav{display:none;padding:10px 16px}
+.customer-sidebar nav.is-open{display:block}
+.customer-workspace{margin-left:0}
+.customer-topbar{height:66px;padding:0 20px}
+.customer-topbar>a{font-size:0}
+.customer-topbar .customer-avatar{font-size:14px}
+.customer-dashboard{padding:24px 16px}
+.customer-welcome{align-items:flex-start;flex-direction:column;gap:16px}
+.customer-stats{grid-template-columns:1fr;gap:12px}
+.customer-stat small{display:inline;margin-left:10px}
+.customer-stat h2{margin-bottom:8px}
+.customer-rental-panel{padding:22px;gap:15px}
+.customer-rental-panel>div{min-width:180px}
+.customer-rental-panel .customer-primary{width:100%}
+.customer-services-grid{gap:12px}
+.customer-service{padding:16px}
+.customer-content .booking-bottom{left:0}
+}
+
+@media(max-width:420px){.customer-services-grid{grid-template-columns:1fr}
+}
+
+
+.customer-portal-title{font-size:18px;font-weight:700;white-space:nowrap;color:var(--cp-ink)}
+
+.customer-workspace>.g5-header>div:first-child{height:90px;max-width:none;padding-left:38px;padding-right:30px;gap:12px}
+
+@media(max-width:767px){.customer-workspace>.g5-header>div:first-child{height:auto;min-height:72px;padding:14px 16px;flex-wrap:wrap;gap:10px}
+.customer-portal-title{font-size:16px}
+}
+
+
+/* Trello reference: dark surfaces are distinct; text uses contrast-safe tokens. */
+html.dark .customer-portal{--cp-bg:#080D16;--cp-surface:#171C24;--cp-raised:#232830;--cp-soft:#1C2B41;--cp-blue:#297EFF;--cp-link:#85B8FF;--cp-on-primary:#000000}
+
+.customer-primary:active{background:var(--ds-primary-active);color:#FFFFFF}
+
+.customer-primary:hover{color:#FFFFFF}
+
+.customer-service:hover{background:var(--cp-raised)}
+
+.customer-sidebar nav a.active{border-left:2px solid var(--cp-blue)}
+
+.customer-sidebar nav a:not(.active){border-left:2px solid transparent}
+
+.customer-workspace>header.g5-header{background:var(--cp-surface);color:var(--cp-ink);border-color:var(--cp-line);backdrop-filter:none;box-shadow:none}
+
+.customer-workspace .g5-header [role="menu"],.customer-workspace .g5-header [role="status"]{background:var(--cp-surface);color:var(--cp-ink);border-color:var(--cp-line)}
+
+.customer-workspace .g5-header [role="menu"]>div{border-color:var(--cp-line)}
+
+.customer-workspace .g5-header button[aria-label="Thông báo"]{color:var(--cp-ink)}
+
+.customer-workspace .g5-header button[aria-label="Thông báo"]:hover{background:var(--cp-raised)}
+
+.customer-workspace .g5-header #theme-switcher-btn{background:var(--cp-surface);border-color:var(--cp-line);color:var(--cp-link);box-shadow:none;border-radius:6px}
+
+.customer-workspace .g5-header #theme-switcher-btn span{color:var(--cp-link)}
+
+.customer-error{border:1px solid var(--cp-line);color:var(--cp-ink)}
+
+.customer-portal .booking-page{--bk-blue:var(--cp-link);--bk-ink:var(--cp-ink);--bk-muted:var(--cp-muted);--bk-line:var(--cp-line);--bk-card:var(--cp-surface);background:var(--cp-bg)}
+
+.customer-portal .booking-service,.customer-portal .booking-location,.customer-portal .booking-panel{border-radius:6px}
+
+.customer-portal .booking-bottom{background:var(--cp-surface);border-color:var(--cp-line);color:var(--cp-ink)}
+
+.customer-portal .booking-page .is-selected{background:var(--cp-soft)}
+
+@media(max-width:767px){.customer-workspace .g5-header button,.customer-workspace .g5-header a[aria-label="Hỗ trợ"],.customer-mobile-toggle{min-height:44px;min-width:44px}
+.customer-mobile-toggle{top:14px}
+.customer-services-grid{grid-template-columns:1fr}
+}
+
+/* Override the older global dark-mode rules only inside the customer portal. */
+html.dark .customer-portal .customer-dashboard{background:var(--cp-bg)!important;color:var(--cp-ink)!important}
+html.dark .customer-portal .customer-stat,html.dark .customer-portal .customer-service{color:var(--cp-ink)!important}
+html.dark .customer-portal .customer-workspace>header.g5-header{background:var(--cp-surface)!important;color:var(--cp-ink)!important;border-color:var(--cp-line)!important}
+html.dark .customer-portal .g5-header [role="menu"],html.dark .customer-portal .g5-header [role="status"]{background:var(--cp-surface)!important;color:var(--cp-ink)!important;border-color:var(--cp-line)!important}
+html.dark .customer-portal .g5-header #theme-switcher-btn{background:var(--cp-raised)!important;border-color:var(--cp-line)!important}
+html.dark .customer-portal .customer-welcome p,html.dark .customer-portal .customer-rental-panel p,html.dark .customer-portal .customer-service p,html.dark .customer-portal .customer-stat h2,html.dark .customer-portal .customer-stat small{color:var(--cp-muted)!important}

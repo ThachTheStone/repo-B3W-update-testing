@@ -164,7 +164,7 @@ export default function AdminUsers() {
             <h1>{t("admin.users_permissions", "Users & Permissions")}</h1>
             {data && <span className="reference-pill">{data.totalCount} accounts</span>}
           </div>
-          
+
         </div>
         <div className="reference-toolbar-actions">
           <button

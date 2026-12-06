@@ -5,13 +5,21 @@ import CustomerLayouts from "../layouts/CustomerLayouts";
 import StaffLayouts from "../layouts/StaffLayouts";
 import AdminLayouts from "../layouts/AdminLayouts";
 import RequireAuth from "../components/RequireAuth";
-import { STAFF_ROLES, MANAGER_ROLES, ADMIN_ROLES, CUSTOMER_ROLES, getDefaultRouteForUser } from "../constants/roles";
+import { STAFF_ROLES, MANAGER_ROLES, ADMIN_ROLES, CUSTOMER_ROLES } from "../constants/roles";
 import { useLanguage } from "../context/LanguageContext";
+import PortalSessionStatus from "../components/PortalSessionStatus";
 import { useAuth } from "../hooks/useAuth";
+import { getDefaultRouteForUser } from "../constants/roles";
+import { portals } from "../config/portals";
 
 // Eagerly loaded critical guest routes for instant response
 import CustomerHome from "../pages/CustomerHome";
+import ContactPage from "../pages/ContactPage";
 import AuthScene from "../pages/AuthScene";
+import AuthHandoff from "../pages/AuthHandoff";
+
+const CustomerDashboard = lazy(() => import("../pages/CustomerDashboard"));
+const CustomerStorageBooking = lazy(() => import("../pages/CustomerStorageBooking"));
 
 // Lazy-loaded customer routes (code-split on demand)
 const CustomerStorageDetail = lazy(() => import("../pages/CustomerStorageDetail"));
@@ -22,6 +30,10 @@ const CustomerReservationDetail = lazy(() => import("../pages/CustomerReservatio
 const CustomerAccessControl = lazy(() => import("../pages/CustomerAccessControl"));
 const CustomerStoragePass = lazy(() => import("../pages/CustomerStoragePass"));
 const CustomerSupport = lazy(() => import("../pages/CustomerSupport"));
+const HelpCenter = lazy(() => import("../pages/HelpCenter"));
+const BookingFlow = lazy(() => import("../pages/BookingFlow"));
+const StorageCatalog = lazy(() => import("../pages/StorageCatalog"));
+const StorageTypeDetail = lazy(() => import("../pages/StorageTypeDetail"));
 const CustomerMyUnits = lazy(() => import("../pages/CustomerMyUnits"));
 
 // Lazy-loaded staff portal
@@ -66,41 +78,53 @@ function RouteSuspenseFallback() {
   );
 }
 
-// Nhân viên/Quản lý/Admin đã đăng nhập không xem giao diện khách hàng ở "/home";
-// tự động điều hướng về đúng dashboard theo role. Khách/Customer vẫn thấy Home bình thường.
-function RoleAwareHome() {
+function GuestAuth() {
   const { user, loading } = useAuth();
+  const location = useLocation();
   if (loading) return <RouteSuspenseFallback />;
   if (user) {
-    const dest = getDefaultRouteForUser(user);
-    if (dest !== "/home") {
-      return <Navigate to={dest} replace />;
-    }
+    const destination = getDefaultRouteForUser(user);
+    const from = location.state?.from;
+    return <Navigate to={destination === "/dashboard" && from ? from : destination} replace />;
   }
-  return <CustomerHome />;
+  return <AuthScene />;
 }
 
 // Central route table: public guest exploration (/home) plus protected routes.
 function AppRoutes() {
   const location = useLocation();
 
+  if (location.pathname === "/session-status") return <PortalSessionStatus />;
+
   return (
     <PageTransition>
       <Suspense fallback={<RouteSuspenseFallback />}>
         <Routes location={location} key={location.pathname}>
           {/* Default route opens Home page directly for guest exploration */}
-          <Route path="/" element={<Navigate to="/home" replace />} />
-          <Route path="/login" element={<AuthScene />} />
-          <Route path="/register" element={<AuthScene />} />
+          <Route path="/" element={<Navigate to={window.location.origin === portals.app ? "/dashboard" : "/home"} replace />} />
+          <Route path="/login" element={<GuestAuth />} />
+          <Route path="/register" element={<GuestAuth />} />
+          {/* Receives the session from the home-page sign-in popup */}
+          <Route path="/auth-handoff" element={<AuthHandoff />} />
 
           {/* Public customer browsing */}
           <Route element={<CustomerLayouts />}>
-            <Route path="/home" element={<RoleAwareHome />} />
+            <Route path="/home" element={<CustomerHome />} />
+            <Route path="/contact" element={<ContactPage />} />
             <Route path="/storage-detail" element={<CustomerStorageDetail />} />
             <Route path="/support" element={<CustomerSupport />} />
+            {/* Public help centre; "Gửi yêu cầu" there leads to /support */}
+            <Route path="/help" element={<HelpCenter />} />
+            <Route path="/help/:topicId" element={<HelpCenter />} />
+            {/* Public booking flow (sign-in only at the payment step) and unit catalogue */}
+            <Route path="/booking" element={<BookingFlow />} />
+            <Route path="/storage" element={<StorageCatalog />} />
+            <Route path="/storage/:unitTypeId" element={<StorageTypeDetail />} />
 
             {/* Protected routes: require login (all roles: Customer, Staff, Manager, Admin) */}
             <Route element={<RequireAuth />}>
+              <Route path="/dashboard" element={<CustomerDashboard />} />
+              <Route path="/unknown-storage" element={<CustomerStorageBooking />} />
               <Route path="/profile" element={<Profile />} />
               <Route path="/my-units" element={<CustomerMyUnits />} />
               <Route path="/my-storages" element={<Navigate to="/my-units" replace />} />
@@ -158,6 +182,9 @@ function AppRoutes() {
             <Route element={<RequireAuth allowedRoles={ADMIN_ROLES} />}>
               <Route path="/admin" element={<Navigate to="/admin-overview" replace />} />
               <Route path="/admin-overview" element={<AdminDashboard />} />
+              <Route path="/admin-revenue" element={<AdminDashboard key="revenue" section="revenue" />} />
+              <Route path="/admin-capacity" element={<AdminDashboard key="capacity" section="capacity" />} />
+              <Route path="/admin-facility-report" element={<AdminDashboard key="facilities" section="facilities" />} />
               <Route path="/admin-facilities" element={<AdminCrudPage key="facilities" resource="facilities" />} />
               <Route path="/admin-facilities/:id" element={<AdminCrudPage key="facility-detail" resource="facilities" />} />
               <Route path="/admin-users" element={<AdminUsers />} />
@@ -168,7 +195,7 @@ function AppRoutes() {
           </Route>
 
           {/* Catch-all fallback */}
-          <Route path="*" element={<Navigate to="/home" replace />} />
+          <Route path="*" element={<Navigate to={window.location.origin === portals.app ? "/dashboard" : "/home"} replace />} />
         </Routes>
       </Suspense>
     </PageTransition>

@@ -480,7 +480,7 @@ export default function InspectionFormModal({ inspection, isOpen, onClose, onSuc
                 <span className="material-symbols-outlined text-[16px] text-slate-500">calculate</span>
                 Bảng tính quyết toán thời gian thực
               </span>
-              
+
             </div>
 
             <div className="space-y-1.5 pt-1 text-slate-700">
@@ -587,4 +587,3 @@ export default function InspectionFormModal({ inspection, isOpen, onClose, onSuc
     </div>
   );
 }
-

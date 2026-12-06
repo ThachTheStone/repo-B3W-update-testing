@@ -95,7 +95,7 @@ export default function ManagerExpiringContractsPage() {
             </h1>
           </div>
           <p className="text-xs text-slate-500 mt-0.5">
-            
+
           </p>
         </div>
 

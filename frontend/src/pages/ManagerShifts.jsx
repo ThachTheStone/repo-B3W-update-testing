@@ -1202,7 +1202,7 @@ function ManagerShifts() {
             {t("manager.staff_roster", "Bảng phân ca nhân viên")}
           </h1>
           <p className="mt-0.5 text-xs text-[#58657a]">
-            
+
           </p>
         </div>
 
@@ -1618,4 +1618,3 @@ function ManagerShifts() {
 }
 
 export default ManagerShifts;
-

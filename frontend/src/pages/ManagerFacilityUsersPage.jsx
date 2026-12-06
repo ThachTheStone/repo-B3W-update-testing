@@ -445,7 +445,7 @@ export default function ManagerFacilityUsersPage() {
                 <p className="text-[11px] text-blue-700 mt-0.5">Tra cứu thông tin liên hệ và tình trạng hợp đồng thuê của từng khách hàng.</p>
               </div>
             </div>
-            
+
           </div>
 
           {/* Search bar */}
@@ -700,5 +700,3 @@ export default function ManagerFacilityUsersPage() {
     </div>
   );
 }
-
-

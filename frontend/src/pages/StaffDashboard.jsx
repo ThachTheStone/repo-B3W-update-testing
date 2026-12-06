@@ -1403,4 +1403,3 @@ export default function StaffDashboard({ initialTab = "checkin" }) {
   );
 
 }
-

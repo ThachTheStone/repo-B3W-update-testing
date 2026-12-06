@@ -6,6 +6,7 @@ import { useManagementShell } from "../hooks/useManagementShell";
 import { ManagerFacilityProvider } from "../context/ManagerFacilityContext";
 import "../styles/admin.css";
 import "../styles/admin-reference.css";
+import "../styles/admin-tasks.css";
 import FacilitySwitcher from "../components/FacilitySwitcher";
 
 function ManagementShell() {
@@ -35,7 +36,7 @@ function ManagementShell() {
   const isManagerRoute = pathname.startsWith("/manager-");
 
   return (
-    <div className={`admin-shell ${isAdminView ? "admin-reference" : ""} relative flex min-h-screen bg-white dark:bg-zinc-950 text-[#0b1c30] dark:text-zinc-100`}>
+    <div className={`admin-shell ${isAdminView ? "admin-reference admin-task-shell" : ""} relative flex min-h-screen bg-white dark:bg-zinc-950 text-[#0b1c30] dark:text-zinc-100`}>
       <AdminSidebar
         navGroups={sidebarNav}
         activeId={activeId}

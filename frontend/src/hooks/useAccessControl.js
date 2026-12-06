@@ -406,7 +406,7 @@ export function useAccessControl() {
 
         if (active && data) {
 
-          
+
 
           setCredentials(data);
 
@@ -514,7 +514,7 @@ export function useAccessControl() {
 
       const res = await rentalService.changePin(selectedRentalId, { currentPin, newPin });
 
-      
+
 
       setCredentials((prev) => (prev ? { ...prev, keypadPin: newPin } : prev));
 
@@ -775,4 +775,3 @@ export function useAccessControl() {
   };
 
 }
-

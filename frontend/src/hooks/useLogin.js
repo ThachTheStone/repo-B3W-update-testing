@@ -47,10 +47,12 @@ export function useLogin() {
       }
 
       const user = res?.data?.user;
-      const returnUrl = location.state?.from?.pathname;
+      // Keep the query string too (e.g. /booking?facilityId=…&step=3) so the visitor lands back where they were.
+      const from = location.state?.from;
+      const returnUrl = from?.pathname ? `${from.pathname}${from.search || ""}` : undefined;
 
       const defaultRoute = getDefaultRouteForUser(user);
-      const targetRoute = returnUrl && defaultRoute === "/home" ? returnUrl : defaultRoute;
+      const targetRoute = returnUrl && defaultRoute === "/dashboard" ? returnUrl : defaultRoute;
 
       setTimeout(() => {
         navigate(targetRoute);

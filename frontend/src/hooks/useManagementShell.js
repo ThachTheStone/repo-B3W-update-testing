@@ -12,7 +12,8 @@ import { ADMIN_ROLES, MANAGER_ROLES, hasAnyRole } from "../constants/roles";
 export function useManagementShell() {
   const { user, logout } = useAuth();
   const { activeFacility, loading: facilityLoading, pendingTransferCount, pendingTransfers } = useManagerFacility();
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const label = (vi, en) => lang === "vi" ? vi : en;
 
   const userRoles = (user?.roles || []).map((r) => r.toLowerCase());
   const isAdmin = hasAnyRole(userRoles, ADMIN_ROLES);
@@ -53,7 +54,6 @@ export function useManagementShell() {
     label: t("nav.system_admin_group", "System Administration (Admin)"),
     badge: "SYS-ROOT",
     items: [
-      { id: "admin-overview", label: t("nav.admin_dashboard", "Admin Dashboard"), icon: "dashboard", to: "/admin-overview" },
       { id: "admin-facilities", label: t("nav.facilities", "Facilities Management"), icon: "warehouse", to: "/admin-facilities" },
       { id: "admin-users", label: t("nav.users_permissions", "Users & Permissions"), icon: "manage_accounts", to: "/admin-users" },
       { id: "admin-audit-log", label: t("nav.audit_logs", "Audit & Logs"), icon: "history", to: "/admin-audit-log" },
@@ -97,7 +97,17 @@ export function useManagementShell() {
 
   let sidebarNav = [];
   if (isAdmin) {
-    sidebarNav = [adminGroupOperations];
+    sidebarNav = [
+      {
+        id: "admin-reports", label: label("Báo cáo", "Reports"), items: [
+          { id: "admin-overview", label: label("Tổng quan", "Overview"), icon: "dashboard", to: "/admin-overview" },
+          { id: "admin-revenue", label: label("Doanh thu", "Revenue"), icon: "monitoring", to: "/admin-revenue" },
+          { id: "admin-capacity", label: label("Công suất kho", "Storage capacity"), icon: "donut_large", to: "/admin-capacity" },
+          { id: "admin-facility-report", label: label("Báo cáo cơ sở", "Facility report"), icon: "table_chart", to: "/admin-facility-report" },
+        ],
+      },
+      { ...adminGroupOperations, label: label("Quản trị", "Administration") },
+    ];
   } else {
     sidebarNav = [managerGroupOperations, managerGroupFinance];
   }
