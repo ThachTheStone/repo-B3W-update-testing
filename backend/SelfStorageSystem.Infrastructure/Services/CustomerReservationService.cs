@@ -97,8 +97,12 @@ public class CustomerReservationService : ICustomerReservationService
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(nowOffset, tz).DateTime);
         var holdUntil = nowOffset.AddMinutes(Math.Clamp(_reservationSettings.HoldDurationMinutes, 1, 15));
 
+        // Auto-select uses READPAST to skip units locked by concurrent transactions; SQL Server forbids READPAST under SERIALIZABLE.
+        var isolationLevel = request.StorageUnitId.HasValue
+            ? IsolationLevel.Serializable
+            : IsolationLevel.ReadCommitted;
         IDbContextTransaction? transaction = _dbContext.Database.IsSqlServer()
-            ? await _dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken)
+            ? await _dbContext.Database.BeginTransactionAsync(isolationLevel, cancellationToken)
             : null;
 
         StorageUnit? selectedUnit = null;
