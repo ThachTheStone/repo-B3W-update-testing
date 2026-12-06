@@ -1,82 +1,76 @@
 # Kế hoạch tới buổi demo thứ 3, 08/12/2026
 
-Lập ngày: thứ 7, 05/12/2026. Còn 3 ngày làm việc: **T7 05/12, CN 06/12, T2 07/12**.
+Lập ngày: thứ 7, 05/12/2026. **Cập nhật: thứ 2, 07/12/2026** theo các quyết định ngày 06/12 (xem mục 0).
+
+## 0. Thay đổi so với bản 05/12
+
+- **Demo chỉ chạy 3 luồng trên app: Flow 1, Flow 2, Flow 3.** Không đủ thời gian cho Flow 4 và Flow 5. Hai luồng này chỉ trình bày bằng tài liệu (PRD/design doc), nói rõ là chưa chạy trên app.
+- Phạm vi sản phẩm cho Flow 1–5 đã được chốt trong buổi brainstorm 06/12: [docs/srs/brainstorm/2026-12-06-demo-prd-design.md](../srs/brainstorm/2026-12-06-demo-prd-design.md) (quyết định D1–D16). Các quyết định này **làm sau buổi demo**, không đưa vào trước giờ đóng băng code.
+- Bản SRS chính: `docs/SRS.md` v1.2 làm nền, viết lại bằng Markdown, sau đó chuyển sang Word (D11). Mục E-58 đã có quyết định.
+- Sửa tên GitHub của BE 2: `HTnguyen91` (bản cũ ghi sai `nguyeht-se`).
 
 ## 1. Mục tiêu buổi demo
 
 Buổi demo là **MVP**. Thầy xem 3 phần rồi góp ý để nhóm về làm tiếp:
 
-1. **Chạy app thật** trên **máy local** (không dùng staging Render/Vercel vì staging chưa xong).
-2. **Tài liệu SRS và thiết kế.**
+1. **Chạy app thật** trên **máy local** (không dùng staging Render/Vercel vì staging chưa xong): **Flow 1, 2, 3**.
+2. **Tài liệu SRS và thiết kế**: SRS v1.2, design doc / PRD cho Flow 1–5, sơ đồ kiến trúc.
 3. **Tiến độ và quy trình** làm việc của nhóm.
 
 Hệ quả:
 
-- Mục tiêu là **app chạy ổn và bộ tài liệu demo gọn, trung thực**. Không viết lại toàn bộ tài liệu trước thứ 3.
-- Viết lại SRS đầy đủ để **sau demo**, vì góp ý của thầy sẽ thay đổi yêu cầu.
-- Trong 3 ngày này **BE và FE chỉ sửa lỗi chặn demo, không thêm tính năng.**
+- Mục tiêu là **3 luồng chạy ổn và bộ tài liệu demo gọn, trung thực**.
+- App lúc demo vẫn chạy **theo code hiện tại** (khách chọn ô trên sơ đồ, check-in bằng QR, BOM gộp trong Manager/Admin). Khi trình bày, nói rõ phần nào **đã chốt đổi** và sẽ làm sau demo (mục 5, `KNOWN_ISSUES_AND_QUESTIONS.md`).
+- Trước giờ đóng băng **BE và FE chỉ sửa lỗi chặn Flow 1–3, không thêm tính năng.**
 
-## 2. Vấn đề phải xử lý ngay
+## 2. Ba luồng demo
 
-So sánh repo A với repo B ngày 05/12 cho thấy hai bên lệch nhau. Chi tiết ở [ERROR_STATUS.md](../ERROR_STATUS.md):
+| Flow | Nội dung chạy trên app | Ghi chú |
+|---|---|---|
+| **1. Đặt kho** | Xem danh mục → chọn cơ sở, loại kho → đặt → báo giá, voucher → giữ ô 15 phút → trang thanh toán VietQR | Thanh toán: dùng **nút giả lập thanh toán** nếu BE làm xong trước 12h; không xong thì **dừng ở bước hiện mã QR** và nói rõ phần còn lại. Kiểm tra lại nhánh tự gán ô (E-68) |
+| **2. Nhận kho và bàn giao** | Staff tìm đơn → xác minh CCCD → bàn giao → hợp đồng `active`, cấp PIN | Cần **đơn đã thanh toán** trong dữ liệu demo nếu không có giả lập thanh toán |
+| **3. Quản lý ô đang thuê** | Khách xem hợp đồng, PIN, kê khai đồ gửi, hóa đơn; yêu cầu trả kho; Staff nghiệm thu; FM duyệt hoàn cọc | Cần hợp đồng **đang thuê** trong dữ liệu demo. Không demo chuyển kho (lỗi BR-07, #25) |
 
-| Mã | Mức | Vấn đề | Ảnh hưởng |
-|---|---|---|---|
-| E-57 | Cao | Giao diện **GoBox** chưa vào `dev`: trên repo A chỉ nằm ở **PR #9** (CI xanh, chờ review, còn lỗi E-42 → E-45); trên repo B đã ở `fe/` của `main`, push ngoài bảng phân công ngày 1–4. `frontend/src` của PR #9 và `fe/src` của repo B khác nhau 33 file. Chưa biết GoBox gọi API thật hay dùng dữ liệu tĩnh | Chưa biết demo bản FE nào. Ảnh hưởng phần "tiến độ và quy trình" |
-| E-58 | Cao | Có hai bản SRS: `docs/SRS.md` v1.2 (repo A) và `SRS_Self_Storage_System.docx` v3.0 (repo B) | Chưa biết nộp hoặc trình bày bản nào |
-| E-59 | Trung bình | Repo B chưa có project API `be/backend/SelfStorageSystem/` và file `SelfStorageSystem.sln` (phần ngày 4 của BE 2) | Chưa build hoặc chạy được backend từ repo B |
+Flow 4 (BOM) và Flow 5 (FM): chỉ trình bày bằng design doc / PRD.
 
-Các lỗi đã biết khác ảnh hưởng tới demo:
+## 3. Vấn đề còn mở ảnh hưởng tới demo
 
-- **2.1:** chưa có sandbox thanh toán SePay/VietQR, nên không demo trọn được luồng thanh toán.
-- **Thiếu dữ liệu seed** cho hợp đồng đang thuê, quá hạn, sắp hết hạn. Nếu không tạo, màn hình Staff và Manager sẽ trống.
-- **1.1, 1.2:** thiếu vai trò Business Operations Manager và màn hình quản lý chính sách thuê. Đưa vào danh sách câu hỏi xin góp ý.
+| Mã | Vấn đề | Trạng thái |
+|---|---|---|
+| E-57 | Giao diện **GoBox** chưa vào `dev` (PR #9); `frontend/src` của PR #9 và `fe/src` của repo B khác nhau 33 file | Chưa có quyết định trong file này: bản FE demo (mục 7) |
+| E-58 | Hai bản SRS | **Đã chốt:** `SRS.md` v1.2 làm nền (D11) |
+| E-59 | Repo B chưa có project API và `.sln` (ngày 4 của BE 2) | Chưa kiểm tra lại |
+| 2.1 | Chưa có sandbox SePay | **Đã chốt:** chỉ thanh toán tự động qua webhook SePay; demo bằng nút giả lập chỉ bật ở môi trường dev (D3, D4) |
+| E-69 | Dữ liệu seed thiếu giá và dữ liệu nghiệp vụ | Cần dữ liệu cho Flow 2–3: đơn đã thanh toán, hợp đồng đang thuê |
+| #26 | Vai trò BOM | **Đã chốt** là vai trò riêng (D2). Flow 4 không demo, nên **đề xuất làm sau demo**; nếu BE đã làm nhưng chưa merge thì không merge trước giờ đóng băng (rủi ro hỏng quyền Manager/Admin) |
+| #35 | Kiểm tra hàng cấm chặn nhầm / bỏ lọt | Không chặn demo; làm sau |
+| #36 | Khai loại hàng lúc đặt kho | Làm sau demo |
 
-## 3. Họp nhóm hôm nay (T7 05/12), khoảng 30 phút
+## 4. Phân việc (T2 07/12 và T3 08/12)
 
-Cần chốt 5 việc:
+| Người | T2 07/12 | T3 08/12 (demo) |
+|---|---|---|
+| **BE 1** (DungShunNguyen, chủ repo B) | Duyệt tài liệu demo. Duyệt PR sửa lỗi chặn Flow 1–3. Viết **script SQL dữ liệu demo** cho Flow 2–3 (đơn đã thanh toán, hợp đồng đang thuê) nếu chưa có | Mở đầu: bài toán, SRS, phân công, quy trình |
+| **BE 2** (HTnguyen91) | Trước 12h: merge xong sửa lỗi chặn Flow 1–3 và **nút giả lập thanh toán** nếu kịp, rồi đóng băng code. Chiều: dựng lại DB sạch, nạp dữ liệu demo trên máy demo | Lo máy demo, backend và DB. Xử lý sự cố |
+| **FE 1, FE 2** (zaris0406, ngochan0120) | Trước 12h: sửa lỗi FE chặn Flow 1–3, đóng băng code. Chiều: tổng duyệt, **quay video dự phòng** Flow 1, 2, 3 | Thao tác demo trên giao diện |
+| **Tester** (ThachTheStone) | Hoàn thiện bộ tài liệu demo (mục 5). Chạy smoke test Flow 1–3 sau khi đóng băng. Điều phối tổng duyệt có bấm giờ | Trình bày test, lỗi đã biết, các quyết định đã chốt và câu hỏi xin góp ý. Ghi lại góp ý của thầy |
 
-- [ ] **Demo bản FE nào:** GoBox (PR #9 / repo B) hay frontend hiện có trên `dev`. Tiêu chí: bản nào gọi API thật và chạy được trọn luồng. FE báo kết quả kiểm tra GoBox trong cuộc họp.
-- [ ] **Bản SRS chính:** `.docx` v3.0 hay `SRS.md` v1.2. Nếu thầy chấm bằng file Word thì nhiều khả năng bản `.docx` là bản chính. Bản còn lại ghi rõ là bản cũ, hoặc gộp vào bản chính.
-- [ ] **4–5 luồng demo.** Chỉ chọn luồng chạy được hoặc sửa kịp trước CN.
-- [ ] **Thanh toán:** (a) demo tới bước hiện mã QR rồi nói rõ phần còn lại (khuyến nghị, an toàn); hoặc (b) BE 2 làm script giả lập webhook chỉ cho môi trường dev, chỉ khi chắc chắn xong trong CN.
-- [ ] **Máy chạy demo và người trình bày.**
-
-Kết quả họp ghi vào mục 7 của file này.
-
-## 4. Phân việc
-
-| Người | T7 05/12 | CN 06/12 | T2 07/12 | T3 08/12 (demo) |
-|---|---|---|---|---|
-| **BE 1** (DungShunNguyen, chủ repo B) | Chủ trì họp. Cùng Thạch so `.docx` v3.0 với `SRS.md` để chốt bản SRS chính (E-58) | Cập nhật SRS bản chính theo phạm vi MVP. Viết **script SQL dữ liệu demo** (hợp đồng đang thuê, quá hạn, sắp hết hạn) | Duyệt tài liệu demo. Duyệt PR sửa lỗi | Mở đầu: bài toán, SRS, phân công, quy trình |
-| **BE 2** (nguyeht-se) | **Push phần ngày 4 lên repo B** (project API và `.sln`, E-59). Dựng backend chạy được trên **máy demo** bằng `scripts/setup-local.ps1` | Sửa lỗi BE chặn demo theo danh sách của Thạch, mỗi lỗi một nhánh `fix/*` có PR vào `dev`. Nếu chọn hướng (b) thì làm script giả lập webhook | Trước 12h: merge xong và đóng băng code. Chiều: dựng lại DB sạch và nạp dữ liệu demo trên máy demo | Lo máy demo, backend và DB. Xử lý sự cố |
-| **FE** (zaris0406, Nguyen Ngoc Han) | **Kiểm tra GoBox (nhánh PR #9) có gọi API thật không**, chạy thử với backend repo A, báo trong cuộc họp (E-57) | Sửa lỗi FE chặn demo. Nếu chọn GoBox: sửa E-42 → E-45 trên PR #9, đồng bộ 33 file đang khác với `fe/` repo B, nhờ duyệt và **merge PR #9 vào `dev` trước 12h T2** | Trước 12h: đóng băng code. Chiều: tổng duyệt, **quay video dự phòng** từng luồng demo | Thao tác demo trên giao diện |
-| **Tester** (Thạch) | Dựng app trên local từ nhánh `dev`, smoke test các luồng chính theo vai trò, gửi **danh sách lỗi chặn demo** trước tối nay (mở GitHub Issue) | Viết bộ tài liệu demo (mục 5) | Chạy lại smoke test sau khi đóng băng. Điều phối tổng duyệt có bấm giờ | Trình bày test, lỗi đã biết và câu hỏi xin góp ý. Ghi lại góp ý của thầy |
-
-Hai người FE tự chia nhau: một người lo luồng **Customer**, một người lo màn hình **Staff, Manager, Admin**.
-
-Smoke test của Thạch (T7) phủ các luồng:
-
-- **Customer:** đăng ký/đăng nhập, xem kho, đặt chỗ, thuê.
-- **Staff:** check-in.
-- **Manager:** dashboard, giá.
-- **Admin:** quản lý người dùng.
-
-## 5. Bộ tài liệu demo (Thạch, CN 06/12)
+## 5. Bộ tài liệu demo (Tester)
 
 Định dạng Markdown. Khi có mẫu Word của giảng viên thì chuyển sang mẫu đó.
 
 | Tài liệu | Nội dung |
 |---|---|
-| `docs/demo/MVP_SCOPE.md` | 1 trang: vai trò, luồng đã làm, luồng chưa làm, lấy từ bản SRS chính |
-| `docs/architecture/` | Sơ đồ C4 Context và Container, ERD (Mermaid) lấy từ `docs/upstream/DB_SCHEMA.md` |
-| `docs/demo/DEMO_SCRIPT.md` | Kịch bản từng bước: tài khoản test (`@example.test`), dữ liệu, ai bấm gì, nói gì, thời lượng |
-| `docs/qa/test-cases/` | Test case cho các luồng demo, lấy từ `SelfStorage_Test_Case_Detailed.xlsx` |
-| `docs/demo/KNOWN_ISSUES_AND_QUESTIONS.md` | Lỗi đã biết, và câu hỏi xin góp ý (vai trò BOM 1.1, chính sách thuê 1.2, thanh toán 2.1) |
+| `docs/srs/brainstorm/2026-12-06-demo-prd-design.md` | Đã có. Quyết định D1–D16 và chi tiết Flow 1–5, bảng PRD tiếng Việt |
+| `docs/demo/MVP_SCOPE.md` | 1 trang: vai trò, **Flow 1–3 chạy trên app**, Flow 4–5 đã thiết kế, phần chưa làm |
+| `docs/demo/DEMO_SCRIPT.md` | Kịch bản Flow 1–3: tài khoản test (`@example.test`), dữ liệu, ai bấm gì, nói gì, thời lượng. Chạy hết happy path trước, exception sau |
+| `docs/architecture/` | Sơ đồ C4 Context và Container, ERD (Mermaid) |
+| `docs/qa/test-cases/` | Test case cho Flow 1–3, lấy từ `SelfStorage_Test_Case_Detailed.xlsx` |
+| `docs/demo/KNOWN_ISSUES_AND_QUESTIONS.md` | Lỗi đã biết; **những gì app đang khác với quyết định 06/12** (chọn ô, QR, BOM, PIN qua email, loại hàng); câu hỏi xin góp ý Q1–Q6 trong design doc |
 
-## 6. Nguyên tắc cho cả nhóm trong 3 ngày
+## 6. Nguyên tắc cho cả nhóm tới buổi demo
 
-1. **Chỉ sửa lỗi chặn demo**, không thêm tính năng. Mỗi bản sửa đi qua PR vào `dev`, CI xanh, có người duyệt.
+1. **Chỉ sửa lỗi chặn Flow 1–3**, không thêm tính năng. Ngoại lệ duy nhất: nút giả lập thanh toán (chỉ bật ở dev), nếu xong trước 12h. Mỗi bản sửa đi qua PR vào `dev`, CI xanh, có người duyệt.
 2. **Đóng băng code 12h trưa T2 07/12.** Sau giờ đó không merge gì nữa. Mọi người demo từ cùng một bản `dev`.
 3. Lỗi chưa sửa kịp thì đưa vào danh sách "lỗi đã biết". Nói trước với thầy tốt hơn là để lỗi lộ ra giữa buổi demo.
 4. Phát hiện lỗi thì mở GitHub Issue (WORKFLOW mục 4.4).
@@ -84,22 +78,30 @@ Smoke test của Thạch (T7) phủ các luồng:
 6. **Phương án dự phòng:** nếu app lỗi lúc demo thì chiếu video đã quay ở T2.
 7. Tối T2: không sửa gì nữa.
 
-## 7. Kết quả họp T7 05/12
+## 7. Kết quả chốt
 
-_Điền sau cuộc họp._
+| Việc | Quyết định | Người chốt | Ngày |
+|---|---|---|---|
+| Bản FE demo | _chưa ghi_ | | |
+| Bản SRS chính | `SRS.md` v1.2 làm nền, viết lại Markdown rồi chuyển Word | Tester | 06/12 |
+| Luồng demo | **Flow 1, 2, 3** trên app; Flow 4, 5 bằng tài liệu | Tester | 07/12 |
+| Thanh toán | SePay webhook tự động; demo bằng nút giả lập (dev) nếu kịp, không thì dừng ở mã QR | Tester | 06/12 |
+| Máy demo, người trình bày | _chưa ghi_ | | |
 
-| Việc | Quyết định | Người chốt |
-|---|---|---|
-| Bản FE demo | | |
-| Bản SRS chính | | |
-| Luồng demo | | |
-| Thanh toán | | |
-| Máy demo, người trình bày | | |
+Bản 05/12 dự định chọn 4–5 luồng demo và chốt trong buổi họp T7; phần đó được thay bằng bảng trên.
 
 ## 8. Sau buổi demo (từ 09/12)
 
 - Ghi góp ý của thầy vào `docs/reports/2026-12-08-feedback-demo.md`, rồi chuyển thành GitHub Issue và cập nhật `ROADMAP.md`.
-- Viết lại SRS từng bước (bối cảnh → vấn đề → nhu cầu → tầm nhìn → yêu cầu chức năng), có truy vết yêu cầu.
+- Viết PRD `docs/PRD.md` cho Flow 1–5 từ design doc 06/12; sau đó viết lại SRS từng bước (`problem-based-srs`), có truy vết yêu cầu.
+- Làm các quyết định 06/12, mỗi việc một issue:
+  - tách vai trò BOM (#26) và chính sách thuê (#27);
+  - khách chỉ chọn loại kho, hệ thống gán ô, FM đổi được ô;
+  - email xác nhận có thông tin ô và PIN, PIN chỉ có hiệu lực sau bàn giao (BR-RSV-04 mới);
+  - bỏ QR nhận kho và QR cổng; Staff thấy danh sách khách được giao;
+  - khai loại hàng lúc đặt kho (#36), sửa kiểm tra hàng cấm (#35);
+  - nút giả lập thanh toán nếu chưa làm.
+- Viết Flow 6–7 cho PRD dựa trên code đang chạy.
 - Bổ sung ADR (vì sao chọn PostgreSQL, Render + Vercel + Supabase).
 - Dọn tài liệu: thống nhất mã lỗi trong `ERROR_STATUS.md`, cập nhật phần đầu `ROADMAP.md` đang lỗi thời.
 - Khi quay lại code: dựng bộ test E2E Playwright.

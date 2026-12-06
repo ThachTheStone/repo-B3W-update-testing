@@ -6,11 +6,12 @@ File này giữ **thứ tự và tiêu chí nghiệm thu** cho BR-01 → BR-07. 
 - Cách làm: mỗi BR một nhánh `fix/br-0x-<tên>` tách từ `dev`, PR vào `dev` (xem [WORKFLOW.md](../WORKFLOW.md) mục 4). Nhánh `codex/business-rule-fixes` ghi trong bản khởi tạo không còn dùng.
 - Tình trạng 05/12/2026: cả 7 BR đều **Mở**. BR-07 mức Cao, cùng gốc với E-03, đã có issue [#25](https://github.com/ThachTheStone/repo-B3W-update-testing/issues/25). BR-01 → BR-06 sẽ được mở issue khi bắt đầu làm.
 - Góp ý của giảng viên sau buổi demo 08/12 sẽ được bổ sung vào đây và mở thành GitHub Issue.
+- Quyết định nghiệp vụ ngày 06/12 cho Flow 1–5 (vai trò BOM, thanh toán SePay, gán ô, nhận kho, loại hàng): [design doc](srs/brainstorm/2026-12-06-demo-prd-design.md). Demo 08/12 chỉ chạy Flow 1–3; các quyết định này làm sau demo.
 
 ## 0. Chốt quy tắc và môi trường
 
 - [ ] Chốt có cho chuyển cơ sở, upgrade, downgrade hay không; ai duyệt.
-- [ ] Phân biệt hàng tự khai với biên bản staff xác nhận; chốt thẩm quyền duyệt ca/đền bù.
+- [ ] Phân biệt hàng tự khai với biên bản staff xác nhận; chốt thẩm quyền duyệt ca/đền bù. *(06/12: khách khai loại hàng lúc đặt kho và kê khai từng món sau khi nhận kho; Staff không xác nhận từng lần ra vào — design doc D8, issue #36. Thẩm quyền duyệt ca/đền bù chưa chốt.)*
 - [ ] Dùng database test riêng cho nhánh sửa, backup trước migration. Hai worktree không tự tách database.
 - [ ] Ghi baseline smoke test và các ca tái hiện lỗi.
 
