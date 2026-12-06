@@ -8,8 +8,6 @@ export default defineConfig(({ mode, command }) => {
   const env = loadEnv(mode, process.cwd(), '')
   if (env.BROWSER) process.env.BROWSER = env.BROWSER
 
-  // Fail Vercel builds that forgot VITE_API_URL, so a preview/staging build can never
-  // silently fall back to a wrong (or production) backend. Local and CI builds are unaffected.
   if (command === 'build' && process.env.VERCEL) {
     const apiUrl = (env.VITE_API_URL || '').trim()
     if (!apiUrl) {
@@ -18,8 +16,6 @@ export default defineConfig(({ mode, command }) => {
         'Set it in Vercel -> Settings -> Environment Variables for Production and Preview.'
       )
     }
-    // Service paths are relative to /api (e.g. "/v1/auth/login"): without it every REST call 404s
-    // while SignalR still connects, which is confusing to debug.
     if (!/^https:\/\/[^/]+\/api\/?$/.test(apiUrl)) {
       throw new Error(`VITE_API_URL must look like https://<backend-host>/api (got: ${apiUrl}).`)
     }
@@ -43,6 +39,10 @@ export default defineConfig(({ mode, command }) => {
       port: 5174,
       host: true,
       open: false,
+      proxy: {
+        '/api': { target: new URL(env.VITE_API_URL || 'http://localhost:51283/api').origin, changeOrigin: true },
+        '/hubs': { target: new URL(env.VITE_API_URL || 'http://localhost:51283/api').origin, changeOrigin: true, ws: true },
+      },
     },
   }
 })

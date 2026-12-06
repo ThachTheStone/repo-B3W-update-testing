@@ -165,7 +165,7 @@ export default function SupportTicketDetail({ ticketId, onClose, onTicketUpdated
       ) : ticket && (
         <div className="mt-4 space-y-5 text-sm">
           <h3 className="break-words text-base font-bold text-zinc-900 dark:text-zinc-100">{ticket.subject}</h3>
-          
+
           <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 rounded-xl border border-zinc-100 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-800/40 p-3.5">
             {[
               [t("common.status", "Trạng thái"), translateStatus(ticket.displayStatus || ticket.status)],

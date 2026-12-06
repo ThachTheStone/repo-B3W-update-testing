@@ -305,36 +305,28 @@ export default function StaffDashboard({ initialTab = "checkin" }) {
 
   // Derived real KPI statistics
 
+  const statusOf = (u) => String(u?.physicalStatus || u?.status || "").toLowerCase();
+
   const totalUnits = units.length;
 
   const vacantUnits = units.filter(
-
-    (u) => u.status === STORAGE_UNIT_STATUS.AVAILABLE || u.status === "vacant"
-
+    (u) => statusOf(u) === STORAGE_UNIT_STATUS.AVAILABLE || statusOf(u) === "vacant"
   ).length;
 
   const occupiedUnits = units.filter(
-
-    (u) => u.status === STORAGE_UNIT_STATUS.OCCUPIED || u.status === "rented"
-
+    (u) => statusOf(u) === STORAGE_UNIT_STATUS.OCCUPIED || statusOf(u) === "rented"
   ).length;
 
   const pendingUnits = units.filter(
-
-    (u) => u.status === STORAGE_UNIT_STATUS.RESERVED || u.status === "pending"
-
+    (u) => statusOf(u) === STORAGE_UNIT_STATUS.RESERVED || statusOf(u) === "pending"
   ).length;
 
   const cleaningUnits = units.filter(
-
-    (u) => u.status === STORAGE_UNIT_STATUS.CLEANING || u.status === "cleaning"
-
+    (u) => statusOf(u) === STORAGE_UNIT_STATUS.CLEANING || statusOf(u) === "cleaning"
   ).length;
 
   const maintenanceUnits = units.filter(
-
-    (u) => u.status === STORAGE_UNIT_STATUS.MAINTENANCE || u.status === "under_maintenance"
-
+    (u) => statusOf(u) === STORAGE_UNIT_STATUS.MAINTENANCE || statusOf(u) === "under_maintenance" || statusOf(u) === "damaged"
   ).length;
 
   const occupancyRate =
@@ -1403,4 +1395,3 @@ export default function StaffDashboard({ initialTab = "checkin" }) {
   );
 
 }
-

@@ -172,7 +172,8 @@ export default function AdminCrudPage() {
     setFacilityDetail(null);
     setDetailError("");
     if (paramFacilityId) {
-      navigate("/admin-facilities", { replace: true });
+      const target = window.location.pathname.startsWith("/ops-") ? "/ops-facilities" : "/admin-facilities";
+      navigate(target, { replace: true });
     }
   }
 
@@ -419,7 +420,7 @@ export default function AdminCrudPage() {
               {data ? `${data.totalCount} Facilities` : "Network Hubs"}
             </span>
           </div>
-          
+
         </div>
         <div className="reference-toolbar-actions">
           <button

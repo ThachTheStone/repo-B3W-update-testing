@@ -401,7 +401,7 @@ export default function EmergencyReassignModal({
                 <span>{t("tickets.cancel_and_refund_success", "Hủy hợp đồng & Duyệt hoàn tiền 100% thành công!")}</span>
               </div>
               <p className="text-amber-900 leading-relaxed">
-                {t("tickets.agreement_cancelled", "Hệ thống đã hủy hợp đồng")} <strong>#{refundSuccessResult.agreementNo || effectiveAgreementNo}</strong> {t("tickets.and_auto_refund_100", "và tự động phê duyệt hoàn trả 100% với số tiền")} <strong>{(refundSuccessResult.totalRefundAmount || 0).toLocaleString("vi-VN")} VNĐ</strong> 
+                {t("tickets.agreement_cancelled", "Hệ thống đã hủy hợp đồng")} <strong>#{refundSuccessResult.agreementNo || effectiveAgreementNo}</strong> {t("tickets.and_auto_refund_100", "và tự động phê duyệt hoàn trả 100% với số tiền")} <strong>{(refundSuccessResult.totalRefundAmount || 0).toLocaleString("vi-VN")} VNĐ</strong>
               </p>
 
               <div className="grid grid-cols-2 gap-2 border-t border-amber-200 pt-2.5">
@@ -417,7 +417,7 @@ export default function EmergencyReassignModal({
                 </div>
               </div>
 
-              
+
             </div>
 
             <div className="flex justify-end pt-2">

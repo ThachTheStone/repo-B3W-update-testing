@@ -1,0 +1,6 @@
+import { Check, Phone, Mail } from "lucide-react";
+import { siteUrl } from "../config/portals";
+
+export default function BookingComplete({ draft }) {
+  return <div className="booking-complete"><p className="quote-demo">Bản xem thử frontend — chưa gửi yêu cầu, email hoặc thực hiện thanh toán.</p><section className="booking-panel"><div className="complete-lead"><span className="complete-check"><Check size={30} /></span><div><h2>Yêu cầu đặt chỗ đã sẵn sàng</h2><p>Bạn đã hoàn tất các bước đặt kho trong bản xem thử.</p></div></div><div className="complete-notice"><Phone /><div><h3>Chúng tôi sẽ liên hệ sớm</h3><p>Sau khi yêu cầu được gửi chính thức, GoBox sẽ liên hệ để xác nhận lịch gửi và các chi tiết.</p></div></div><div className="complete-notice email"><Mail /><div><h3>Kiểm tra email của bạn</h3><p>Bản tóm tắt sẽ được gửi tới <strong>{draft.email}</strong> khi hệ thống tiếp nhận đơn chính thức.</p></div></div></section><section className="booking-panel complete-support">Cần hỗ trợ? <a href="mailto:hotrogobox@gmail.com">hotrogobox@gmail.com</a> · <a href="https://zalo.me/0945419867" target="_blank" rel="noreferrer">Zalo</a> · <a href="tel:0945419867">0945 419 867</a></section><a className="complete-home" href={siteUrl("/home")}>Về trang chủ →</a></div>;
+}

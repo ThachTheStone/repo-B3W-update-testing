@@ -8,38 +8,6 @@ class SignalRService {
     this.listeners = new Map();
     this.currentFacilityId = null;
     this.isStarting = false;
-    this.retryTimer = null;
-    this.retryAttempt = 0;
-    this.generation = 0; // bumped by stop() so stale start attempts do not schedule retries
-    this.connectionListeners = new Set();
-  }
-
-  // Subscribe to connected/disconnected changes. Returns an unsubscribe function.
-  onConnectionChange(callback) {
-    this.connectionListeners.add(callback);
-    return () => this.connectionListeners.delete(callback);
-  }
-
-  emitConnectionChange(connected) {
-    this.connectionListeners.forEach((cb) => cb(connected));
-  }
-
-  clearRetry() {
-    if (this.retryTimer) {
-      clearTimeout(this.retryTimer);
-      this.retryTimer = null;
-    }
-  }
-
-  scheduleRetry() {
-    if (this.retryTimer) return;
-    const delays = [2000, 5000, 10000, 30000];
-    const delay = delays[Math.min(this.retryAttempt, delays.length - 1)];
-    this.retryAttempt += 1;
-    this.retryTimer = setTimeout(() => {
-      this.retryTimer = null;
-      this.start();
-    }, delay);
   }
 
   getHubUrl() {
@@ -71,13 +39,8 @@ class SignalRService {
       )
       .build();
 
-    this.connection.onreconnecting(() => {
-      this.emitConnectionChange(false);
-    });
-
     this.connection.onreconnected(async () => {
       console.log("[SignalR] Reconnected successfully.");
-      this.emitConnectionChange(true);
       if (this.currentFacilityId) {
         await this.joinFacility(this.currentFacilityId);
       }
@@ -85,7 +48,6 @@ class SignalRService {
 
     this.connection.onclose((err) => {
       console.warn("[SignalR] Connection closed.", err);
-      this.emitConnectionChange(false);
     });
 
     // Wire up already registered listeners
@@ -108,20 +70,15 @@ class SignalRService {
     }
 
     this.isStarting = true;
-    const generation = this.generation;
     try {
       await conn.start();
       console.log("[SignalR] Connected to notifications hub.");
-      this.clearRetry();
-      this.retryAttempt = 0;
-      this.emitConnectionChange(true);
       if (this.currentFacilityId) {
         await this.joinFacility(this.currentFacilityId);
       }
       return true;
     } catch (err) {
-      console.warn("[SignalR] Failed to start connection (scheduling retry):", err);
-      if (generation === this.generation) this.scheduleRetry();
+      console.warn("[SignalR] Failed to start connection (will retry automatically):", err);
       return false;
     } finally {
       this.isStarting = false;
@@ -131,9 +88,6 @@ class SignalRService {
   async stop() {
     this.currentFacilityId = null;
     this.isStarting = false;
-    this.generation += 1;
-    this.clearRetry();
-    this.retryAttempt = 0;
     if (this.connection) {
       try {
         await this.connection.stop();

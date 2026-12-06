@@ -8,7 +8,7 @@ export function CardSkeleton({ count = 3, className = "" }) {
         >
           {/* Shimmer gradient overlay */}
           <div className="absolute inset-0 -translate-x-full animate-[shimmer_2s_infinite] bg-gradient-to-r from-transparent via-slate-100/60 to-transparent dark:via-slate-800/40" />
-          
+
           <div className="flex items-center justify-between">
             <div className="h-6 w-24 rounded-lg bg-slate-200 dark:bg-slate-800" />
             <div className="h-5 w-16 rounded-full bg-slate-200 dark:bg-slate-800" />

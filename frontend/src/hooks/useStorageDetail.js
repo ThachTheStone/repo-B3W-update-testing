@@ -3,7 +3,7 @@ import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import catalogApi from "../services/api/catalogApi";
 import reservationApi from "../services/api/reservationApi";
 import paymentApi from "../services/api/paymentApi";
-import { DEFAULT_STORAGE_UNIT_IMAGE } from "../constants/assets";
+import { getStorageUnitPhoto } from "../constants/assets";
 import BUSINESS_CONFIG from "../config/businessConfig";
 import { useLanguage } from "../context/LanguageContext";
 
@@ -118,7 +118,7 @@ export function useStorageDetail() {
             typeName: categoryName,
             fitNote: unitType?.description || "",
             rentPrice: picked.monthlyRate ?? picked.monthlyPrice ?? 0,
-            image: DEFAULT_STORAGE_UNIT_IMAGE,
+            image: picked.imageUrl || getStorageUnitPhoto(unitType?.code, picked.id),
           });
         }
       } catch (err) {

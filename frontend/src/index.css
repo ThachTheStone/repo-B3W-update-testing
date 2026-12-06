@@ -1,8 +1,12 @@
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@500;600;700&family=Instrument+Serif:ital@0;1&display=swap");
 @import url("https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0");
 
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "./styles/genesis-fonts.css";
+
+/* Match Tailwind dark utilities to the app toggle, not the OS preference. */
+@custom-variant dark (&:where(.dark, .dark *));
 
 html {
   scroll-behavior: smooth;
@@ -23,17 +27,17 @@ html {
   --spacing-md: 1rem;
 
   /* Standardized Color Palette (Minimalist Monochrome & Soft Silver) */
-  --color-brand-primary: #18181B;
-  --color-brand-primary-hover: #27272A;
-  --color-dark-sidebar: #09090B;
-  --color-dark-border: #27272A;
-  --color-dark-text-muted: #A1A1AA;
+  --color-brand-primary: #0b1f3a;
+  --color-brand-primary-hover: #1b3554;
+  --color-dark-sidebar: #000f22;
+  --color-dark-border: #1b3554;
+  --color-dark-text-muted: #a9c6e4;
 
-  --color-neutral-bg: #F2F3F5;
+  --color-neutral-bg: #f3f9fe;
   --color-neutral-card: rgba(255, 255, 255, 0.90);
-  --color-neutral-title: #18181B;
-  --color-neutral-muted: #71717A;
-  --color-neutral-border: #E4E4E7;
+  --color-neutral-title: #0b1f3a;
+  --color-neutral-muted: #4f6d8f;
+  --color-neutral-border: #d3e3f1;
 
   /* Status Colors */
   --color-status-available-bg: #ECFDF5;
@@ -89,10 +93,10 @@ html {
   --color-on-tertiary-fixed-variant: #005137;
   --color-secondary-container: #316bf3;
   --color-on-secondary: #ffffff;
-  --color-on-background: #0b1c30;
+  --color-on-background: #1b3554;
   --color-on-tertiary-container: #069669;
   --color-error-container: #ffdad6;
-  --color-on-surface: #0b1c30;
+  --color-on-surface: #1b3554;
   --color-on-secondary-container: #fefcff;
   --color-on-error: #ffffff;
   --color-surface: #f8f9ff;
@@ -148,7 +152,7 @@ body,
 body {
   font-family: "Inter", sans-serif;
   background-color: transparent;
-  color: #0b1c30;
+  color: #1b3554;
 }
 
 .material-symbols-outlined {
@@ -513,25 +517,25 @@ html.lenis, html.lenis body { height: auto; }
 }
 
 .dark body {
-  background-color: #09090b !important;
-  color: #f4f4f5 !important;
+  background-color: #000f22 !important;
+  color: #eef7ff !important;
 }
 
 /* Navbars, Headers, Topbars, Footers */
 .dark header,
 .dark .admin-topbar,
 .dark footer {
-  background-color: #18181b !important;
-  border-color: #27272a !important;
-  color: #f4f4f5 !important;
+  background-color: #0b1f3a !important;
+  border-color: #1b3554 !important;
+  color: #eef7ff !important;
 }
 
 /* Shell & Layout containers */
 .dark .admin-shell,
 .dark .admin-content,
 .dark main {
-  background-color: #09090b !important;
-  color: #f4f4f5 !important;
+  background-color: #000f22 !important;
+  color: #eef7ff !important;
 }
 
 /* Surface inversion: All light backgrounds -> Deep Charcoal #18181b */
@@ -544,7 +548,7 @@ html.lenis, html.lenis body { height: auto; }
 .dark .bg-\[\#f0f3f8\],
 .dark .bg-\[\#f5f9ff\],
 .dark .bg-\[\#F2F3F5\] {
-  background-color: #18181b !important;
+  background-color: #0b1f3a !important;
 }
 
 /* Elevated surfaces & pills -> Zinc-800 #27272a */
@@ -552,8 +556,8 @@ html.lenis, html.lenis body { height: auto; }
 .dark .bg-slate-100,
 .dark .bg-zinc-200,
 .dark .bg-\[\#eef2f6\] {
-  background-color: #27272a !important;
-  color: #f4f4f5 !important;
+  background-color: #1b3554 !important;
+  color: #eef7ff !important;
 }
 
 /* Semi-transparent overlays & backdrops */
@@ -563,7 +567,7 @@ html.lenis, html.lenis body { height: auto; }
 .dark .bg-white\/85,
 .dark .bg-white\/90,
 .dark .bg-white\/95 {
-  background-color: rgba(24, 24, 27, 0.92) !important;
+  background-color: rgba(11, 31, 58, 0.92) !important;
 }
 
 /* Borders -> Dark Zinc-800 #27272a */
@@ -575,7 +579,7 @@ html.lenis, html.lenis body { height: auto; }
 .dark .border-\[\#e6ebf5\],
 .dark .border-\[\#e4e4e7\],
 .dark .border-\[\#f0f3f8\] {
-  border-color: #27272a !important;
+  border-color: #1b3554 !important;
 }
 
 /* Primary Headings & Bold Text -> Bright Off-White #f4f4f5 */
@@ -594,7 +598,7 @@ html.lenis, html.lenis body { height: auto; }
 .dark .text-zinc-900,
 .dark .text-slate-800,
 .dark .text-zinc-800 {
-  color: #f4f4f5 !important;
+  color: #eef7ff !important;
 }
 
 /* Secondary & Body Text -> Soft Gray #d4d4d8 */
@@ -603,7 +607,7 @@ html.lenis, html.lenis body { height: auto; }
 .dark .text-zinc-700,
 .dark .text-slate-600,
 .dark .text-zinc-600 {
-  color: #d4d4d8 !important;
+  color: #cfe3f5 !important;
 }
 
 /* Muted & Meta Text -> Neutral Gray #a1a1aa */
@@ -616,21 +620,21 @@ html.lenis, html.lenis body { height: auto; }
 .dark .text-zinc-500,
 .dark .text-slate-400,
 .dark .text-zinc-400 {
-  color: #a1a1aa !important;
+  color: #a9c6e4 !important;
 }
 
 /* Form Controls (Inputs, Selects, Textareas) */
 .dark input:not([type="checkbox"]):not([type="radio"]),
 .dark select,
 .dark textarea {
-  background-color: #18181b !important;
-  color: #f4f4f5 !important;
-  border-color: #27272a !important;
+  background-color: #0b1f3a !important;
+  color: #eef7ff !important;
+  border-color: #1b3554 !important;
 }
 
 .dark input::placeholder,
 .dark textarea::placeholder {
-  color: #71717a !important;
+  color: #80aad3 !important;
 }
 
 /* Dropdown menus & popups */
@@ -638,41 +642,41 @@ html.lenis, html.lenis body { height: auto; }
 .dark [role="dialog"],
 .dark .admin-profile-menu,
 .dark .shadow-\[0_12px_28px_rgba\(15\,23\,42\,0\.1\)\] {
-  background-color: #18181b !important;
-  border-color: #27272a !important;
-  color: #f4f4f5 !important;
+  background-color: #0b1f3a !important;
+  border-color: #1b3554 !important;
+  color: #eef7ff !important;
 }
 
 /* Tables */
 .dark table {
-  background-color: #18181b !important;
+  background-color: #0b1f3a !important;
 }
 
 .dark th {
-  background-color: #27272a !important;
-  color: #a1a1aa !important;
-  border-color: #27272a !important;
+  background-color: #1b3554 !important;
+  color: #a9c6e4 !important;
+  border-color: #1b3554 !important;
 }
 
 .dark td {
-  border-color: #27272a !important;
-  color: #f4f4f5 !important;
+  border-color: #1b3554 !important;
+  color: #eef7ff !important;
 }
 
 .dark tr:hover td {
-  background-color: #27272a/40 !important;
+  background-color: #1b3554/40 !important;
 }
 
 /* Hover states on navigation & list items */
 .dark .hover\:bg-\[\#f5f7fd\]:hover,
 .dark .hover\:bg-\[\#f8faff\]:hover,
 .dark .hover\:bg-\[\#f0f4fc\]:hover {
-  background-color: #27272a !important;
-  color: #f4f4f5 !important;
+  background-color: #1b3554 !important;
+  color: #eef7ff !important;
 }
 
 .dark .hover\:text-\[\#0f172a\]:hover {
-  color: #f4f4f5 !important;
+  color: #eef7ff !important;
 }
 /* Shift Preset Cards & Badges in Dark Mode */
 .dark .bg-\[\#eefdf5\],
@@ -713,9 +717,9 @@ html.lenis, html.lenis body { height: auto; }
 
 .dark .bg-\[\#faf5ff\],
 .dark .bg-\[\#f8f9fc\] {
-  background-color: #18181b !important;
-  border-color: #27272a !important;
-  color: #f4f4f5 !important;
+  background-color: #0b1f3a !important;
+  border-color: #1b3554 !important;
+  color: #eef7ff !important;
 }
 
 /* Invert all dark accent text colors inside badges & tables */
@@ -754,15 +758,15 @@ html.lenis, html.lenis body { height: auto; }
 }
 
 .dark .text-\[\#475467\] {
-  color: #d4d4d8 !important;
+  color: #cfe3f5 !important;
 }
 
 /* FacilitySwitcher & Toolbar dropdowns */
 .dark .facility-switcher,
 .dark #manager-portal-actions button {
-  background-color: #18181b !important;
-  border-color: #27272a !important;
-  color: #f4f4f5 !important;
+  background-color: #0b1f3a !important;
+  border-color: #1b3554 !important;
+  color: #eef7ff !important;
 }
 
 /* Primary & Secondary Button Contrast Rules in Dark Mode */
@@ -770,9 +774,9 @@ html.lenis, html.lenis body { height: auto; }
 .dark button.bg-black,
 .dark a.bg-zinc-900,
 .dark a.bg-black {
-  background-color: #f4f4f5 !important;
-  color: #18181b !important;
-  border-color: #e4e4e7 !important;
+  background-color: #eef7ff !important;
+  color: #0b1f3a !important;
+  border-color: #d3e3f1 !important;
 }
 
 .dark button.bg-zinc-900:hover,
@@ -780,19 +784,19 @@ html.lenis, html.lenis body { height: auto; }
 .dark a.bg-zinc-900:hover,
 .dark a.bg-black:hover {
   background-color: #ffffff !important;
-  color: #09090b !important;
+  color: #000f22 !important;
 }
 
 .dark button.bg-white,
 .dark a.bg-white {
-  background-color: #27272a !important;
-  border-color: #3f3f46 !important;
-  color: #f4f4f5 !important;
+  background-color: #1b3554 !important;
+  border-color: #3f6593 !important;
+  color: #eef7ff !important;
 }
 
 .dark button.bg-white:hover,
 .dark a.bg-white:hover {
-  background-color: #3f3f46 !important;
+  background-color: #3f6593 !important;
   color: #ffffff !important;
 }
 
@@ -840,12 +844,113 @@ html.lenis, html.lenis body { height: auto; }
 .dark input,
 .dark select,
 .dark textarea {
-  caret-color: #f4f4f5;
+  caret-color: #eef7ff;
 }
 
 .dark input:focus,
 .dark select:focus,
 .dark textarea:focus {
-  border-color: #a1a1aa !important;
+  border-color: #a9c6e4 !important;
   outline: none;
 }
+
+/* Genesis-inspired visual layer. Routes, data and interaction contracts stay unchanged. */
+@theme {
+  --font-sans: "IBM Plex Sans Variable", sans-serif;
+  --font-display: "IBM Plex Sans Variable", sans-serif;
+  --color-zinc-50: #f5faff;
+  --color-zinc-100: #eaf4fc;
+  --color-zinc-200: #d3e3f1;
+  --color-zinc-300: #b4cbe0;
+  --color-zinc-400: #80aad3;
+  --color-zinc-500: #4f6d8f;
+  --color-zinc-600: #3f6593;
+  --color-zinc-700: #3f6593;
+  --color-zinc-800: #1b3554;
+  --color-zinc-900: #0b1f3a;
+  --color-zinc-950: #000f22;
+}
+
+/* Design-system tokens from docs/trello.com-DESIGN.md (bg-ds-primary, text-ds-muted, ...).
+   The matching look lives in styles/trello-ui.css. */
+@theme {
+  --font-display: "Inter Tight", "Inter", sans-serif;
+  --color-ds-primary: #0065FF;
+  --color-ds-primary-hover: #0747A6;
+  --color-ds-primary-active: #0052CC;
+  --color-ds-primary-soft: #DEEBFF;
+  --color-ds-navy: #172B4D;
+  --color-ds-ink: #172B4D;
+  --color-ds-muted: #505F79;
+  --color-ds-line: #DCDFE4;
+  --color-ds-hairline: #E3E4F2;
+  --color-ds-sunken: #F7F8F9;
+  --color-ds-list: #F1F2F4;
+}
+:root {
+  --g5-bg: #f3f9fe;
+  --g5-surface: #ffffff;
+  --g5-ink: #1b3554;
+  --g5-muted: #3f6593;
+  --g5-line: #d3e3f1;
+  --g5-accent: #3f6593;
+}
+html.dark {
+  --g5-bg: #000f22;
+  --g5-surface: #0b1f3a;
+  --g5-ink: #eef7ff;
+  --g5-muted: #a9c6e4;
+  --g5-line: #3f6593;
+  --g5-accent: #c0e6fd;
+}
+body { font-family: "IBM Plex Sans Variable", sans-serif; background: var(--g5-bg); color: var(--g5-ink); }
+.g5-page-background { position: fixed; inset: 0; z-index: -10; background: var(--g5-bg); pointer-events: none; }
+header { background: var(--g5-surface) !important; border-color: var(--g5-line) !important; }
+.g5-home { background: var(--g5-bg); color: var(--g5-ink); }
+.g5-home main { max-width: 1280px; padding-top: 2.5rem; padding-bottom: 3rem; }
+.g5-home-heading { max-width: 850px; padding: 0 0 1rem; }
+.g5-home-heading h1 { color: var(--g5-ink) !important; font-weight: 400; font-size: clamp(1.8rem, 3.5vw, 3rem); line-height: 1.15; letter-spacing: -.035em; }
+.g5-home-heading p { color: var(--g5-muted) !important; font-size: 1rem; line-height: 1.6; margin-top: .8rem; }
+.g5-home main > .rounded-2xl { background: var(--g5-surface) !important; border-color: var(--g5-line) !important; border-radius: 24px; }
+.g5-home .g5-carousel { color: var(--g5-ink); }
+.g5-carousel [aria-roledescription="slide"] { border-radius: 28px; border-color: var(--g5-line); }
+.g5-carousel [aria-roledescription="slide"] h3,
+.dark .g5-carousel [aria-roledescription="slide"] h3 { color: #fff !important; }
+.g5-photo-pending { display: flex; align-items: center; justify-content: center; height: 100%; min-height: 12rem; background: #c0e6fd; color: #1b3554; font-size: 1rem; letter-spacing: .06em; }
+.g5-carousel .g5-photo-pending { align-items: flex-start; padding-top: 35%; }
+.g5-slide-location { font-size: 12px; color: #fff; margin-top: 6px; }
+.g5-carousel button { border-radius: 999px; }
+.g5-carousel button:has(> span) { background: var(--g5-accent) !important; color: var(--g5-bg) !important; box-shadow: none; }
+.g5-carousel button[aria-current="true"] { background: var(--g5-accent) !important; }
+.g5-carousel button:focus-visible, a:focus-visible { outline: 3px solid #5b86b6; outline-offset: 4px; }
+@media (max-width: 640px) { .g5-home main { padding-top: 1.5rem; } .g5-home-heading h1 { font-size: 1.9rem; } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
+/* Keep old global dark selectors from overriding the paired Genesis surfaces. */
+html.dark body { background-color: var(--g5-bg) !important; color: var(--g5-ink); }
+html.dark header, html.dark footer, header, footer { background: var(--g5-surface) !important; border-color: var(--g5-line) !important; }
+.g5-header nav a, .g5-header nav button { border-radius: 999px; padding: .7rem 1rem; }
+.g5-home input::placeholder, .dark .g5-home input::placeholder { color: var(--g5-muted) !important; opacity: 1; }
+@media (max-width: 1023px) {
+ .g5-header > div:first-child { height: auto; min-height: 64px; flex-wrap: wrap; gap: .65rem; padding-top: .7rem; padding-bottom: .7rem; }
+}
+@media (max-width: 480px) {
+ .g5-header > div:first-child { justify-content: center; }
+ .g5-header nav a, .g5-header nav button { padding: .5rem .8rem; }
+}
+
+/* Explicit foreground/background pairs for small controls and counters. */
+.g5-language-switcher {
+  background: var(--g5-surface);
+  color: var(--g5-ink);
+  border-color: var(--g5-line);
+}
+.g5-language-switcher button { background: transparent; color: var(--g5-ink); }
+.g5-language-switcher button[aria-pressed="true"] {
+  background: var(--g5-ink);
+  color: var(--g5-surface);
+}
+.g5-language-switcher button[aria-pressed="false"]:hover { background: var(--g5-line); }
+.g5-language-switcher button:focus-visible { outline: 2px solid var(--g5-accent); outline-offset: 2px; }
+.g5-unit-count { background: var(--g5-ink); color: var(--g5-surface); }
+.g5-unit-count-value { background: var(--g5-surface); color: var(--g5-ink); }

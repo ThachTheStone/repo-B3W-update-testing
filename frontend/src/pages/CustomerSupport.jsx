@@ -49,7 +49,7 @@ function CustomerSupport() {
     updateTicket,
   } = useSupport();
 
-  
+
   useEffect(() => {
     if (location.state?.agreementId) {
       setSelectedUnitCode(String(location.state.agreementId));

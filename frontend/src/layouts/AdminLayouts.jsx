@@ -6,6 +6,7 @@ import { useManagementShell } from "../hooks/useManagementShell";
 import { ManagerFacilityProvider } from "../context/ManagerFacilityContext";
 import "../styles/admin.css";
 import "../styles/admin-reference.css";
+import "../styles/admin-tasks.css";
 import FacilitySwitcher from "../components/FacilitySwitcher";
 
 function ManagementShell() {
@@ -19,8 +20,13 @@ function ManagementShell() {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const closeMobileSidebar = useCallback(() => setMobileSidebarOpen(false), []);
 
-  // Check if current route is an Admin route or user is Admin
-  const isAdminView = Boolean(profile?.isAdmin || pathname.startsWith("/admin-"));
+  // Check if current route is an Admin/Business Operations route or user is Admin/Operations
+  const isAdminView = Boolean(
+    profile?.isAdmin ||
+      profile?.isOperations ||
+      pathname.startsWith("/admin-") ||
+      pathname.startsWith("/ops-")
+  );
 
   // Khớp item menu đang kích hoạt: chính xác hoặc tiền tố cho các trang chi tiết
   const activeId = sidebarNav
@@ -28,20 +34,22 @@ function ManagementShell() {
     .find(
       (item) =>
         pathname === item.to ||
-        (item.to !== "/admin-overview" && pathname.startsWith(item.to))
+        (item.to !== "/admin-overview" && item.to !== "/ops-overview" && pathname.startsWith(item.to))
     )?.id;
 
   // Hiển thị thanh FacilitySwitcher khi đang ở các trang Manager để quản lý kho
   const isManagerRoute = pathname.startsWith("/manager-");
 
   return (
-    <div className={`admin-shell ${isAdminView ? "admin-reference" : ""} relative flex min-h-screen bg-white dark:bg-zinc-950 text-[#0b1c30] dark:text-zinc-100`}>
+    <div className={`admin-shell ${isAdminView ? "admin-reference admin-task-shell" : ""} relative flex min-h-screen bg-white dark:bg-zinc-950 text-[#0b1c30] dark:text-zinc-100`}>
       <AdminSidebar
         navGroups={sidebarNav}
         activeId={activeId}
         isOpen={mobileSidebarOpen}
         onClose={closeMobileSidebar}
         isAdmin={Boolean(isAdminView)}
+        homeTo={profile?.isAdmin ? "/admin-users" : profile?.isOperations ? "/ops-overview" : "/manager-dashboard"}
+        consoleLabel={profile?.isOperations ? "Business Operations Console" : undefined}
       />
       <div className="flex min-w-0 flex-1 flex-col w-full">
         <AdminTopbar

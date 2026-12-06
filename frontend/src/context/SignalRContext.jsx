@@ -24,9 +24,6 @@ export function SignalRProvider({ children }) {
     }
 
     let cancelled = false;
-    const unsubConnection = signalRService.onConnectionChange((isConnected) => {
-      if (!cancelled) setConnected(Boolean(isConnected));
-    });
     signalRService.start().then((isConnected) => {
       if (!cancelled) {
         setConnected(Boolean(isConnected));
@@ -108,7 +105,6 @@ export function SignalRProvider({ children }) {
 
     return () => {
       cancelled = true;
-      unsubConnection();
       unsubs.forEach((unsub) => unsub());
     };
   }, [user]);

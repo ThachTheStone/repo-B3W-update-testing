@@ -122,7 +122,7 @@ export default function ManagerDashboard() {
               <div className="mt-2 text-2xl font-bold text-slate-900">
                 {formatVnd(stats.thisMonthRevenue)}
               </div>
-              
+
             </div>
 
             {/* Outstanding Debt */}
@@ -178,7 +178,7 @@ export default function ManagerDashboard() {
                 <div className="flex items-center justify-between rounded-md border border-slate-100 bg-slate-50/70 p-3">
                   <div>
                     <div className="text-xs font-bold text-slate-800">{t("manager.expected_checkin", "Khách nhận kho")}</div>
-                    
+
                   </div>
                   <div className="text-xl font-bold text-slate-900">
                     {stats.dailySchedule.todayCheckInsCount}
@@ -188,7 +188,7 @@ export default function ManagerDashboard() {
                 <div className="flex items-center justify-between rounded-md border border-slate-100 bg-slate-50/70 p-3">
                   <div>
                     <div className="text-xs font-bold text-slate-800">Check-out</div>
-                    
+
                   </div>
                   <div className="text-xl font-bold text-slate-900">
                     {stats.dailySchedule.todayCheckOutsCount}
