@@ -39,6 +39,17 @@ function computeInitialSeconds(order) {
   return Math.max(0, Math.min(HOLD_SECONDS, remaining));
 }
 
+function parsePaymentState(res) {
+  const raw = String(res?.paymentStatus || res?.invoiceStatus || res?.status || "").toLowerCase();
+  if (raw === "succeeded" || raw === "paid") {
+    return { state: "paid", raw, checkInQrToken: res?.checkInQrToken || "" };
+  }
+  if (raw === "failed" || raw === "cancelled" || raw === "voided") {
+    return { state: "cancelled", raw, checkInQrToken: "" };
+  }
+  return { state: "pending", raw: raw || "pending", checkInQrToken: "" };
+}
+
 function InfoRow({ label, value, mono = false }) {
   if (!value) return null;
   return (
@@ -61,6 +72,7 @@ function QrPaymentSession({ order, user }) {
   const [cancelled, setCancelled] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [checkingStatus, setCheckingStatus] = useState(false);
+  const [simulatingDevPay, setSimulatingDevPay] = useState(false);
   const [statusNotice, setStatusNotice] = useState("");
   const [checkInQrToken, setCheckInQrToken] = useState("");
 
@@ -153,14 +165,14 @@ function QrPaymentSession({ order, user }) {
       try {
         const res = await paymentApi.getPaymentStatus(order.paymentId);
         if (!active || !res) return;
-        const st = String(res.status || "").toLowerCase();
-        if (st === "succeeded" || st === "paid") {
-          if (res.checkInQrToken) setCheckInQrToken(res.checkInQrToken);
+        const parsed = parsePaymentState(res);
+        if (parsed.state === "paid") {
+          if (parsed.checkInQrToken) setCheckInQrToken(parsed.checkInQrToken);
           clearStoredOrder();
           setPaid(true);
           return;
         }
-        if (st === "failed" || st === "cancelled") {
+        if (parsed.state === "cancelled") {
           clearStoredOrder();
           setCancelled(true);
           return;
@@ -215,18 +227,40 @@ function QrPaymentSession({ order, user }) {
     setStatusNotice("");
     try {
       const res = await paymentApi.getPaymentStatus(order.paymentId);
-      const st = String(res?.status || "").toLowerCase();
-      if (st === "succeeded" || st === "paid") {
-        if (res.checkInQrToken) setCheckInQrToken(res.checkInQrToken);
+      const parsed = parsePaymentState(res);
+      if (parsed.state === "paid") {
+        if (parsed.checkInQrToken) setCheckInQrToken(parsed.checkInQrToken);
         clearStoredOrder();
         setPaid(true);
       } else {
-        setStatusNotice(`Hệ thống đang chờ SePay xác nhận giao dịch (${transferContent}). Trạng thái hiện tại: ${res?.status || "pending"}.`);
+        setStatusNotice(`Hệ thống đang chờ SePay xác nhận giao dịch (${transferContent}). Trạng thái hiện tại: ${parsed.raw}.`);
       }
     } catch {
       setStatusNotice("Chưa kiểm tra được trạng thái từ máy chủ. Hệ thống sẽ tự động kiểm tra lại sau vài giây.");
     } finally {
       setCheckingStatus(false);
+    }
+  };
+
+  const canSimulateDevPay = Boolean(import.meta.env.DEV && order?.isLiveOrder && order?.invoiceId);
+
+  const handleSimulateDevPay = async () => {
+    if (!canSimulateDevPay || simulatingDevPay) return;
+    setSimulatingDevPay(true);
+    setStatusNotice("");
+    try {
+      await paymentApi.simulateDevSePay(order.invoiceId);
+      if (order.paymentId) {
+        const res = await paymentApi.getPaymentStatus(order.paymentId);
+        const parsed = parsePaymentState(res);
+        if (parsed.checkInQrToken) setCheckInQrToken(parsed.checkInQrToken);
+      }
+      clearStoredOrder();
+      setPaid(true);
+    } catch (err) {
+      setStatusNotice(err?.message || "Không thể giả lập webhook SePay ở môi trường Dev.");
+    } finally {
+      setSimulatingDevPay(false);
     }
   };
 
@@ -427,13 +461,25 @@ function QrPaymentSession({ order, user }) {
             </p>
 
             <div className="mt-5 flex w-full gap-3">
-              <button type="button" disabled={cancelling} onClick={handleCancel} className={`${secondary} flex-1`}>
+              <button type="button" disabled={cancelling || simulatingDevPay} onClick={handleCancel} className={`${secondary} flex-1`}>
                 {cancelling ? "Đang hủy…" : "Hủy thanh toán"}
               </button>
-              <button type="button" disabled={checkingStatus} onClick={handleConfirmTransferred} className={`${primary} flex-1`}>
+              <button type="button" disabled={checkingStatus || simulatingDevPay} onClick={handleConfirmTransferred} className={`${primary} flex-1`}>
                 {checkingStatus ? "Đang kiểm tra…" : order.isLiveOrder ? "Kiểm tra thanh toán" : "Tôi đã chuyển khoản"}
               </button>
             </div>
+
+            {canSimulateDevPay && (
+              <button
+                type="button"
+                disabled={simulatingDevPay || cancelling}
+                onClick={handleSimulateDevPay}
+                className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-[12px] border border-dashed border-amber-400 bg-amber-50 px-4 py-2.5 text-[13px] font-bold text-amber-800 transition hover:bg-amber-100 disabled:opacity-50 dark:border-amber-500/60 dark:bg-amber-950/40 dark:text-amber-300 dark:hover:bg-amber-950/70"
+              >
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">bolt</span>
+                {simulatingDevPay ? "Đang giả lập SePay…" : "Giả lập SePay đã nhận tiền (Dev)"}
+              </button>
+            )}
           </div>
         </section>
 
