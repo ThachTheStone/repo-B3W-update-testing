@@ -6,8 +6,8 @@
 | Item | Value |
 |---|---|
 | Course | SWP391 |
-| Document version | 1.1 |
-| Date | 02/12/2026 |
+| Document version | 1.2 |
+| Date | 06/12/2026 |
 | Status | Draft for review |
 | Baseline code | branch `main` of the monorepo (commit `c3bab26`) |
 
@@ -17,6 +17,7 @@
 |---|---|---|
 | 1.0 | 01/12/2026 | First version. Based on the teacher's topic description (5 actors, Flows 1–7) and the current source code. |
 | 1.1 | 02/12/2026 | Checked against the code. Fixed broken references and baseline; aligned state models, entity count and liquidation default with the code; added missing gaps (password reset, facility price permissions, locked-account sessions, promotion condition limit, unit transitions). |
+| 1.2 | 06/12/2026 | Added the actor-to-use-case diagram (`UC-01` → `UC-20`) from `SRS_Self_Storage_System.docx` v3.0 (§3.1) into section 3.1. |
 
 ---
 
@@ -170,6 +171,68 @@ flowchart LR
     A --- F8
     PAY --- F1 & F6
 ```
+
+#### Detailed use case diagram by actor (`UC-01` → `UC-20`, from `SRS_Self_Storage_System.docx` v3.0)
+
+```mermaid
+flowchart LR
+    Guest(["Guest"])
+    Cust(["Customer"])
+    Staff(["Facility Staff"])
+    Mgr(["Facility Manager"])
+    Admin(["System Administrator"])
+    Sys(["Background Workers"])
+
+    subgraph SYS["Self-Storage System"]
+        UC01["UC-01: Đăng ký OTP / Đăng nhập / Google Login"]
+        UC02["UC-02: Quản lý Profile & Cảnh báo nợ"]
+        UC03["UC-03: Duyệt kho trống & Tính báo giá"]
+        UC04["UC-04: Đặt giữ chỗ 15p & Thanh toán VietQR"]
+        UC05["UC-05: Quản lý PIN, Mở khóa & Ủy quyền"]
+        UC06["UC-06: Khai báo đồ lưu trữ"]
+        UC07["UC-07: Yêu cầu Chuyển kho / Nâng-Hạ hạng"]
+        UC08["UC-08: Gia hạn hợp đồng online"]
+        UC09["UC-09: Yêu cầu Trả kho & Nhập STK hoàn cọc"]
+        UC10["UC-10: Gửi Ticket hỗ trợ & Đánh giá 1-5 sao"]
+        UC11["UC-11: Check-in Handover (Quét QR + CCCD + Đổi ô dự phòng)"]
+        UC12["UC-12: Nghiệm thu trả kho, Báo hư hại & Chi tiền mặt"]
+        UC13["UC-13: Ca trực, Nhiệm vụ, Trạng thái kho & Khóa nợ quá hạn"]
+        UC14["UC-14: Xử lý Ticket & Đề xuất phụ phí"]
+        UC15["UC-15: Dashboard, Quản lý ô kho & Sơ đồ 2D"]
+        UC16["UC-16: Xếp ca trực tuần & Quản lý nhân sự cơ sở"]
+        UC17["UC-17: Duyệt Phụ phí, Hoàn cọc CK & Xử lý khẩn cấp"]
+        UC18["UC-18: Xử lý Nợ xấu & Thanh lý hợp đồng"]
+        UC19["UC-19: Quản trị Cơ sở, User, Giá & Audit/Login Logs"]
+        UC20["UC-20: Tác vụ tự động (Hold 15p, T-7, D+1/D+30, Chuyển kho)"]
+    end
+
+    Guest --> UC01
+    Guest --> UC03
+
+    Cust --> UC02
+    Cust --> UC04
+    Cust --> UC05
+    Cust --> UC06
+    Cust --> UC07
+    Cust --> UC08
+    Cust --> UC09
+    Cust --> UC10
+
+    Staff --> UC11
+    Staff --> UC12
+    Staff --> UC13
+    Staff --> UC14
+
+    Mgr --> UC15
+    Mgr --> UC16
+    Mgr --> UC17
+    Mgr --> UC18
+
+    Admin --> UC19
+    Sys --> UC20
+```
+
+> Source: `SRS_Self_Storage_System.docx` (v3.0, §3.1). Note: §3.2 below keeps the 36-use-case breakdown (`UC-01`–`UC-36`) mapped to Flows 1–7 pending full reconciliation of `E-58` / issue #29.
 
 ### 3.2 Use case list
 
