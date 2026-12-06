@@ -1,3 +1,4 @@
+import { loginReturnPath } from "../../domain/usecases/loginDestination";
 import { appUrl } from "../../config/portals";
 
 // The public site (gobox.com / localhost) and the app (app.gobox.com / app.localhost) keep
@@ -6,11 +7,13 @@ import { appUrl } from "../../config/portals";
 // pages/AuthHandoff.jsx stores it and removes it from the address bar straight away.
 export const HANDOFF_PREFIX = "#token=";
 
-export function handOffToApp(accessToken) {
+// `nextPath` (an app path such as "/customer/booking") sends the visitor to the page they asked for.
+export function handOffToApp(accessToken, nextPath) {
   if (!accessToken) return;
   // Signing in from a page that is already on the app host (e.g. /booking step 3):
   // come back to that same page afterwards instead of the role's default page.
   const onApp = new URL(appUrl("/")).origin === window.location.origin;
-  const next = onApp ? `?next=${encodeURIComponent(window.location.pathname + window.location.search)}` : "";
+  const target = loginReturnPath(nextPath || (onApp ? window.location.pathname + window.location.search : ""));
+  const next = target ? `?next=${encodeURIComponent(target)}` : "";
   window.location.assign(`${appUrl("/auth-handoff")}${next}${HANDOFF_PREFIX}${encodeURIComponent(accessToken)}`);
 }

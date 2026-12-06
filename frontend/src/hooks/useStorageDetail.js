@@ -250,7 +250,7 @@ export function useStorageDetail() {
         paymentMethod: "bank_transfer",
       });
       setBooking({ reservation, checkout });
-      navigate("/checkout", { state: { checkout, reservation } });
+      navigate("/customer/checkout", { state: { checkout, reservation } });
       return { reservation, checkout };
     } catch (err) {
       if (err?.status === 409) {

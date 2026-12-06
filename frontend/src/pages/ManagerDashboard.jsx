@@ -135,7 +135,7 @@ export default function ManagerDashboard() {
               </div>
               <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
                 <span>{t("manager.action_required", "Cần xử lý")}</span>
-                <Link to="/manager-delinquent-cases" className="font-semibold text-rose-600 hover:underline">
+                <Link to="/manager/delinquent-cases" className="font-semibold text-rose-600 hover:underline">
                   {t("common.view", "Xem lại")} &rarr;
                 </Link>
               </div>
@@ -156,7 +156,7 @@ export default function ManagerDashboard() {
               </div>
               <div className="mt-2 flex items-center justify-between text-xs text-slate-500">
                 <span>{t("staff.tasks", "Nhiệm vụ")}</span>
-                <Link to="/manager-tickets" className="font-semibold text-blue-600 hover:underline">
+                <Link to="/manager/tickets" className="font-semibold text-blue-600 hover:underline">
                   {t("common.view", "Xem")} &rarr;
                 </Link>
               </div>
@@ -208,7 +208,7 @@ export default function ManagerDashboard() {
 
               <div className="mt-4 border-t border-slate-100 pt-3">
                 <Link
-                  to="/manager-tickets"
+                  to="/manager/tickets"
                   className="block text-center text-xs font-semibold text-blue-600 hover:underline"
                 >
                   View Facility Tickets &amp; Tasks &rarr;
@@ -220,7 +220,7 @@ export default function ManagerDashboard() {
             <div className="rounded-lg border border-slate-200 bg-white p-4 lg:col-span-2">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
                 <h2 className="text-sm font-bold text-slate-900">Unit Status Distribution</h2>
-                <Link to="/manager-units" className="text-xs font-semibold text-blue-600 hover:underline">
+                <Link to="/manager/units" className="text-xs font-semibold text-blue-600 hover:underline">
                   Units &amp; Layout &rarr;
                 </Link>
               </div>

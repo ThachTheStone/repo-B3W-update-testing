@@ -424,7 +424,7 @@ export default function ManagerExpiringContractsPage() {
                           </span>
                         ) : item.postInspectionStatus === "waiting_manager_payout" ? (
                           <Link
-                            to="/manager-refunds"
+                            to="/manager/refund-approvals"
                             className="inline-flex items-center gap-1.5 rounded-lg bg-purple-600 hover:bg-purple-700 text-white px-3 py-1.5 text-xs font-bold shadow-xs transition cursor-pointer"
                           >
                             <span className="material-symbols-outlined text-[15px]">send_money</span>

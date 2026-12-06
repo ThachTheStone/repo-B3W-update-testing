@@ -1,5 +1,6 @@
+import { useSearchParams } from "react-router-dom";
+import { loginReturnPath } from "../../domain/usecases/loginDestination";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { appUrl } from "../../config/portals";
 import AuthModal from "./AuthModal";
 import GoogleSignInButton from "./GoogleSignInButton";
 import authApi from "../../services/api/authApi";
@@ -7,10 +8,14 @@ import { handOffToApp } from "./authHandoff";
 
 // Header account entry: one trigger "Đăng nhập / Đăng ký · Tài khoản".
 // Hover (or keyboard focus) shows a quick panel; clicking opens the login popup.
-export default function AuthMenu({ user, lang = "vi" }) {
+export default function AuthMenu({ lang = "vi" }) {
   const L = (vi, en) => (lang === "vi" ? vi : en);
   const [open, setOpen] = useState(false);
-  const [modal, setModal] = useState(null); // null | "login" | "register" | "otp"
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedLogin = searchParams.get("auth") === "login";
+  const nextPath = loginReturnPath(searchParams.get("next") || "");
+  const [modalState, setModal] = useState(null);
+  const modal = modalState || (requestedLogin ? "login" : null); // null | "login" | "register" | "otp"
   const [googleError, setGoogleError] = useState("");
   const closeTimer = useRef(null);
   const wrapRef = useRef(null);
@@ -19,7 +24,10 @@ export default function AuthMenu({ user, lang = "vi" }) {
   const show = () => { clearTimeout(closeTimer.current); setOpen(true); };
   const hideSoon = () => { clearTimeout(closeTimer.current); closeTimer.current = setTimeout(() => setOpen(false), 160); };
   const openModal = (mode) => { clearTimeout(closeTimer.current); setOpen(false); setGoogleError(""); setModal(mode); };
-  const closeModal = useCallback(() => setModal(null), []);
+  const closeModal = useCallback(() => {
+    setModal(null);
+    setSearchParams(params => { const clean = new URLSearchParams(params); clean.delete("auth"); clean.delete("next"); return clean; }, { replace: true });
+  }, [setSearchParams]);
 
   useEffect(() => () => clearTimeout(closeTimer.current), []);
   useEffect(() => {
@@ -35,27 +43,15 @@ export default function AuthMenu({ user, lang = "vi" }) {
     setGoogleError("");
     try {
       const res = await authApi.googleLogin(idToken);
-      if (res?.data?.accessToken) handOffToApp(res.data.accessToken);
+      if (res?.data?.accessToken) handOffToApp(res.data.accessToken, nextPath);
     } catch (err) {
       const down = !err?.status || err.status >= 500;
       setGoogleError(down
         ? (lang === "vi" ? "Máy chủ GoBox đang không phản hồi. Vui lòng thử lại sau." : "GoBox is not responding. Please try again later.")
         : err?.message || (lang === "vi" ? "Đăng nhập Google thất bại." : "Google sign-in failed."));
     }
-  }, [lang]);
+  }, [lang, nextPath]);
 
-  if (user) {
-    return (
-      <a href={appUrl("/my-units")}
-        className="flex shrink-0 items-center gap-2 rounded-[6px] px-2 py-1.5 text-ds-ink transition hover:bg-ds-sunken dark:text-zinc-100 dark:hover:bg-zinc-800">
-        <span className="material-symbols-outlined text-[28px]" aria-hidden="true">account_circle</span>
-        <span className="hidden text-left leading-tight sm:block">
-          <span className="block max-w-[140px] truncate text-[13px] font-semibold">{user.fullName || user.email}</span>
-          <span className="block text-[12px] text-ds-muted dark:text-zinc-400">{L("Tài khoản", "Account")}</span>
-        </span>
-      </a>
-    );
-  }
 
   return (
     <>
@@ -104,7 +100,7 @@ export default function AuthMenu({ user, lang = "vi" }) {
         </div>
       )}
     </div>
-    {modal && <AuthModal mode={modal} onModeChange={setModal} onClose={closeModal} lang={lang} />}
+    {modal && <AuthModal mode={modal} onModeChange={setModal} onClose={closeModal} lang={lang} next={nextPath} />}
     </>
   );
 }

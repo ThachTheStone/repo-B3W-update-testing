@@ -78,12 +78,6 @@ export default function AuthScene() {
     }
   };
 
-  // GSI is initialized once per page, so its callback must always reach the latest handler.
-  const googleHandlerRef = useRef(handleGoogleCredential);
-  useEffect(() => {
-    googleHandlerRef.current = handleGoogleCredential;
-  });
-
   useEffect(() => {
     const clientId =
       import.meta.env.VITE_GOOGLE_CLIENT_ID ||
@@ -98,7 +92,7 @@ export default function AuthScene() {
               client_id: clientId,
               callback: async (response) => {
                 if (response?.credential) {
-                  await googleHandlerRef.current(response.credential);
+                  await handleGoogleCredential(response.credential);
                 }
               },
               auto_select: false,
@@ -167,13 +161,10 @@ export default function AuthScene() {
 
       window.google.accounts.id.prompt((notification) => {
         if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
-          const baseMessage = `Đăng nhập Google bị chặn: Nguồn truy cập (${currentOrigin}) chưa được cấp quyền trong Google Cloud Console.`;
           setGoogleError(
             t(
               "auth.google_origin_warning",
-              import.meta.env.DEV
-                ? `${baseMessage} Hãy thử truy cập bằng ${altOrigin} hoặc đăng nhập trực tiếp bằng Email/Mật khẩu bên dưới.`
-                : `${baseMessage} Vui lòng đăng nhập trực tiếp bằng Email/Mật khẩu bên dưới.`
+              `Đăng nhập Google bị chặn: Nguồn truy cập (${currentOrigin}) chưa được cấp quyền trong Google Cloud Console. Hãy thử truy cập bằng ${altOrigin} hoặc đăng nhập trực tiếp bằng Email/Mật khẩu bên dưới.`
             )
           );
         }
@@ -953,7 +944,7 @@ export default function AuthScene() {
             © 2026 <span className="font-bold text-[#0b1c30]">GoBox</span>. {t("auth.all_rights_reserved", "Bảo lưu mọi quyền.")}
           </div>
           <div className="flex items-center gap-3 text-[12px] text-[#64748b]">
-            <Link to="/support" className="transition hover:text-zinc-900 dark:text-zinc-100 hover:underline">{t("auth.help_center", "Trung tâm trợ giúp")}</Link>
+            <Link to="/customer/support" className="transition hover:text-zinc-900 dark:text-zinc-100 hover:underline">{t("auth.help_center", "Trung tâm trợ giúp")}</Link>
             <span>•</span>
             <span>{t("auth.terms_service", "Điều khoản dịch vụ")}</span>
             <span>•</span>

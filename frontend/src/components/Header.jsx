@@ -1,6 +1,4 @@
-import { useContext } from "react";
-import { CustomerPortalContext } from "../context/CustomerPortalContext";
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { useLanguage } from "../context/LanguageContext";
@@ -13,9 +11,11 @@ import AuthMenu from "./auth/AuthMenu";
 import { ADMIN_ROLES, CUSTOMER_ROLES, MANAGER_ROLES, STAFF_ROLES, hasAnyRole } from "../constants/roles";
 
 const NAV_DEFINITIONS = [
-  { key: "rent", labelKey: "nav.rent", fallback: "Rent a Unit", to: "/unknown-storage", style: "soft" },
-  { key: "my-units", labelKey: "nav.my_units", fallback: "My Units", to: "/my-units", style: "soft" },
-  { key: "access", labelKey: "nav.pin_code", fallback: "PIN Code", to: "/access-control", style: "hard" },
+  { key: "dashboard", labelKey: "nav.customer_home", fallback: "Home", vi: "Trang chủ", to: "/customer/dashboard", style: "soft" },
+  { key: "home", labelKey: "nav.pricing", fallback: "Pricing", vi: "Bảng giá", to: "/storage", style: "soft" },
+  { key: "rent", labelKey: "nav.rent", fallback: "Rent a Unit", to: "/customer/booking", style: "soft" },
+  { key: "my-units", labelKey: "nav.my_units", fallback: "My Units", to: "/customer/my-units", style: "soft" },
+  { key: "access", labelKey: "nav.pin_code", fallback: "PIN Code", to: "/customer/access-control", style: "hard" },
 ];
 
 const MARKETING_NAV = [
@@ -27,7 +27,7 @@ const MARKETING_NAV = [
 ];
 
 // Shared top navigation bar used by customer and staff portals.
-function Header({ active, showUserBadge = true, hideCustomerNav = false, customerPortal = false }) {
+function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
   const { user, logout, refreshUser } = useAuth();
   const { t, lang } = useLanguage();
   const { subscribe } = useSignalR();
@@ -37,7 +37,6 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false, custome
   const isHome = location.pathname === "/home";
   const isMarketing = isHome || location.pathname === "/contact";
   const [menuOpen, setMenuOpen] = useState(false);
-  const [noticeOpen, setNoticeOpen] = useState(false);
   const [liveNotice, setLiveNotice] = useState(null);
   const headerRef = useRef(null);
   const [activeSection, setActiveSection] = useState("");
@@ -149,20 +148,29 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false, custome
 
   const handleLogout = () => {
     logout();
-    navigate("/login");
+    // Signed out: back to the public home page (the "sảnh chính").
+    window.location.assign(siteUrl("/home"));
   };
 
+  // The storage catalog is the customer "Home": highlight that menu item there.
+  const activeKey = active || activeKeyForPath(location.pathname);
   const isStaffRole = hasAnyRole(user?.roles || [], [...ADMIN_ROLES, ...MANAGER_ROLES, ...STAFF_ROLES]);
   const isCustomerOnly = Boolean(user) &&
     hasAnyRole(user?.roles || [], CUSTOMER_ROLES) &&
     !hasAnyRole(user?.roles || [], [...ADMIN_ROLES, ...MANAGER_ROLES, ...STAFF_ROLES]);
-  const shouldHideCustomerNav = isMarketing || hideCustomerNav || (isStaffRole && (active === "ops" || active === "staff"));
+  // The shared header is not told by the page, so read the same rules from the path:
+  // staff screens and an employee's own profile hide the customer menu.
+  const hideForPath = location.pathname.startsWith("/staff/") ||
+    (location.pathname === "/account/profile" && isStaffRole && !hasAnyRole(user?.roles || [], CUSTOMER_ROLES));
+  const shouldHideCustomerNav = isMarketing || hideCustomerNav || hideForPath || (isStaffRole && (active === "ops" || active === "staff"));
 
   return (
     <header ref={headerRef} className={`g5-header ${isMarketing ? "sticky top-0" : "relative"} z-50 border-b border-zinc-200/80 dark:border-zinc-800 bg-white/85 dark:bg-zinc-900/85 backdrop-blur-md`}>
       <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between px-4 lg:px-6">
         <div className="flex items-center gap-6">
-          {customerPortal ? <span className="customer-portal-title">Cổng Khách hàng</span> : <Link to={siteUrl()} className="flex items-center gap-2.5 transition hover:opacity-90"><BrandLogo /></Link>}
+          <Link to={isMarketing || isStaffRole ? siteUrl() : isCustomerOnly ? "/customer/dashboard" : "/storage"} className="flex items-center gap-2.5 transition hover:opacity-90">
+            <BrandLogo />
+          </Link>
 
         </div>
 
@@ -175,8 +183,8 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false, custome
         {!shouldHideCustomerNav && (
           <nav className="hidden items-center gap-1 lg:flex">
             {NAV_DEFINITIONS.map((item) => {
-              const isProtected = item.key !== "rent";
-              const label = t(item.labelKey, item.fallback);
+              const isProtected = item.key !== "rent" && item.key !== "home";
+              const label = lang === "vi" && item.vi ? item.vi : t(item.labelKey, item.fallback);
               const handleItemClick = (e) => {
                 if (isProtected && !user) {
                   e.preventDefault();
@@ -184,7 +192,7 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false, custome
                 }
               };
 
-              const isActive = item.key === active;
+              const isActive = item.key === activeKey;
               return (
                 <Link
                   key={item.key}
@@ -201,8 +209,7 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false, custome
         )}
 
         <div className="flex shrink-0 items-center gap-2 sm:gap-3 text-[12px] font-semibold text-[#3a475a]">
-          {customerPortal && <div className="relative"><button type="button" aria-label="Thông báo" aria-expanded={noticeOpen} onClick={() => setNoticeOpen(!noticeOpen)} className="flex items-center rounded-md p-2 hover:bg-ds-sunken"><span className="material-symbols-outlined text-[22px]" aria-hidden="true">notifications</span></button>{noticeOpen && <div role="status" className="absolute right-0 top-full z-50 w-64 rounded-md border border-ds-hairline bg-white p-4 text-sm text-ds-ink shadow-lg dark:bg-zinc-900 dark:text-zinc-100">{liveNotice ? <><strong>{liveNotice.title}</strong><p>{liveNotice.message}</p></> : "Chưa có thông báo mới trong phiên này."}</div>}</div>}
-          {(customerPortal || isMarketing || !shouldHideCustomerNav) && (
+          {(isMarketing || !shouldHideCustomerNav) && (
             <a href={appUrl("/help")} aria-current={active === "support" ? "page" : undefined} aria-label={lang === "vi" ? "Hỗ trợ" : "Help"}
               className="flex shrink-0 items-center gap-1.5 rounded-[6px] px-2 py-2 text-[14px] font-semibold text-ds-ink transition hover:bg-ds-sunken hover:text-ds-primary dark:text-zinc-100 dark:hover:bg-zinc-800">
               <span className="material-symbols-outlined text-[22px]" aria-hidden="true">support_agent</span>
@@ -255,7 +262,7 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false, custome
 
                   <div className="py-1 border-b border-[#f0f3f8]">
                     <Link
-                      to="/profile"
+                      to="/account/profile"
                       onClick={() => setMenuOpen(false)}
                       role="menuitem" className="flex w-full items-center gap-2.5 rounded-[6px] px-3 py-2 text-left text-[14px] font-medium text-ds-ink hover:bg-ds-sunken hover:text-ds-primary dark:text-zinc-100 dark:hover:bg-zinc-800"
                     >
@@ -265,7 +272,7 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false, custome
                     {isCustomerOnly && (
                       <>
                         <Link
-                          to="/my-units"
+                          to="/customer/my-units"
                           onClick={() => setMenuOpen(false)}
                           role="menuitem" className="flex w-full items-center gap-2.5 rounded-[6px] px-3 py-2 text-left text-[14px] font-medium text-ds-ink hover:bg-ds-sunken hover:text-ds-primary dark:text-zinc-100 dark:hover:bg-zinc-800"
                         >
@@ -273,7 +280,7 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false, custome
                           {t("nav.my_units", "My Units")}
                         </Link>
                         <Link
-                          to="/billing"
+                          to="/customer/billing"
                           onClick={() => setMenuOpen(false)}
                           role="menuitem" className="flex w-full items-center gap-2.5 rounded-[6px] px-3 py-2 text-left text-[14px] font-medium text-ds-ink hover:bg-ds-sunken hover:text-ds-primary dark:text-zinc-100 dark:hover:bg-zinc-800"
                         >
@@ -284,7 +291,7 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false, custome
                     )}
                     {hasAnyRole(user?.roles || [], ADMIN_ROLES) && (
                       <Link
-                        to="/admin-overview"
+                        to="/admin/dashboard"
                         onClick={() => setMenuOpen(false)}
                         role="menuitem" className="flex w-full items-center gap-2.5 rounded-[6px] px-3 py-2 text-left text-[14px] font-medium text-ds-ink hover:bg-ds-sunken hover:text-ds-primary dark:text-zinc-100 dark:hover:bg-zinc-800"
                       >
@@ -294,7 +301,7 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false, custome
                     )}
                     {!hasAnyRole(user?.roles || [], ADMIN_ROLES) && hasAnyRole(user?.roles || [], MANAGER_ROLES) && (
                       <Link
-                        to="/manager-units"
+                        to="/manager/units"
                         onClick={() => setMenuOpen(false)}
                         role="menuitem" className="flex w-full items-center gap-2.5 rounded-[6px] px-3 py-2 text-left text-[14px] font-medium text-ds-ink hover:bg-ds-sunken hover:text-ds-primary dark:text-zinc-100 dark:hover:bg-zinc-800"
                       >
@@ -328,9 +335,9 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false, custome
       {!shouldHideCustomerNav && (
         <nav aria-label={t("nav.customer_portal", "Ứng dụng kho")} className="flex justify-center gap-1 overflow-x-auto border-t border-zinc-200 px-2 py-2 lg:hidden">
           {NAV_DEFINITIONS.map((item) => (
-            <Link key={item.key} to={item.to} aria-current={item.key === active ? "page" : undefined}
-              className={`whitespace-nowrap px-3 py-2 text-sm ${item.key === active ? "font-bold underline" : "font-medium"}`}>
-              {t(item.labelKey, item.fallback)}
+            <Link key={item.key} to={item.to} aria-current={item.key === activeKey ? "page" : undefined}
+              className={`whitespace-nowrap px-3 py-2 text-sm ${item.key === activeKey ? "font-bold underline" : "font-medium"}`}>
+              {lang === "vi" && item.vi ? item.vi : t(item.labelKey, item.fallback)}
             </Link>
           ))}
         </nav>
@@ -349,7 +356,7 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false, custome
               </span>
             </div>
             <Link
-              to="/profile"
+              to="/account/profile"
               className="rounded-md bg-amber-600 px-3 py-1 text-[11px] font-bold text-white transition hover:bg-amber-700"
             >
               Cập nhật ngay
@@ -378,13 +385,13 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false, custome
             </div>
             <div className="flex items-center gap-2">
               <Link
-                to="/my-units"
+                to="/customer/my-units"
                 className="rounded-md bg-white px-3 py-1 text-[11px] font-bold text-rose-700 transition hover:bg-rose-50"
               >
                 Gia hạn / Thanh toán ngay
               </Link>
               <Link
-                to="/billing"
+                to="/customer/billing"
                 className="rounded-md border border-white/40 px-2.5 py-1 text-[11px] font-bold text-white transition hover:bg-rose-700"
               >
                 Xem hóa đơn
@@ -413,7 +420,7 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false, custome
               </span>
             </div>
             <Link
-              to="/billing"
+              to="/customer/billing"
               className="rounded-md bg-white px-3 py-1 text-[11px] font-bold text-red-700 transition hover:bg-red-50"
             >
               Thanh toán VietQR ngay
@@ -437,7 +444,7 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false, custome
             </div>
             <div className="flex items-center gap-2">
               <Link
-                to="/billing"
+                to="/customer/billing"
                 onClick={() => setLiveNotice(null)}
                 className="rounded-md bg-amber-600 px-3 py-1 text-[11px] font-bold text-white transition hover:bg-amber-700"
               >
@@ -458,7 +465,22 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false, custome
   );
 }
 
-export default function PortalAwareHeader(props) {
-  const inPortal = useContext(CustomerPortalContext);
-  return inPortal && !props.customerPortal ? null : <Header {...props} />;
+// Highlighted menu item for the shared header, which is not told by the page.
+function activeKeyForPath(pathname) {
+  if (pathname === "/customer/dashboard") return "dashboard";
+  if (pathname.startsWith("/storage")) return "home";
+  if (pathname === "/customer/booking" || pathname === "/customer/qr-payment") return "rent";
+  if (pathname === "/customer/my-units") return "my-units";
+  if (pathname === "/customer/access-control") return "access";
+  return undefined;
+}
+
+// Customer pages share one header drawn by AppRoutes outside the page transition, so the menu
+// stays put while only the page below changes. Inside that shell a page's own <Header /> renders nothing.
+export const HeaderShellContext = createContext(false);
+
+export default function HeaderSlot({ shell = false, ...props }) {
+  const inShell = useContext(HeaderShellContext);
+  if (inShell && !shell) return null;
+  return <Header {...props} />;
 }

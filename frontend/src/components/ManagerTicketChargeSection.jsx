@@ -85,7 +85,7 @@ export default function ManagerTicketChargeSection({
           <span>Phụ phí phát sinh: <strong>{t("tickets.no_charge_proposals", "Không có đề xuất phụ phí")}</strong> </span>
         </div>
         <Link
-          to="/manager-charge-proposals"
+          to="/manager/charge-proposals"
           className="text-[11px] font-semibold text-zinc-900 dark:text-zinc-100 hover:underline"
         >
           Trang duyệt phụ phí cơ sở →
@@ -102,7 +102,7 @@ export default function ManagerTicketChargeSection({
           <span>Đề xuất thu phụ phí hư hại / bồi thường ({proposals.length})</span>
         </span>
         <Link
-          to="/manager-charge-proposals"
+          to="/manager/charge-proposals"
           className="text-[11px] font-semibold text-zinc-900 dark:text-zinc-100 hover:underline"
         >
           Mở trang quản lý phụ phí →

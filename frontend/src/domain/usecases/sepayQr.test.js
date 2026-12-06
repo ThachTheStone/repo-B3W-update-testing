@@ -1,0 +1,92 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  buildBookingQrOrder,
+  buildSePayQrUrl,
+  buildVietQrFallbackUrl,
+  durationToMonths,
+  toLocalIsoDate,
+} from "../../constants/sepayConfig.js";
+
+test("buildSePayQrUrl builds valid SePay QR URL with bank, account, amount and memo", () => {
+  const url = new URL(buildSePayQrUrl({ amount: 1768000, description: "RSV2026120612345" }));
+  assert.equal(url.origin, "https://qr.sepay.vn");
+  assert.equal(url.pathname, "/img");
+  assert.equal(url.searchParams.get("bank"), "Techcombank");
+  assert.equal(url.searchParams.get("acc"), "19072510876018");
+  assert.equal(url.searchParams.get("amount"), "1768000");
+  assert.equal(url.searchParams.get("des"), "RSV2026120612345");
+});
+
+test("buildVietQrFallbackUrl includes holder and qronly template", () => {
+  const url = new URL(buildVietQrFallbackUrl({ amount: 500000, description: "RSV001" }));
+  assert.equal(url.origin, "https://vietqr.app");
+  assert.equal(url.searchParams.get("template"), "qronly");
+  assert.equal(url.searchParams.get("amount"), "500000");
+  assert.equal(url.searchParams.get("des"), "RSV001");
+  assert.ok(url.searchParams.get("holder"));
+});
+
+test("durationToMonths and toLocalIsoDate normalize booking inputs", () => {
+  assert.equal(durationToMonths("Dưới 1 tháng"), 1);
+  assert.equal(durationToMonths("3 tháng"), 3);
+  assert.equal(durationToMonths("1+ năm"), 12);
+  assert.equal(durationToMonths("unknown"), 1);
+  assert.equal(toLocalIsoDate(new Date(2026, 11, 10)), "2026-12-10");
+});
+
+test("buildBookingQrOrder preserves live BE reservation, checkout, unitCode, and customer details", () => {
+  const order = buildBookingQrOrder({
+    draft: {
+      service: "dropoff",
+      name: "Nguyen Van A",
+      email: "a@example.test",
+      phone: "0901234567",
+      duration: "3 tháng",
+      date: new Date(2026, 11, 10),
+      time: "09:00 – 10:30",
+      volume: "7.5",
+      ac: false,
+    },
+    facility: { id: 1, name: "GoBox Thủ Đức", code: "HCM-TD", address: "123 Võ Văn Ngân", city: "TP.HCM" },
+    selectedSize: { id: "s", name: "Kho S", dimensions: "2 × 1.5 × 2.5 m" },
+    serviceName: "Giao tại kho",
+    quote: {
+      baseMonthlyRate: 900000,
+      rentSubtotal: 2700000,
+      bookingFee: 50000,
+      depositAmount: 900000,
+      totalTaxAmount: 270000,
+      discountAmount: 0,
+      firstPaymentAmount: 3920000,
+      totalContractAmount: 3920000,
+    },
+    reservation: {
+      reservationId: 42,
+      reservationCode: "RSV-20261206-00042",
+      unitCode: "A-101",
+      holdUntil: "2026-12-06T22:20:00Z",
+    },
+    checkout: {
+      paymentId: 88,
+      invoiceId: 77,
+      invoiceNo: "INV-20261206-00077",
+      amount: 3920000,
+      vietQr: {
+        bankCode: "Techcombank",
+        accountNo: "19072510876018",
+        accountName: "NGUYEN TAN DUNG",
+        transferContent: "DH77",
+        qrImageUrl: "https://qr.sepay.vn/img?bank=Techcombank&acc=19072510876018&amount=3920000&des=DH77",
+      },
+    },
+  });
+
+  assert.equal(order.isLiveOrder, true);
+  assert.equal(order.code, "RSV-20261206-00042");
+  assert.equal(order.transferContent, "DH77");
+  assert.equal(order.paymentId, 88);
+  assert.equal(order.storage.unitCode, "A-101");
+  assert.equal(order.customer.name, "Nguyen Van A");
+  assert.equal(order.breakdown.total, 3920000);
+});

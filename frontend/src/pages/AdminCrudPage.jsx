@@ -172,7 +172,7 @@ export default function AdminCrudPage() {
     setFacilityDetail(null);
     setDetailError("");
     if (paramFacilityId) {
-      navigate("/admin-facilities", { replace: true });
+      navigate("/admin/facilities", { replace: true });
     }
   }
 

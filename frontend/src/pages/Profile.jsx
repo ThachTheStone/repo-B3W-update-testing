@@ -93,12 +93,12 @@ export default function Profile() {
       };
 
   const backLink = isAdmin
-    ? { to: "/admin-overview", label: isVi ? "← Về Bảng điều khiển Admin" : "← Back to Admin Console" }
+    ? { to: "/admin/dashboard", label: isVi ? "← Về Bảng điều khiển Admin" : "← Back to Admin Console" }
     : isManager
-    ? { to: "/manager-dashboard", label: isVi ? "← Về Trang quản lý cơ sở" : "← Back to Manager Console" }
+    ? { to: "/manager/dashboard", label: isVi ? "← Về Trang quản lý cơ sở" : "← Back to Manager Console" }
     : isStaff
-    ? { to: "/staff-dashboard", label: isVi ? "← Về Bàn làm việc nhân viên" : "← Back to Staff Dashboard" }
-    : { to: "/my-units", label: isVi ? "← Về Danh sách kho của tôi" : "← Back to My Units" };
+    ? { to: "/staff/dashboard", label: isVi ? "← Về Bàn làm việc nhân viên" : "← Back to Staff Dashboard" }
+    : { to: "/customer/my-units", label: isVi ? "← Về Danh sách kho của tôi" : "← Back to My Units" };
 
   const avatarSubtitle = isAdmin
     ? isVi
@@ -449,7 +449,7 @@ export default function Profile() {
                     {isVi ? "Cơ sở trực thuộc / phụ trách" : "Assigned Facility"}
                   </span>
                   <span className="font-bold text-slate-900 mt-0.5 block truncate">
-                    {profile?.assignedFacilityName || "Kho Thủ Đức - GoBox Hồ Chí Minh"}
+                    {profile?.assignedFacilityName?.trim() || (isVi ? "Chưa được phân công" : "Not assigned")}
                   </span>
                 </div>
 

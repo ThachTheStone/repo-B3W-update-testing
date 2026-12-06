@@ -20,6 +20,11 @@ export const SIZE_GROUPS = [
   ["MINI", "1 m²"], ["S", "3 m²"], ["M", "6 m²"], ["L", "10 m²"], ["XL", "16 m²"],
 ];
 
+// Unit types with air conditioning ("máy lạnh"): the climate-controlled ones such as XL-CLIMATE.
+export function hasAirCon(t) {
+  return /climate|air.?con/i.test(`${t?.code || ""} ${t?.name || ""}`);
+}
+
 export const money = (v) => (v == null ? "—" : `${new Intl.NumberFormat("vi-VN").format(Math.round(v))} đ`);
 export const num = (v) => new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 }).format(v);
 

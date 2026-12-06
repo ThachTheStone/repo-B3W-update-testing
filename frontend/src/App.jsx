@@ -1,6 +1,5 @@
 import { BrowserRouter } from "react-router-dom";
 import PortalBoundary from "./components/PortalBoundary";
-import PortalSessionStatus from "./components/PortalSessionStatus";
 import AppRoutes from "./routes/AppRoutes";
 import { AuthProvider } from "./context/AuthContext";
 import { SignalRProvider } from "./context/SignalRContext";
@@ -9,9 +8,6 @@ import SmoothScroll from "./components/SmoothScroll";
 import GlobalShaderBackground from "./components/GlobalShaderBackground";
 
 function App() {
-  if (window.location.pathname === "/session-status") {
-    return <AuthProvider><PortalSessionStatus /></AuthProvider>;
-  }
   return (
     <BrowserRouter>
       <PortalBoundary>

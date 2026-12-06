@@ -21,7 +21,7 @@ function ManagementShell() {
   const closeMobileSidebar = useCallback(() => setMobileSidebarOpen(false), []);
 
   // Check if current route is an Admin route or user is Admin
-  const isAdminView = Boolean(profile?.isAdmin || pathname.startsWith("/admin-"));
+  const isAdminView = Boolean(profile?.isAdmin || pathname.startsWith("/admin/"));
 
   // Khớp item menu đang kích hoạt: chính xác hoặc tiền tố cho các trang chi tiết
   const activeId = sidebarNav
@@ -29,11 +29,11 @@ function ManagementShell() {
     .find(
       (item) =>
         pathname === item.to ||
-        (item.to !== "/admin-overview" && pathname.startsWith(item.to))
+        (item.to !== "/admin/dashboard" && pathname.startsWith(item.to))
     )?.id;
 
   // Hiển thị thanh FacilitySwitcher khi đang ở các trang Manager để quản lý kho
-  const isManagerRoute = pathname.startsWith("/manager-");
+  const isManagerRoute = pathname.startsWith("/manager/");
 
   return (
     <div className={`admin-shell ${isAdminView ? "admin-reference admin-task-shell" : ""} relative flex min-h-screen bg-white dark:bg-zinc-950 text-[#0b1c30] dark:text-zinc-100`}>

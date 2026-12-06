@@ -415,7 +415,7 @@ export default function AdminUsers() {
                             {(user.fullName || user.email || "U").charAt(0).toUpperCase()}
                           </span>
                           <Link
-                            to={`/admin-users/${encodeURIComponent(user.id)}`}
+                            to={`/admin/users/${encodeURIComponent(user.id)}`}
                             className="font-semibold text-[#14121b] hover:underline"
                           >
                             {user.fullName || "—"}
@@ -498,7 +498,7 @@ export default function AdminUsers() {
                       <td className="text-xs text-[#767679]">{formatDate(user.lastLoginAt)}</td>
                       <td className="text-right pr-6">
                         <Link
-                          to={`/admin-users/${encodeURIComponent(user.id)}`}
+                          to={`/admin/users/${encodeURIComponent(user.id)}`}
                           className="reference-button-secondary !py-1 !px-3 !text-[11px]"
                         >
                           Details <ArrowRight size={12} />

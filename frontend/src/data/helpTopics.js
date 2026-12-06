@@ -289,13 +289,13 @@ export function findFaq(topicId, faqId) {
 const fold = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
 
 // Accent-insensitive search over questions and answers.
-export function searchHelp(query) {
+export function searchHelp(query, translate = (text) => text) {
   const words = fold(query).split(/\s+/).filter((w) => w.length > 1);
   if (!words.length) return [];
   const results = [];
   for (const topic of HELP_TOPICS) {
     for (const faq of topic.faqs) {
-      const q = fold(faq.q), a = fold(faq.a.join(" "));
+      const q = fold(translate(faq.q)), a = fold(faq.a.map(translate).join(" "));
       let score = 0;
       for (const w of words) { if (q.includes(w)) score += 3; else if (a.includes(w)) score += 1; else { score = -1; break; } }
       if (score > 0) results.push({ topic, faq, score });

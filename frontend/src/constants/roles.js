@@ -44,6 +44,7 @@ export const ADMIN_ROLES = Object.freeze([
 export const MANAGER_ROLES = Object.freeze([
   USER_ROLES.FACILITY_MANAGER,
   USER_ROLES.BUSINESS_OPERATIONS_MANAGER,
+  "businessoperationsmanager", // BE also emits this legacy display role.
   USER_ROLES.MANAGER,
 ]);
 
@@ -63,10 +64,11 @@ export function hasAnyRole(userRoles = [], targetRoles = []) {
 
 export function getDefaultRouteForUser(user) {
   const roles = (user?.roles || []).map((r) => r.toLowerCase());
-  if (hasAnyRole(roles, MANAGER_ROLES)) return "/manager-dashboard";
-  if (hasAnyRole(roles, STAFF_ROLES)) return "/staff-dashboard";
-  if (hasAnyRole(roles, ADMIN_ROLES)) return "/admin-overview";
-  return "/dashboard";
+  if (hasAnyRole(roles, ADMIN_ROLES)) return "/admin/dashboard";
+  if (hasAnyRole(roles, MANAGER_ROLES)) return "/manager/dashboard";
+  if (hasAnyRole(roles, STAFF_ROLES)) return "/staff/dashboard";
+  if (hasAnyRole(roles, CUSTOMER_ROLES)) return "/customer/dashboard";
+  return "/access-denied";
 }
 
 export const CAPABILITIES = Object.freeze({

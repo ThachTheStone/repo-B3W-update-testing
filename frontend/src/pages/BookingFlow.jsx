@@ -133,7 +133,7 @@ export default function BookingFlow() {
       });
       const checkout = await paymentApi.createCheckout({ reservationId: reservation.reservationId, paymentMethod: "bank_transfer" });
       try { sessionStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
-      navigate("/checkout", { state: { checkout, reservation } });
+      navigate("/customer/checkout", { state: { checkout, reservation } });
     } catch (err) {
       setSubmit({ busy: false, error: err?.status === 409
         ? "Ô kho vừa được người khác đặt. Vui lòng chọn lại loại kho hoặc ngày bắt đầu."

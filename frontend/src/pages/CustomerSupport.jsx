@@ -86,7 +86,7 @@ function CustomerSupport() {
             </div>
             <button
               type="button"
-              onClick={() => navigate("/login", { state: { from: { pathname: "/support" } } })}
+              onClick={() => navigate("/login", { state: { from: { pathname: "/customer/support" } } })}
               className="rounded-lg bg-zinc-900 text-white px-3.5 py-1.5 font-bold text-white shadow-xs hover:bg-zinc-800 transition"
             >
               {t("auth.sign_in", "Sign In")}

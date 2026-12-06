@@ -787,4 +787,55 @@ public class Phase3Group1SqlServerEndToEndTests : IClassFixture<SqlServerCleanIn
             new ManagerEmergencyCancelRefundRequest { Reason = "Duplicate cancel call" });
         Assert.Equal(HttpStatusCode.Conflict, secondMgrCancel.StatusCode);
     }
+
+    [Fact]
+    public async Task LiveSqlServer_CreateReservationWithoutStorageUnitId_AutoSelectsUnitAndHandlesConcurrency()
+    {
+        await using var factory = new SqlServerWebFactory(_fixture.ConnectionString);
+        using (var seedScope = factory.Services.CreateScope())
+        {
+            var db = seedScope.ServiceProvider.GetRequiredService<SelfStorageDbContext>();
+            await DbSeeder.SeedAsync(db);
+        }
+
+        async Task<HttpClient> CreateAuthedClientAsync(string email)
+        {
+            var c = factory.CreateClient();
+            var resp = await c.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest { Email = email, Password = "Pass@123" });
+            resp.EnsureSuccessStatusCode();
+            var token = (await resp.Content.ReadFromJsonAsync<ApiResponse<AuthResponse>>(JsonOpts))!.Data!.AccessToken;
+            c.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            return c;
+        }
+
+        var c1 = await CreateAuthedClientAsync("customer.one@example.test");
+        var c2 = await CreateAuthedClientAsync("customer.two@example.test");
+        var startDate = DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(7)).DateTime).AddDays(20);
+
+        // E-68 regression: omitting StorageUnitId triggers WITH (UPDLOCK, ROWLOCK, READPAST) on SQL Server; must return 201 instead of 500.
+        var autoResp = await c1.PostAsJsonAsync("/api/v1/reservations", new CreateReservationRequest
+        {
+            FacilityId = 1,
+            UnitTypeId = 1,
+            StartDate = startDate,
+            DurationMonths = 1,
+            IdempotencyKey = "live-e68-auto-1"
+        });
+        Assert.Equal(HttpStatusCode.Created, autoResp.StatusCode);
+        var autoRsv = (await autoResp.Content.ReadFromJsonAsync<ApiResponse<CreateReservationResponse>>(JsonOpts))!.Data!;
+        Assert.NotNull(autoRsv.UnitId);
+
+        // Concurrent request on the same unit type: either allocates a remaining unit (201) or returns 409, never 500.
+        var secondResp = await c2.PostAsJsonAsync("/api/v1/reservations", new CreateReservationRequest
+        {
+            FacilityId = 1,
+            UnitTypeId = 1,
+            StartDate = startDate,
+            DurationMonths = 1,
+            IdempotencyKey = "live-e68-auto-2"
+        });
+        Assert.True(
+            secondResp.StatusCode is HttpStatusCode.Created or HttpStatusCode.Conflict,
+            $"Expected 201 or 409 but got {secondResp.StatusCode}");
+    }
 }

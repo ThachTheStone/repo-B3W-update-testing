@@ -101,7 +101,7 @@ function ContactForm({ label }) {
       </button>
       <p className="mt-3 text-[13px] text-ds-muted dark:text-zinc-400">
         {label("Nút Gửi mở ứng dụng email của bạn với nội dung đã điền. Khách đã có tài khoản nên ", "Send opens your mail app with this message. Existing customers should ")}
-        <a href={appUrl("/support")} className="font-semibold text-ds-primary-active hover:underline dark:text-[#579DFF]">{label("gửi yêu cầu hỗ trợ", "submit a support request")}</a>
+        <a href={appUrl("/customer/support")} className="font-semibold text-ds-primary-active hover:underline dark:text-[#579DFF]">{label("gửi yêu cầu hỗ trợ", "submit a support request")}</a>
         {label(" để theo dõi tiến độ xử lý.", " to track progress.")}
       </p>
     </form>
@@ -115,8 +115,8 @@ export default function ContactPage() {
   const [selection, setSelection] = useState({ city: "", selectedId: null });
 
   const quick = [
-    ["sell", label("Xem bảng giá", "See prices"), label("Kích thước & giá thuê", "Sizes & rates"), "/home#sizes", false],
-    ["calendar_add_on", label("Đặt kho ngay", "Book now"), label("Giữ chỗ kho phù hợp", "Reserve a unit"), appUrl("/dashboard"), false],
+    ["sell", label("Xem bảng giá", "See prices"), label("Kích thước & giá thuê", "Sizes & rates"), appUrl("/storage"), false],
+    ["calendar_add_on", label("Đặt kho ngay", "Book now"), label("Giữ chỗ kho phù hợp", "Reserve a unit"), appUrl("/customer/dashboard"), false],
     ["chat", label("Chat Zalo", "Zalo chat"), label("Nhắn tin trực tiếp với GoBox", "Message GoBox directly"), SUPPORT_CONTACT.zalo, true],
     ["support_agent", label("Trung tâm hỗ trợ", "Help centre"), label("Câu hỏi thường gặp & gửi yêu cầu", "FAQs & requests"), appUrl("/help"), false],
   ];

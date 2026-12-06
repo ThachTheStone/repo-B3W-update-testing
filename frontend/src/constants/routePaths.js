@@ -1,0 +1,61 @@
+// Legacy entry points remain valid without losing query strings or router state.
+export const LEGACY_ROUTES = Object.freeze({
+  "/support": "/customer/support",
+  "/manager-refunds": "/manager/refund-approvals",
+  "/dashboard": "/customer/dashboard",
+  "/unknown-storage": "/customer/booking",
+  "/my-units": "/customer/my-units",
+  "/my-storages": "/customer/my-storages",
+  "/access-control": "/customer/access-control",
+  "/access-ccontrol": "/customer/access-ccontrol",
+  "/storage-pass": "/customer/storage-pass",
+  "/storage-management": "/customer/storage-management",
+  "/checkout": "/customer/checkout",
+  "/qr-payment": "/customer/qr-payment",
+  "/reservations": "/customer/reservations",
+  "/payment": "/customer/payment",
+  "/billing": "/customer/billing",
+  "/storage-detail": "/customer/storage-detail",
+  "/booking": "/customer/legacy-booking",
+  "/profile": "/account/profile",
+  "/staff-dashboard": "/staff/dashboard",
+  "/staff-shifts": "/staff/shifts",
+  "/staff-support-tickets": "/staff/support-tickets",
+  "/staff-tickets": "/staff/tickets",
+  "/staff-move-outs": "/staff/move-outs",
+  "/staff-inspections": "/staff/inspections",
+  "/staff-walk-in": "/staff/walk-in",
+  "/staff-booking": "/staff/booking",
+  "/manager-dashboard": "/manager/dashboard",
+  "/manager-units": "/manager/units",
+  "/manager-transfer-requests": "/manager/transfer-requests",
+  "/manager-shifts": "/manager/shifts",
+  "/manager-tickets": "/manager/tickets",
+  "/manager-move-outs": "/manager/move-outs",
+  "/manager-expiring-contracts": "/manager/expiring-contracts",
+  "/manager-charge-proposals": "/manager/charge-proposals",
+  "/manager-refund-approvals": "/manager/refund-approvals",
+  "/manager-agreements": "/manager/agreements",
+  "/manager-delinquent-cases": "/manager/delinquent-cases",
+  "/manager-users": "/manager/users",
+  "/manager-facility-users": "/manager/facility-users",
+  "/admin-overview": "/admin/dashboard",
+  "/admin-revenue": "/admin/revenue",
+  "/admin-capacity": "/admin/capacity",
+  "/admin-facility-report": "/admin/facility-report",
+  "/admin-facilities": "/admin/facilities",
+  "/admin-users": "/admin/users",
+  "/admin-audit-log": "/admin/audit-log",
+  "/admin-pricing": "/admin/pricing",
+  "/admin": "/admin/dashboard",
+  "/walk-in": "/staff/walk-in",
+  "/walk-in-booking": "/staff/walk-in-booking"
+});
+
+export function canonicalPath(path) {
+  const entry = Object.keys(LEGACY_ROUTES).sort((a, b) => b.length - a.length)
+    .find((old) => path === old || ["/", "?", "#"].some((separator) => path.startsWith(old + separator)));
+  // /admin is also the new namespace: only redirect its exact root.
+  if (entry === "/admin" && path.startsWith("/admin/")) return path;
+  return entry ? LEGACY_ROUTES[entry] + path.slice(entry.length) : path;
+}

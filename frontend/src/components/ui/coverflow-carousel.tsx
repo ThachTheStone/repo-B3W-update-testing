@@ -4,6 +4,7 @@ import * as React from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { useLanguage } from "../../context/LanguageContext";
 
 const useIsoLayoutEffect =
   typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
@@ -75,6 +76,8 @@ export function CoverflowCarousel({
   onSelectSlide,
   onActiveSlideChange,
 }: CoverflowCarouselProps) {
+  const { lang } = useLanguage();
+  const missingImageText = lang === "vi" ? "Chưa có ảnh" : "Image unavailable";
   const count = slides.length;
   const frameRef = React.useRef<HTMLDivElement>(null);
   const cardRefs = React.useRef<(HTMLDivElement | null)[]>([]);
@@ -367,7 +370,7 @@ export function CoverflowCarousel({
                     loading="lazy"
                     decoding="async"
                     className="h-full w-full select-none object-cover transition-transform duration-500 hover:scale-105"
-                  /> : <div className="g5-photo-pending" role="img" aria-label={`${slide.alt}: Unknown`}>Unknown</div>}
+                  /> : <div className="g5-photo-pending" role="img" aria-label={`${slide.alt}: ${missingImageText}`}>{missingImageText}</div>}
                   <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
 
                   {slide.badge && (

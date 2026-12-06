@@ -87,7 +87,7 @@ public class Phase2DomainAndSchemaTests
     [InlineData("facility_staff", UserRoleCode.Staff)]
     [InlineData("staff", UserRoleCode.Staff)]
     [InlineData("facility_manager", UserRoleCode.Manager)]
-    [InlineData("business_operations_manager", UserRoleCode.Manager)]
+    [InlineData("business_operations_manager", UserRoleCode.BusinessOperationsManager)]
     [InlineData("system_administrator", UserRoleCode.Admin)]
     [InlineData("admin", UserRoleCode.Admin)]
     public void EnumDbMapper_RoleCode_MapsLegacyAndCanonicalRoles(string raw, UserRoleCode expected)
@@ -346,9 +346,9 @@ public class Phase2DomainAndSchemaTests
 
         await DbSeeder.SeedAsync(db);
 
-        // Section 1-2: 4 canonical roles and 7 users (2 customers, 2 staff, 2 managers, 1 admin)
+        // Section 1-2: 5 canonical roles and 7 users (2 customers, 2 staff, 2 managers, 1 admin)
         var roles = await db.Roles.Select(r => r.Code).OrderBy(x => x).ToListAsync();
-        Assert.Equal(["facility_manager", "facility_staff", "storage_customer", "system_administrator"], roles);
+        Assert.Equal(["business_operations_manager", "facility_manager", "facility_staff", "storage_customer", "system_administrator"], roles);
 
         Assert.Equal(7, await db.Users.CountAsync());
         Assert.Equal(7, await db.UserRoles.CountAsync());

@@ -31,7 +31,7 @@ export default function AdminSidebar({
       {/* Brand Header */}
       <div className="shrink-0 px-4 py-4 border-b border-zinc-900">
         <Link
-          to={isAdmin ? "/admin-overview" : "/manager-dashboard"}
+          to={isAdmin ? "/admin/dashboard" : "/manager/dashboard"}
           onClick={onClose}
           className="block text-base font-bold text-white no-underline tracking-tight"
         >
@@ -84,7 +84,7 @@ export default function AdminSidebar({
       {/* User Profile link in sidebar footer */}
       <div className="shrink-0 p-3 border-t border-zinc-900">
         <Link
-          to="/profile"
+          to="/account/profile"
           onClick={onClose}
           className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-300 hover:bg-zinc-900 hover:text-white transition"
         >

@@ -129,7 +129,7 @@ export default function ManagerAgreementDetailPage() {
       <div className="space-y-4 max-w-4xl mx-auto">
         <button
           type="button"
-          onClick={() => navigate("/manager-agreements")}
+          onClick={() => navigate("/manager/agreements")}
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer"
         >
           <ArrowLeft size={16} />
@@ -174,7 +174,7 @@ export default function ManagerAgreementDetailPage() {
       <div className="screen-only flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
         <div className="flex items-center gap-3">
           <Link
-            to="/manager-agreements"
+            to="/manager/agreements"
             className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-50 transition cursor-pointer shadow-xs"
             title={t("common.back", "Quay lại danh sách")}
           >

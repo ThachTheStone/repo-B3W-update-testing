@@ -102,7 +102,7 @@ export default function StaffInspectionsPage() {
       <PageBackground />
       <main className="mx-auto max-w-[1320px] px-4 py-6 lg:px-6">
         <Link
-          to="/staff-dashboard"
+          to="/staff/dashboard"
           className="inline-flex items-center gap-1.5 text-sm font-semibold text-zinc-900 dark:text-zinc-100 hover:underline"
         >
           {t("staff_inspections.back", "← Bảng điều khiển Nhân viên")}

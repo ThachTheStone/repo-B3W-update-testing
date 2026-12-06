@@ -1,7 +1,7 @@
+import { loginReturnPath, resolveLoginDestination } from "../domain/usecases/loginDestination";
 import { useEffect, useRef, useState } from "react";
 import authApi from "../services/api/authApi";
 import STORAGE_KEYS from "../constants/storageKeys";
-import { getDefaultRouteForUser } from "../constants/roles";
 import { HANDOFF_PREFIX } from "../components/auth/authHandoff";
 
 // Receives the session from the home-page sign-in popup (see components/auth/authHandoff.js).
@@ -17,7 +17,7 @@ export default function AuthHandoff() {
     const hash = window.location.hash;
     // Same-site page to return to (only a local path; never another host).
     const nextRaw = new URLSearchParams(window.location.search).get("next") || "";
-    const next = nextRaw.startsWith("/") && !nextRaw.startsWith("//") && !nextRaw.startsWith("/auth-handoff") ? nextRaw : "";
+    const next = loginReturnPath(nextRaw);
     // Remove the token from the address bar and history before doing anything else.
     window.history.replaceState(null, "", window.location.pathname);
     const token = hash.startsWith(HANDOFF_PREFIX) ? decodeURIComponent(hash.slice(HANDOFF_PREFIX.length)) : "";
@@ -35,7 +35,7 @@ export default function AuthHandoff() {
         sessionStorage.setItem(STORAGE_KEYS.CURRENT_USER, serialized);
         localStorage.setItem(STORAGE_KEYS.CURRENT_USER, serialized);
         // Full reload so AuthProvider starts from the stored session.
-        window.location.replace(next || getDefaultRouteForUser(user));
+        window.location.replace(resolveLoginDestination(user, next));
       })
       .catch(() => setFailed(true));
   }, []);

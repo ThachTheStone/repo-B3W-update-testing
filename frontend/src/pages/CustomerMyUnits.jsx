@@ -117,7 +117,10 @@ export default function CustomerMyUnits() {
       let status = "active";
       let statusLabel = t("status.occupied", "Đang thuê");
 
-      if (isTerminated) {
+      if (["draft", "scheduled"].includes(rawStatus)) {
+        status = "pending";
+        statusLabel = t("status.awaiting_checkin", "Chờ nhận kho");
+      } else if (isTerminated) {
         status = "terminated";
         statusLabel = t("status.terminated", "Đã trả kho");
       } else if (isMoveOut) {
@@ -254,14 +257,7 @@ export default function CustomerMyUnits() {
             <p className="mt-1 text-[16px] text-ds-muted dark:text-zinc-400">{t("my_units.subtitle", "Manage active rental contracts and unit access")}</p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => navigate("/home")}
-            className="inline-flex h-11 items-center gap-2 rounded-[6px] bg-ds-primary px-4 text-[15px] font-medium text-white transition hover:bg-ds-primary-hover active:bg-ds-primary-active"
-          >
-            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
-            {t("my_units.rent_btn", "Rent Unit")}
-          </button>
+
         </div>
 
         {user && (
@@ -278,7 +274,7 @@ export default function CustomerMyUnits() {
             </div>
             <button
               type="button"
-              onClick={() => navigate("/login", { state: { from: { pathname: "/my-units" } } })}
+              onClick={() => navigate("/login", { state: { from: { pathname: "/customer/my-units" } } })}
               className="rounded-lg bg-zinc-900 text-white px-3.5 py-1.5 font-bold text-white shadow-xs hover:bg-zinc-800 transition"
             >
               {t("auth.sign_in", "Sign In")}
@@ -327,7 +323,7 @@ export default function CustomerMyUnits() {
               title={t("my_units.empty_contracts", "No active units")}
               description={t("my_units.empty_reservations", "No units found")}
               actionText={t("my_units.rent_btn", "Rent Unit")}
-              onAction={() => navigate("/home")}
+              onAction={() => navigate("/customer/booking?step=service")}
             />
           ) : (
             <div className="mt-6 space-y-6">
@@ -399,7 +395,7 @@ export default function CustomerMyUnits() {
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => navigate(`/storage-pass?agreementId=${activeGalleryUnit.agreementId}`)}
+                        onClick={() => navigate(`/customer/storage-pass?agreementId=${activeGalleryUnit.agreementId}`)}
                         className="inline-flex h-10 items-center gap-1.5 rounded-[6px] bg-ds-primary px-4 text-[14px] font-medium text-white transition hover:bg-ds-primary-hover active:bg-ds-primary-active"
                       >
                         <span className="material-symbols-outlined text-[16px]">qr_code_2</span>
@@ -425,7 +421,7 @@ export default function CustomerMyUnits() {
                         Math.ceil((new Date(activeGalleryUnit.endDate).getTime() - Date.now()) / (1000 * 60 * 60 * 24)) > 7 && (
                         <button
                           type="button"
-                          onClick={() => navigate("/billing")}
+                          onClick={() => navigate("/customer/billing")}
                           className="inline-flex h-10 items-center gap-1.5 rounded-[6px] bg-[#C9372C] px-4 text-[14px] font-medium text-white transition hover:bg-[#AE2E24]"
                         >
                           <span className="material-symbols-outlined text-[16px]">receipt_long</span>
@@ -446,7 +442,7 @@ export default function CustomerMyUnits() {
 
                       <button
                         type="button"
-                        onClick={() => navigate("/support", { state: { agreementId: activeGalleryUnit.agreementId, unitCode: activeGalleryUnit.unitCode } })}
+                        onClick={() => navigate("/customer/support", { state: { agreementId: activeGalleryUnit.agreementId, unitCode: activeGalleryUnit.unitCode } })}
                         className="inline-flex h-10 items-center gap-1.5 rounded-[6px] px-3 text-[14px] font-medium text-[#AE2E24] transition hover:bg-[#FFECEB] cursor-pointer"
                         title={t("my_units.report_issue", "Report Issue")}
                       >
@@ -502,7 +498,7 @@ export default function CustomerMyUnits() {
                         </p>
                         <button
                           type="button"
-                          onClick={() => navigate("/checkout", { state: { invoiceId: activeGalleryUnit.penaltyInvoiceId } })}
+                          onClick={() => navigate("/customer/checkout", { state: { invoiceId: activeGalleryUnit.penaltyInvoiceId } })}
                           className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-rose-700 transition cursor-pointer"
                         >
                           <span className="material-symbols-outlined text-[16px]">qr_code_2</span>

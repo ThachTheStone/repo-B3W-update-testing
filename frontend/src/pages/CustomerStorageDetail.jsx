@@ -97,7 +97,7 @@ export default function CustomerStorageDetail() {
           <p className="mt-1.5 text-xs text-slate-500">
             {unitError || label("Vui lòng chọn một ô kho khả dụng từ danh sách.", "Please pick an available storage unit from the catalog.")}
           </p>
-          <Link to="/unknown-storage" className="mt-5 rounded-xl bg-zinc-900 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-zinc-800 transition">
+          <Link to="/storage?available=true" className="mt-5 rounded-xl bg-zinc-900 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-zinc-800 transition">
             {label("Xem danh sách kho trống", "Browse Available Units")}
           </Link>
         </main>
@@ -236,7 +236,7 @@ export default function CustomerStorageDetail() {
                     {unit.image ? (
                       <img src={unit.image} alt={`Unit ${unit.unitCode}`} loading="lazy" className="h-48 w-full object-cover" />
                     ) : (
-                      <div className="g5-photo-pending h-48 w-full" role="img" aria-label={`Unit ${unit.unitCode}: Unknown`}>Unknown</div>
+                      <div className="g5-photo-pending h-48 w-full" role="img" aria-label={`${label("Ô kho", "Unit")} ${unit.unitCode}: ${label("Chưa có ảnh", "Image unavailable")}`}>{label("Chưa có ảnh", "Image unavailable")}</div>
                     )}
                     {isStockPhoto(unit.image) && (
                       <div className="absolute top-2 right-2 rounded bg-black/60 px-2 py-0.5 text-[10px] font-semibold text-white">

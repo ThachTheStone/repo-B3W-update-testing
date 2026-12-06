@@ -5,7 +5,7 @@ import Lenis from "lenis";
 export default function SmoothScroll({ children }) {
   const location = useLocation();
   const lenisRef = useRef(null);
-  const nativeScroll = ["/access-control", "/billing"].includes(location.pathname);
+  const nativeScroll = ["/customer/access-control", "/customer/billing"].includes(location.pathname);
 
   useEffect(() => {
     if (nativeScroll) return;

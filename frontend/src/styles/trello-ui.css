@@ -16,7 +16,7 @@ html:not(.dark) {
   --g5-surface: #FFFFFF;
   --g5-ink: #172B4D;
   --g5-muted: #505F79;
-  --g5-line: #E3E4F2;
+  --g5-line: #DCDFE4;
   --g5-accent: #0065FF;
   --color-zinc-50: #F7F8F9;
   --color-zinc-100: #F1F2F4;
@@ -36,7 +36,7 @@ html.dark {
   --g5-ink: #F5F9FF;
   --g5-muted: #9B9FA6;
   --g5-line: #30343B;
-  --g5-accent: #297EFF;
+  --g5-accent: #579DFF;
 }
 :root {
   --ds-primary: #0065FF;
