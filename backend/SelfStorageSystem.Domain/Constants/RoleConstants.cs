@@ -12,15 +12,16 @@ public static class RoleConstants
     public const string Manager = "facility_manager";
     public const string Admin = "system_administrator";
 
-    [Obsolete("Business operations manager role has been merged into facility_manager.")]
     public const string BusinessOperationsManager = "business_operations_manager";
 
     public const string StaffOrManager = "Staff,Manager,facility_staff,facility_manager";
     public const string StaffOrManagerOrAdmin = "Staff,Manager,Admin,facility_staff,facility_manager,system_administrator";
-    public const string OperationsOrManager = "Manager,Admin,facility_manager,system_administrator";
+    public const string OperationsOrManager = "business_operations_manager,BusinessOperationsManager,Manager,facility_manager,Admin,system_administrator";
+    public const string BusinessOperationsOrAdmin = "business_operations_manager,BusinessOperationsManager,system_administrator,admin,Admin";
 
     public const string CustomerDisplay = "Customer";
     public const string StaffDisplay = "Staff";
     public const string ManagerDisplay = "Manager";
+    public const string OperationsDisplay = "BusinessOperationsManager";
     public const string AdminDisplay = "Admin";
 }
