@@ -167,6 +167,16 @@ Số test hiện tại: trên `feat/postgres`, CI chạy 1040 test với bộ l�
 | E-38 | FE | Sau khi deploy, trang đang mở lỗi vì file JS cũ đã bị xoá; `vercel.json` trả HTML cho file `/assets/` không tồn tại | PR #5 |
 | E-39 | FE | Callback đăng nhập Google giữ hàm cũ | PR #5 |
 
+## Cập nhật luồng Customer 06/12/2026
+
+| Mã | Mức độ | Phần | Vấn đề | Vị trí | Hướng sửa | Trạng thái |
+|---|---|---|---|---|---|---|
+| E-70 | Trung bình | FE | Bảng giá lặp loại kho theo cơ sở và luồng đặt kho bỏ qua thông tin hoặc quay về trang chủ | `frontend/src/pages/StorageCatalog.jsx`, `StorageTypeDetail.jsx`, `CustomerMyUnits.jsx`, `CustomerAccessControl.jsx` | Gộp loại kho, lấy giá thấp nhất; đặt từ bảng giá vào bước 3/5, CTA kho trống vào bước 1/5 | **Đã sửa** 06/12/2026, PR #9; test grouping và browser smoke |
+| E-71 | Trung bình | FE | Chọn kho lớn ghi đè thể tích đồ; phụ phí điều hòa chưa cập nhật tổng | `frontend/src/pages/CustomerStorageBooking.jsx`, `data/bookingQuotePreview.js` | Tách thể tích đồ khỏi sức chứa; công tắc điều hòa ở báo giá cộng 200.000 đ/tháng | **Đã sửa** 06/12/2026, PR #9; test thể tích và phụ phí 1/3/6/12 tháng. Giá cơ bản vẫn preview (E-61) |
+| E-72 | Trung bình | FE | ENG còn tiếng Việt ở wizard, catalog, dashboard và help center | `frontend/src/hooks/useCustomerText.js`, `locales/customerEnglish.js`, các trang Customer | Dịch nội dung, lịch, tiền và tìm kiếm trợ giúp; giữ dữ liệu khi đổi ngôn ngữ | **Đã sửa** 06/12/2026, PR #9; kiểm tra 5 bước và các tab bằng browser, test dữ liệu dịch và tìm kiếm |
+| E-73 | Thấp | FE | Bộ lọc dài, CTA thuê kho trùng và footer marketing xuất hiện trong bảng giá/chi tiết | `frontend/src/pages/StorageCatalog.jsx`, `StorageTypeDetail.jsx`, `CustomerDashboard.jsx`, `CustomerMyUnits.jsx` | Bộ lọc gọn, bỏ CTA trùng và dùng footer thu gọn | **Đã sửa** 06/12/2026, PR #9; browser smoke desktop/mobile |
+| E-74 | Trung bình | FE | Trang QR từ FE2 sinh payload GOBOX và nút tự báo đã chuyển khoản, không xác nhận giao dịch qua BE | `frontend/src/pages/CustomerQrPayment.jsx` | Nối API payment/VietQR theo API_CONTRACT trước khi sử dụng thật | **Mở**; chỉ preview FE, không phải bằng chứng đã thanh toán. Kế thừa luồng FE2 được duyệt; không gửi giao dịch thật trong kiểm tra |
+
 ## Nhật ký cập nhật
 
 | Ngày | Người cập nhật | Nội dung |
@@ -183,5 +193,5 @@ Số test hiện tại: trên `feat/postgres`, CI chạy 1040 test với bộ l�
 | 05/12/2026 | Tester + AI agent | Review lại PR #9 tại `22ee0e4` (sau 4 commit mới): thêm E-60 → E-67 (E-60, E-61 là tính năng FE chờ BE, ghi rõ là tính năng chờ BE, nối theo `docs/API_CONTRACT.md`), cập nhật E-44 (còn và lan sang `/dashboard`). Đã đối chiếu E-60, E-61, E-62, E-64 và E-44 trực tiếp trong code; chưa chạy app |
 | 05/12/2026 | Tester + AI agent | Thêm `docs/API_CONTRACT.md` (thỏa thuận BE–FE cho luồng đặt kho 5 bước); đối chiếu route và DTO trên `dev` (`FacilitiesV1Controller`, `ReservationsV1Controller`, `PaymentsV1Controller`, `PricingQuoteDtos.cs`, `PricingEngine.cs`, `AppExceptionMiddleware.cs`) |
 | 05/12/2026 | Tester + AI agent | Cập nhật phần đầu `docs/ROADMAP.md` (bỏ nhánh `codex/business-rule-fixes` không còn tồn tại, trỏ trạng thái BR về mục 3 của file này, ghi cách làm qua `fix/*` → PR vào `dev`). Đánh dấu `docs/BASELINE_VERIFICATION.md` là ảnh chụp 01–02/12, không cập nhật tiếp. Giữ cả hai file vì WORKFLOW, SRS, README và API_CONTRACT còn dẫn tới |
-
 | 06/12/2026 | FE | PR #9: đồng bộ bản FE được duyệt (Customer dashboard, sidebar 3 tab, Trello light/dark) từ nền fc42b8d. Khi đối chiếu phát hiện source local thiếu các sửa E-36–E-39; đã giữ appConfig an toàn, validation Vercel, SignalR retry, preload reload, asset rewrite và Google callback từ nhánh tích hợp. E-60/E-61 vẫn mở: wizard là preview, không xác nhận thanh toán thật. |
+| 06/12/2026 | FE | PR #9: tích hợp nền FE2 update-fe 375f685 và luồng Customer được duyệt; E-70–E-73 đã sửa, E-74 ghi rõ QR minh họa. E-42 sửa ở MyUnits/AccessControl, nhánh Checkout cũ chưa rà lại. E-60/E-61 vẫn mở; chỉ phụ phí điều hòa đã tính theo thời hạn. Giữ các bản sửa E-36–E-39 của repo A. Không thay backend/DB. |

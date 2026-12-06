@@ -1,7 +1,10 @@
 import { appUrl } from "../config/portals";
 import aboutWarehouse from "../assets/gobox-about-warehouse.png";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { useAuth } from "../hooks/useAuth";
+import { useLanguage } from "../context/LanguageContext";
+import AuthModal from "./auth/AuthModal";
 import { getStorageUnitPhoto } from "../constants/assets";
 
 // Presentational sections of the home page. `label(vi, en)` picks the language.
@@ -37,6 +40,17 @@ export function HomeHero({ label, units, facilityCount, typeCount, formatCurrenc
   const prices = units.map((u) => Number(u.rentPrice)).filter((n) => n > 0);
   const minPrice = prices.length ? Math.min(...prices) : null;
   const money = (v) => (formatCurrency ? formatCurrency(v) : new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(v));
+  const { user } = useAuth();
+  const { lang } = useLanguage();
+  const [authModal, setAuthModal] = useState(null); // null | "login" | "register" | "otp"
+  const [authNext, setAuthNext] = useState("");
+  const closeAuthModal = useCallback(() => setAuthModal(null), []);
+  const requireLogin = (e, path) => {
+    if (user) return;
+    e.preventDefault();
+    setAuthNext(path);
+    setAuthModal("login");
+  };
   const facts = [
     areas.length > 0 && [`${min === max ? min : `${min}–${max}`} m²`, label("Diện tích ô kho sẵn sàng cho thuê", "Unit sizes ready to rent")],
     facilityCount > 0 && [facilityCount, label("Cơ sở còn chỗ trống", "Facilities with space")],
@@ -69,15 +83,17 @@ export function HomeHero({ label, units, facilityCount, typeCount, formatCurrenc
               )}
             </p>
             <div className="flex flex-wrap gap-3">
-              {/* Booking flow: choose first, sign in only at the payment step. */}
+              {/* Both need an account: guests get the sign-in popup here, then land on the page they chose. */}
               <Link
-                to={appUrl("/booking")}
+                to={appUrl("/unknown-storage")}
+                onClick={(e) => requireLogin(e, "/unknown-storage")}
                 className="inline-flex h-[52px] items-center rounded-[6px] border border-ds-primary bg-ds-primary px-6 text-[16px] font-medium text-white transition hover:border-ds-primary-hover hover:bg-ds-primary-hover"
               >
                 {label("Đặt kho ngay", "Book now")}
               </Link>
               <a
                 href={appUrl("/storage")}
+                onClick={(e) => requireLogin(e, "/storage")}
                 className="inline-flex h-[52px] items-center rounded-[6px] border-[1.5px] border-white px-6 text-[16px] font-medium text-white transition hover:bg-white hover:text-ds-navy"
               >
                 {label("Xem kho", "View units")}
@@ -86,6 +102,7 @@ export function HomeHero({ label, units, facilityCount, typeCount, formatCurrenc
           </div>
         </div>
       </section>
+      {authModal && <AuthModal mode={authModal} onModeChange={setAuthModal} onClose={closeAuthModal} lang={lang} next={authNext} />}
 
       <div className="border-b border-ds-hairline dark:border-zinc-800">
         <div className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-4 px-6 py-5">

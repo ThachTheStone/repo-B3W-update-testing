@@ -1,5 +1,3 @@
-import { useContext } from "react";
-import { CustomerPortalContext } from "../context/CustomerPortalContext";
 import { useLanguage } from "../context/LanguageContext";
 import { appUrl, siteUrl } from "../config/portals";
 import { BrandMark } from "./BrandLogo";
@@ -134,7 +132,4 @@ function Footer({ expanded = false }) {
   );
 }
 
-export default function PortalAwareFooter(props) {
-  const inPortal = useContext(CustomerPortalContext);
-  return inPortal ? null : <Footer {...props} />;
-}
+export default Footer;

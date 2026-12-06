@@ -1,16 +1,16 @@
 import { BrandMark } from "./BrandLogo";
 import { useState, useRef, useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { Menu, ChevronDown } from "lucide-react";
 import { useLanguage } from "../context/LanguageContext";
 import LanguageSwitcher from "./LanguageSwitcher";
 import ThemeSwitcher from "./ThemeSwitcher";
+import { siteUrl } from "../config/portals";
 
 
 
 export default function AdminTopbar({
   profile, pageTitle, onToggleMobileSidebar, logout }) {
-  const navigate = useNavigate();
   const { t, formatDate } = useLanguage();
   const [profileOpen, setProfileOpen] = useState(false);
   const dropdownRef = useRef(null);
@@ -123,7 +123,8 @@ export default function AdminTopbar({
                 type="button"
                 onClick={() => {
                   logout?.();
-                  navigate("/login");
+                  // Signed out: back to the public home page.
+                  window.location.assign(siteUrl("/home"));
                 }}
               >
                 {t("nav.sign_out", "Sign out")}

@@ -254,14 +254,7 @@ export default function CustomerMyUnits() {
             <p className="mt-1 text-[16px] text-ds-muted dark:text-zinc-400">{t("my_units.subtitle", "Manage active rental contracts and unit access")}</p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => navigate("/home")}
-            className="inline-flex h-11 items-center gap-2 rounded-[6px] bg-ds-primary px-4 text-[15px] font-medium text-white transition hover:bg-ds-primary-hover active:bg-ds-primary-active"
-          >
-            <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add</span>
-            {t("my_units.rent_btn", "Rent Unit")}
-          </button>
+
         </div>
 
         {user && (
@@ -327,7 +320,7 @@ export default function CustomerMyUnits() {
               title={t("my_units.empty_contracts", "No active units")}
               description={t("my_units.empty_reservations", "No units found")}
               actionText={t("my_units.rent_btn", "Rent Unit")}
-              onAction={() => navigate("/home")}
+              onAction={() => navigate("/unknown-storage?step=service")}
             />
           ) : (
             <div className="mt-6 space-y-6">

@@ -1,18 +1,20 @@
+import { useCustomerText } from "../hooks/useCustomerText";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
-import { TYPE_INFO, money, num, typeDims, useStorageCatalog } from "../data/storageCatalog";
+import { TYPE_INFO, num, useStorageCatalog } from "../data/storageCatalog";
 import { UnitTypeVisual } from "./StorageCatalog";
 
-// "Xem kho" detail: one unit type, its dimensions, where it is free and a booking box that
-// jumps straight to step 2 of /booking with facility and type filled in.
+// tx("Xem kho") detail: one unit type, its dimensions, where it is free and a booking box that
+// starts at service selection, carrying the chosen facility, type and term.
 
 const focusRing = "focus-visible:outline-none focus-visible:shadow-[0_0_0_0.2rem_rgba(122,134,154,0.5)]";
 const card = "rounded-[6px] border border-ds-hairline bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900";
 const TERMS = [1, 3, 6, 12];
 
 export default function StorageTypeDetail() {
+  const { tx, lang, money: localizedMoney } = useCustomerText();
   const { unitTypeId } = useParams();
   const [params] = useSearchParams();
   const navigate = useNavigate();
@@ -33,7 +35,7 @@ export default function StorageTypeDetail() {
 
   const offer = typeOffers.find((o) => o.facility.id === facId);
   const info = TYPE_INFO[type?.code];
-  const title = type ? `${info?.vi || type.name} · ${num(type.areaM2)} m²` : "Chi tiết kho";
+  const title = type ? `${tx(info?.vi || type.name)} · ${num(type.areaM2)} m²` : tx("Chi tiết kho");
 
   useEffect(() => {
     document.title = `${title} · GoBox`;
@@ -44,14 +46,14 @@ export default function StorageTypeDetail() {
     <div className="flex min-h-screen flex-col bg-white text-ds-ink dark:bg-zinc-950 dark:text-zinc-100">
       <Header />
       <main className="mx-auto w-full max-w-[1280px] flex-1 px-6 pb-16 pt-8">
-        <nav aria-label="Đường dẫn" className="mb-5 text-[15px] text-ds-muted dark:text-zinc-400">
-          <Link to="/storage" className={`rounded-[4px] text-ds-primary-active hover:underline dark:text-[#85B8FF] ${focusRing}`}>Xem kho</Link> › <span className="font-semibold text-ds-ink dark:text-zinc-100">{title}</span>
+        <nav aria-label={tx("Đường dẫn")} className="mb-5 text-[15px] text-ds-muted dark:text-zinc-400">
+          <Link to="/storage" className={`rounded-[4px] text-ds-primary-active hover:underline dark:text-[#85B8FF] ${focusRing}`}>{tx("Xem kho")}</Link> › <span className="font-semibold text-ds-ink dark:text-zinc-100">{title}</span>
         </nav>
 
-        {loading && <p role="status">Đang tải…</p>}
-        {error && <div className={card} role="alert">{error} <button type="button" onClick={retry} className="ml-2 font-semibold underline">Thử lại</button></div>}
+        {loading && <p role="status">{tx("Đang tải…")}</p>}
+        {error && <div className={card} role="alert">{tx(error)} <button type="button" onClick={retry} className="ml-2 font-semibold underline">{tx("Thử lại")}</button></div>}
         {!loading && !error && !type && (
-          <div className={card}>Không tìm thấy loại kho này. <Link to="/storage" className="font-semibold text-ds-primary-active underline">Xem tất cả kho</Link></div>
+          <div className={card}>{tx("Không tìm thấy loại kho này.")} <Link to="/storage" className="font-semibold text-ds-primary-active underline">{tx("Xem tất cả kho")}</Link></div>
         )}
 
         {!loading && !error && type && (
@@ -61,24 +63,24 @@ export default function StorageTypeDetail() {
                 <div className="flex flex-wrap items-center gap-6">
                   <UnitTypeVisual area={type.areaM2} className="h-[240px] min-w-[240px] flex-1" />
                   <div className="min-w-[260px] flex-1">
-                    <p className="m-0 text-[12px] font-medium uppercase text-ds-primary-active dark:text-[#85B8FF]">{type.climateControlled ? "Kho kiểm soát nhiệt độ" : "Kho tiêu chuẩn"}</p>
+                    <p className="m-0 text-[12px] font-medium uppercase text-ds-primary-active dark:text-[#85B8FF]">{type.climateControlled ? tx("Kho kiểm soát nhiệt độ") : tx("Kho tiêu chuẩn")}</p>
                     <h1 className="mb-3 mt-2 font-display text-[34px] font-medium leading-[1.12] lg:text-[40px]">{title}</h1>
-                    <p className="mb-5 mt-0 text-[18px] leading-[1.6] text-[#44546F] dark:text-zinc-300">{info?.fits || type.description}. Ra vào bằng mã PIN cá nhân.</p>
+                    <p className="mb-5 mt-0 text-[18px] leading-[1.6] text-[#44546F] dark:text-zinc-300">{tx(info?.fits || type.description)}{tx(". Ra vào bằng mã PIN cá nhân.")}</p>
                     <dl className="m-0 grid grid-cols-3 gap-2.5">
-                      {[["Dài × Rộng", `${num(type.lengthM)} × ${num(type.widthM)} m`], ["Chiều cao", `${num(type.heightM)} m`], ["Thể tích", `${num(type.volumeM3)} m³`]].map(([k, v]) => (
+                      {[[tx("Dài × Rộng"), `${num(type.lengthM)} × ${num(type.widthM)} m`], [tx("Chiều cao"), `${num(type.heightM)} m`], [tx("Thể tích"), `${num(type.volumeM3)} m³`]].map(([k, v]) => (
                         <div key={k} className="rounded-[6px] bg-ds-sunken p-2.5 dark:bg-zinc-800">
                           <dt className="text-[12px] text-ds-muted dark:text-zinc-400">{k}</dt>
                           <dd className="m-0 mt-0.5 font-bold">{v}</dd>
                         </div>
                       ))}
                     </dl>
-                    {type.maxWeightKg > 0 && <p className="mb-0 mt-3 text-[13px] text-ds-muted dark:text-zinc-400">Tải trọng tối đa: {num(type.maxWeightKg)} kg</p>}
+                    {type.maxWeightKg > 0 && <p className="mb-0 mt-3 text-[13px] text-ds-muted dark:text-zinc-400">{tx("Tải trọng tối đa:")} {num(type.maxWeightKg)} kg</p>}
                   </div>
                 </div>
               </section>
 
               <section aria-labelledby="d-where" className={card}>
-                <h2 id="d-where" className="m-0 mb-4 text-[21px] font-medium">Còn trống ở đâu?</h2>
+                <h2 id="d-where" className="m-0 mb-4 text-[21px] font-medium">{tx("Còn trống ở đâu?")}</h2>
                 <ul className="m-0 list-none space-y-2.5 p-0">
                   {typeOffers.map((o) => (
                     <li key={o.key} className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-ds-hairline px-4 py-3 dark:border-zinc-800">
@@ -87,7 +89,7 @@ export default function StorageTypeDetail() {
                         <span className="text-[13px] text-ds-muted dark:text-zinc-400">{[o.facility.address, o.facility.city].filter(Boolean).join(", ")}{o.facility.openingTime ? ` · ${o.facility.openingTime.slice(0, 5)} – ${(o.facility.closingTime || "").slice(0, 5)}` : ""}</span>
                       </span>
                       <span className={`text-[14px] font-semibold ${o.count ? "text-ds-primary-active dark:text-[#85B8FF]" : "text-[#626F86]"}`}>
-                        {o.count ? `Còn ${o.count} ô · từ ${money(o.fromRate)}/tháng` : "Hết chỗ"}
+                        {o.count ? (lang === "en" ? `${o.count} available · from ${localizedMoney(o.fromRate)}/month` : `Còn ${o.count} ô · từ ${localizedMoney(o.fromRate)}/tháng`) : tx("Hết chỗ")}
                       </span>
                     </li>
                   ))}
@@ -95,46 +97,46 @@ export default function StorageTypeDetail() {
               </section>
             </div>
 
-            <aside aria-label="Đặt kho này" className={`${card} flex-[1_1_320px] shadow-[0_8px_16px_rgba(9,30,66,0.08)] lg:sticky lg:top-24`}>
-              <h2 className="m-0 mb-4 text-[21px] font-medium">Chọn cơ sở</h2>
+            <aside aria-label={tx("Đặt kho này")} className={`${card} flex-[1_1_320px] shadow-[0_8px_16px_rgba(9,30,66,0.08)] lg:sticky lg:top-24`}>
+              <h2 className="m-0 mb-4 text-[21px] font-medium">{tx("Chọn cơ sở")}</h2>
               <div className="space-y-2.5">
                 {typeOffers.map((o) => (
                   <button key={o.key} type="button" disabled={!o.count} aria-pressed={o.facility.id === facId} onClick={() => setFacId(o.facility.id)}
                     className={`block w-full rounded-[6px] px-3.5 py-3 text-left ${focusRing} ${o.facility.id === facId ? "border-2 border-ds-primary bg-[#F5F9FF] dark:bg-[#1C2B41]" : "border border-ds-line dark:border-zinc-700"} ${o.count ? "" : "cursor-not-allowed opacity-50"}`}>
                     <span className="block font-semibold">{o.facility.name}</span>
                     <span className="mt-1 flex justify-between text-[13px]">
-                      <span className="font-semibold text-ds-primary-active dark:text-[#85B8FF]">{o.count ? `Còn ${o.count} ô` : "Hết chỗ"}</span>
-                      <span>{o.fromRate ? `${money(o.fromRate)}/tháng` : ""}</span>
+                      <span className="font-semibold text-ds-primary-active dark:text-[#85B8FF]">{o.count ? (lang === "en" ? `${o.count} available` : `Còn ${o.count} ô`) : tx("Hết chỗ")}</span>
+                      <span>{o.fromRate ? `${localizedMoney(o.fromRate)}${tx("/tháng")}` : ""}</span>
                     </span>
                   </button>
                 ))}
               </div>
-              <h2 className="mb-3 mt-6 text-[21px] font-medium">Thời hạn</h2>
-              <div className="flex flex-wrap gap-2" role="group" aria-label="Thời hạn thuê">
+              <h2 className="mb-3 mt-6 text-[21px] font-medium">{tx("Thời hạn")}</h2>
+              <div className="flex flex-wrap gap-2" role="group" aria-label={tx("Thời hạn thuê")}>
                 {TERMS.map((m) => (
                   <button key={m} type="button" aria-pressed={m === months} onClick={() => setMonths(m)}
                     className={`h-10 rounded-[6px] px-3.5 text-[14px] ${focusRing} ${m === months ? "border border-ds-primary bg-ds-primary-soft font-bold text-ds-primary-active dark:bg-[#1C2B41] dark:text-[#85B8FF]" : "border border-ds-line dark:border-zinc-700"}`}>
-                    {m} tháng
+                    {m} {tx("tháng")}
                   </button>
                 ))}
               </div>
               <div className="my-4 h-px bg-ds-hairline dark:bg-zinc-700" />
               <div className="flex items-baseline justify-between gap-3">
-                <span className="font-semibold">Tiền thuê tạm tính</span>
-                <span className="font-display text-[22px] font-bold text-ds-primary-active dark:text-[#85B8FF]">{offer?.fromRate ? money(offer.fromRate * months) : "—"}</span>
+                <span className="font-semibold">{tx("Tiền thuê tạm tính")}</span>
+                <span className="font-display text-[22px] font-bold text-ds-primary-active dark:text-[#85B8FF]">{offer?.fromRate ? localizedMoney(offer.fromRate * months) : "—"}</span>
               </div>
-              <p className="mb-4 mt-1.5 text-[12px] text-ds-muted dark:text-zinc-400">Chưa gồm tiền cọc và phí đặt chỗ — báo giá đầy đủ ở bước tiếp theo.</p>
+              <p className="mb-4 mt-1.5 text-[12px] text-ds-muted dark:text-zinc-400">{tx("Chưa gồm tiền cọc và phí đặt chỗ — báo giá đầy đủ ở bước tiếp theo.")}</p>
               <button type="button" disabled={!offer?.count}
-                onClick={() => navigate(`/booking?facilityId=${offer.facility.id}&unitTypeId=${type.id}&months=${months}&step=2`)}
+                onClick={() => navigate(`/unknown-storage?step=details&facilityId=${offer.facility.id}&unitTypeId=${type.id}&months=${months}`)}
                 className={`flex h-[52px] w-full items-center justify-center rounded-[6px] bg-ds-primary px-6 text-[16px] font-medium text-white hover:bg-ds-primary-hover disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}>
-                Đặt kho này →
+                {tx("Đặt kho này →")}
               </button>
-              <p className="mb-0 mt-2.5 text-center text-[12px] text-ds-muted dark:text-zinc-400">Vào thẳng bước chọn ngày — cơ sở &amp; loại kho đã điền sẵn.</p>
+              <p className="mb-0 mt-2.5 text-center text-[12px] text-ds-muted dark:text-zinc-400">{tx("Chuyển đến bước 3/5 để điền thông tin và lịch gửi — kho đã được chọn sẵn.")}</p>
             </aside>
           </div>
         )}
       </main>
-      <Footer expanded />
+      <Footer />
     </div>
   );
 }

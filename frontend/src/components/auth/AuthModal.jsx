@@ -61,7 +61,7 @@ function Divider({ children }) {
   );
 }
 
-export default function AuthModal({ mode, onModeChange, onClose, lang = "vi" }) {
+export default function AuthModal({ mode, onModeChange, onClose, lang = "vi", next }) {
   const L = (vi, en) => (lang === "vi" ? vi : en);
   const dialogRef = useRef(null);
   const [busy, setBusy] = useState(false);
@@ -130,7 +130,7 @@ export default function AuthModal({ mode, onModeChange, onClose, lang = "vi" }) 
     const token = res?.data?.accessToken;
     if (!token) { setError(L("Máy chủ không trả về phiên đăng nhập.", "The server did not return a session.")); return; }
     setInfo(L("Đăng nhập thành công! Đang chuyển tới tài khoản…", "Signed in! Taking you to your account…"));
-    handOffToApp(token);
+    handOffToApp(token, next);
   };
 
   const onGoogle = useCallback(async (idToken) => {

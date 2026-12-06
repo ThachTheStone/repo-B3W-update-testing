@@ -115,7 +115,7 @@ export default function ContactPage() {
   const [selection, setSelection] = useState({ city: "", selectedId: null });
 
   const quick = [
-    ["sell", label("Xem bảng giá", "See prices"), label("Kích thước & giá thuê", "Sizes & rates"), "/home#sizes", false],
+    ["sell", label("Xem bảng giá", "See prices"), label("Kích thước & giá thuê", "Sizes & rates"), appUrl("/storage"), false],
     ["calendar_add_on", label("Đặt kho ngay", "Book now"), label("Giữ chỗ kho phù hợp", "Reserve a unit"), appUrl("/dashboard"), false],
     ["chat", label("Chat Zalo", "Zalo chat"), label("Nhắn tin trực tiếp với GoBox", "Message GoBox directly"), SUPPORT_CONTACT.zalo, true],
     ["support_agent", label("Trung tâm hỗ trợ", "Help centre"), label("Câu hỏi thường gặp & gửi yêu cầu", "FAQs & requests"), appUrl("/help"), false],

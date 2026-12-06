@@ -1,6 +1,6 @@
 export const SESSION_REQUEST_KEY = "gobox:public-session-request";
 export const SESSION_RESULT_PREFIX = "#gobox-session=";
-const destinations = ["/dashboard", "/staff-dashboard", "/manager-dashboard", "/admin-overview"];
+const destinations = ["/storage", "/dashboard", "/staff-dashboard", "/manager-dashboard", "/admin-overview"];
 
 // This is display state only, never authorization for a protected route.
 export function readSessionResult(hash, pending) {

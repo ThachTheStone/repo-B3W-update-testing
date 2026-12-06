@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import PageTransition from "../components/PageTransition";
+import Header, { HeaderShellContext } from "../components/Header";
 import CustomerLayouts from "../layouts/CustomerLayouts";
 import StaffLayouts from "../layouts/StaffLayouts";
 import AdminLayouts from "../layouts/AdminLayouts";
@@ -26,6 +27,7 @@ const CustomerStorageDetail = lazy(() => import("../pages/CustomerStorageDetail"
 const CustomerBilling = lazy(() => import("../pages/CustomerBilling"));
 const Profile = lazy(() => import("../pages/Profile"));
 const CustomerPaymentCheckout = lazy(() => import("../pages/CustomerPaymentCheckout"));
+const CustomerQrPayment = lazy(() => import("../pages/CustomerQrPayment"));
 const CustomerReservationDetail = lazy(() => import("../pages/CustomerReservationDetail"));
 const CustomerAccessControl = lazy(() => import("../pages/CustomerAccessControl"));
 const CustomerStoragePass = lazy(() => import("../pages/CustomerStoragePass"));
@@ -90,13 +92,26 @@ function GuestAuth() {
   return <AuthScene />;
 }
 
+// Every page that shows the GoBox top menu shares one header: it stays in place while only the page below changes.
+// (Help centre, sign-in and the manager/admin console draw their own chrome.)
+const SHELL_PATHS = [
+  "/home", "/contact", "/support", "/storage-detail", "/booking", "/profile",
+  "/dashboard", "/storage", "/unknown-storage", "/qr-payment", "/my-units", "/access-control", "/storage-pass", "/storage-management",
+  "/billing", "/checkout", "/payment", "/reservations",
+  "/staff-dashboard", "/staff-shifts",
+];
+const usesSharedHeader = (pathname) => SHELL_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+
 // Central route table: public guest exploration (/home) plus protected routes.
 function AppRoutes() {
   const location = useLocation();
 
   if (location.pathname === "/session-status") return <PortalSessionStatus />;
 
+  const shell = usesSharedHeader(location.pathname);
   return (
+    <HeaderShellContext.Provider value={shell}>
+    {shell && <Header shell />}
     <PageTransition>
       <Suspense fallback={<RouteSuspenseFallback />}>
         <Routes location={location} key={location.pathname}>
@@ -135,6 +150,7 @@ function AppRoutes() {
             </Route>
             <Route element={<RequireAuth allowedRoles={CUSTOMER_ROLES} />}>
               <Route path="/checkout" element={<CustomerPaymentCheckout />} />
+              <Route path="/qr-payment" element={<CustomerQrPayment />} />
               <Route path="/reservations/:id" element={<CustomerReservationDetail />} />
               <Route path="/payment" element={<CustomerPaymentCheckout />} />
               <Route path="/billing" element={<CustomerBilling />} />
@@ -199,6 +215,7 @@ function AppRoutes() {
         </Routes>
       </Suspense>
     </PageTransition>
+    </HeaderShellContext.Provider>
   );
 }
 

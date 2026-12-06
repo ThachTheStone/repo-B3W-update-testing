@@ -1,0 +1,24 @@
+// Group only after applying facility filters, so totals and starting prices match the view.
+export function groupCatalogOffers(offers) {
+  const groups = new Map();
+  for (const offer of offers) {
+    const key = String(offer.type.id);
+    const current = groups.get(key);
+    if (!current) {
+      groups.set(key, { ...offer, key, facilities: [offer.facility] });
+      continue;
+    }
+    current.count += offer.count;
+    current.facilities.push(offer.facility);
+    if (offer.fromRate != null && (current.fromRate == null || offer.fromRate < current.fromRate)) {
+      current.fromRate = offer.fromRate;
+      current.facility = offer.facility;
+    } else if (!current.units.length && offer.count > 0) current.facility = offer.facility;
+    current.units = [...current.units, ...offer.units];
+  }
+  return [...groups.values()];
+}
+
+export function fitsStorage(volume, capacity) {
+  return Number.isFinite(Number(volume)) && Number(volume) > 0 && Number(capacity) >= Number(volume);
+}
