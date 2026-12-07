@@ -6,6 +6,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useAccessControl } from "../hooks/useAccessControl";
 import { useLanguage } from "../context/LanguageContext";
+import { apiErrorText } from "../domain/usecases/apiErrorText";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import PageBackground from "../components/PageBackground";
@@ -156,7 +157,7 @@ export default function CustomerStoragePass() {
       setUnlockPin("");
       setUnlockError("");
     } catch (err) {
-      setUnlockError(err?.message || t("common.error", "Incorrect PIN"));
+      setUnlockError(apiErrorText(err, lang, err?.message || t("common.error", "Incorrect PIN")));
     } finally {
       setUnlockLoading(false);
     }
@@ -183,7 +184,7 @@ export default function CustomerStoragePass() {
       setDeclareModalOpen(false);
       setDeclareRows([createEmptyItemRow()]);
     } catch (err) {
-      setDeclareError(err?.message || t("common.error", "Failed to save items"));
+      setDeclareError(apiErrorText(err, lang, err?.message || t("common.error", "Failed to save items")));
     } finally {
       setDeclareSaving(false);
     }

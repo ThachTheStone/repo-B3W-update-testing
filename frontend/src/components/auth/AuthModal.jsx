@@ -1,3 +1,4 @@
+import { apiErrorPair } from "../../domain/usecases/apiErrorText";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import authApi from "../../services/api/authApi";
@@ -61,17 +62,7 @@ function Divider({ children }) {
   );
 }
 
-// The backend sends auth errors in English with a stable errorCode (see AuthErrors.cs).
-// Show them in the language the customer picked; unknown codes fall back to the server message.
-const AUTH_ERROR_TEXT = {
-  "Auth.InvalidCredentials": ["Email hoặc mật khẩu không đúng.", "Incorrect email or password."],
-  "Auth.AccountLocked": ["Tài khoản đã bị khóa. Vui lòng liên hệ bộ phận hỗ trợ.", "Your account has been locked. Please contact support."],
-  "Auth.AccountNotActivated": ["Tài khoản chưa được kích hoạt. Vui lòng nhập mã OTP đã gửi qua email.", "Your account is not activated yet. Please enter the code sent to your email."],
-  "Auth.EmailAlreadyInUse": ["Email này đã được sử dụng. Vui lòng đăng nhập hoặc dùng email khác.", "This email is already in use. Please sign in or use another email."],
-  "Auth.IdentityNumberAlreadyInUse": ["Số CCCD này đã được đăng ký cho một tài khoản khác.", "This ID number is already registered to another account."],
-  "Auth.AccountAlreadyActivated": ["Tài khoản đã được kích hoạt. Vui lòng đăng nhập.", "Your account is already activated. Please sign in."],
-};
-
+// Backend errors carry an English message plus a stable errorCode; known codes are translated (#53).
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function AuthModal({ mode, onModeChange, onClose, lang = "vi", next }) {
@@ -105,7 +96,7 @@ export default function AuthModal({ mode, onModeChange, onClose, lang = "vi", ne
     if (!err?.status || err.status >= 500) {
       return T("Máy chủ GoBox đang không phản hồi. Vui lòng thử lại sau ít phút.", "GoBox is not responding right now. Please try again in a few minutes.");
     }
-    const known = AUTH_ERROR_TEXT[err?.raw?.errorCode];
+    const known = apiErrorPair(err);
     if (known) return T(known[0], known[1]);
     // ASP.NET model validation answers 400 with an English ProblemDetails title and no errorCode.
     if (err.status === 400 && err?.raw?.errors && !err?.raw?.errorCode) {
