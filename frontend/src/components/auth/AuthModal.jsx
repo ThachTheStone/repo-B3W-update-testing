@@ -172,12 +172,9 @@ export default function AuthModal({ mode, onModeChange, onClose, lang = "vi", ne
     setError(""); setInfo(""); setUnverified(false);
     const cleanEmail = email.trim();
     if (!cleanEmail || !password) { setError(T("Vui lòng nhập email và mật khẩu.", "Please enter your email and password.")); return; }
-    // Format checks only: whether an email exists is never revealed (the server answers one message for both).
-    const emailBad = !EMAIL_PATTERN.test(cleanEmail);
-    const passwordBad = password.length < 6;
-    if (emailBad && passwordBad) { setError(T("Email và mật khẩu không hợp lệ. Vui lòng kiểm tra lại.", "Email and password are not valid. Please check and try again.")); return; }
-    if (emailBad) { setError(T("Email không hợp lệ. Vui lòng kiểm tra lại.", "Please enter a valid email address.")); return; }
-    if (passwordBad) { setError(T("Mật khẩu không hợp lệ: cần ít nhất 6 ký tự.", "Password is not valid: it needs at least 6 characters.")); return; }
+    // Email format only. Password length is not checked at sign-in: older accounts (and the local test
+    // accounts, password "1") may have short passwords; the server decides, with one message for both cases.
+    if (!EMAIL_PATTERN.test(cleanEmail)) { setError(T("Email không hợp lệ. Vui lòng kiểm tra lại.", "Please enter a valid email address.")); return; }
     setBusy(true);
     try {
       const res = await authApi.login({ email: cleanEmail, password });
