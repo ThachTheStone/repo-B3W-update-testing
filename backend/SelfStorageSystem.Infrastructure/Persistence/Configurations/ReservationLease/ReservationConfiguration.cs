@@ -11,6 +11,8 @@ public sealed class ReservationConfiguration : IEntityTypeConfiguration<Reservat
     {
         entity.Property(e => e.GoodsCategoriesJson).HasMaxLength(1000).HasColumnName("goods_categories_json");
         entity.Property(e => e.GoodsDescription).HasMaxLength(1000).HasColumnName("goods_description");
+        entity.Property(e => e.AssignedStaffId).HasColumnName("assigned_staff_id");
+        entity.Property(e => e.AssignedAt).HasColumnName("assigned_at");
         entity.HasKey(e => e.Id).HasName("PK__reservat__3213E83FB121B783");
         entity.ToTable("reservations", "core", tb =>
         {
@@ -72,5 +74,10 @@ public sealed class ReservationConfiguration : IEntityTypeConfiguration<Reservat
             .HasForeignKey(d => d.UnitTypeId)
             .OnDelete(DeleteBehavior.ClientSetNull)
             .HasConstraintName("FK__reservati__unit___6FB49575");
+
+        entity.HasOne(d => d.AssignedStaff).WithMany()
+            .HasForeignKey(d => d.AssignedStaffId)
+            .OnDelete(DeleteBehavior.ClientSetNull)
+            .HasConstraintName("FK_reservations_assigned_staff");
     }
 }

@@ -21,14 +21,17 @@ public partial class FacilityManagerService : IFacilityManagerService
     private readonly SelfStorageDbContext _dbContext;
     private readonly ILogger<FacilityManagerService> _logger;
     private readonly IRealtimeNotifier? _realtimeNotifier;
+    private readonly IEmailService? _emailService;
 
     public FacilityManagerService(
         SelfStorageDbContext dbContext,
         ILogger<FacilityManagerService> logger,
-        IRealtimeNotifier? realtimeNotifier = null)
+        IRealtimeNotifier? realtimeNotifier = null,
+        IEmailService? emailService = null)
     {
         _dbContext = dbContext;
         _logger = logger;
         _realtimeNotifier = realtimeNotifier;
+        _emailService = emailService;
     }
 }

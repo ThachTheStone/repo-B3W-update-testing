@@ -12,6 +12,8 @@ public partial class Reservation
 
     public string? GoodsCategoriesJson { get; set; }
     public string? GoodsDescription { get; set; }
+    public long? AssignedStaffId { get; set; }
+    public DateTimeOffset? AssignedAt { get; set; }
 
     // Older reservations have no declaration; do not invent categories for them.
     [NotMapped]
@@ -113,4 +115,6 @@ public partial class Reservation
     public virtual UnitAllocation? UnitAllocation { get; set; }
 
     public virtual UnitType UnitType { get; set; } = null!;
+
+    public virtual EmployeeProfile? AssignedStaff { get; set; }
 }
