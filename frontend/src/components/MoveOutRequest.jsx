@@ -4,6 +4,12 @@ import RefundPreview from "./RefundPreview";
 import rentalService from "../api/customerRentalService";
 import { useLanguage } from "../context/LanguageContext";
 
+// Local calendar date (YYYY-MM-DD).
+function todayIso() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
 const POPULAR_BANKS = [
   "Vietcombank (VCB)",
   "Techcombank (TCB)",
@@ -26,7 +32,8 @@ const POPULAR_BANKS = [
 export default function MoveOutRequest({ agreementId }) {
   const id = useId();
   const lock = useRef(false);
-  const { t, formatCurrency, formatDate, translateStatus } = useLanguage();
+  const { t, lang, formatCurrency, formatDate, translateStatus } = useLanguage();
+  const L = (vi, en) => (lang === "en" ? en : vi);
 
   const [date, setDate] = useState("");
   const [reason, setReason] = useState("");
@@ -40,6 +47,29 @@ export default function MoveOutRequest({ agreementId }) {
   const [bankSubmitted, setBankSubmitted] = useState(false);
   const [moveOutQrToken, setMoveOutQrToken] = useState("");
   const [payoutCompleted, setPayoutCompleted] = useState(null);
+  const [rentalStart, setRentalStart] = useState("");
+  const [rentalEnd, setRentalEnd] = useState("");
+
+  // Issue #60 (2): only dates inside the contract period, and never in the past, can be picked.
+  const today = todayIso();
+  const minDate = rentalStart && rentalStart > today ? rentalStart : today;
+  const maxDate = rentalEnd || undefined;
+
+  useEffect(() => {
+    let active = true;
+    setRentalStart("");
+    setRentalEnd("");
+    if (agreementId) {
+      rentalService.getRentalDetail(agreementId)
+        .then((detail) => {
+          if (!active) return;
+          setRentalStart(String(detail?.startDate || "").slice(0, 10));
+          setRentalEnd(String(detail?.endDate || "").slice(0, 10));
+        })
+        .catch(() => {});
+    }
+    return () => { active = false; };
+  }, [agreementId]);
 
   const syncStateFromStorage = () => {
     try {
@@ -80,12 +110,29 @@ export default function MoveOutRequest({ agreementId }) {
     setError("");
 
     if (!date) {
-      setError(t("common.required", "Date required"));
+      setError(L("Vui lòng chọn ngày trả kho.", "Please choose a move-out date."));
+      return;
+    }
+    if (date < today) {
+      setError(L("Ngày trả kho phải từ hôm nay trở đi.", "The move-out date must be today or later."));
+      return;
+    }
+    if (date < minDate) {
+      setError(L("Ngày trả kho không được trước ngày bắt đầu hợp đồng.", "The move-out date cannot be before the contract start date."));
+      return;
+    }
+    if (maxDate && date > maxDate) {
+      setError(L("Ngày trả kho không được sau ngày hết hạn hợp đồng.", "The move-out date cannot be after the contract end date."));
       return;
     }
 
-    if (!bankName.trim() || !accountNumber.trim() || !accountHolder.trim()) {
-      setError(t("common.required", "Bank details required"));
+    const cleanAccount = accountNumber.replace(/\s+/g, "");
+    if (!bankName.trim() || !cleanAccount || !accountHolder.trim()) {
+      setError(L("Vui lòng nhập đầy đủ thông tin ngân hàng.", "Please fill in your bank details."));
+      return;
+    }
+    if (!/^\d{6,20}$/.test(cleanAccount)) {
+      setError(L("Số tài khoản chỉ gồm chữ số (6–20 số).", "The account number must be 6–20 digits."));
       return;
     }
 
@@ -95,23 +142,25 @@ export default function MoveOutRequest({ agreementId }) {
     try {
       const bankData = {
         bankName: bankName.trim(),
-        bankAccountNo: accountNumber.trim(),
-        bankAccountNumber: accountNumber.trim(),
-        accountNumber: accountNumber.trim(),
+        bankAccountNo: cleanAccount,
+        bankAccountNumber: cleanAccount,
+        accountNumber: cleanAccount,
         bankAccountHolder: accountHolder.trim().toUpperCase(),
         accountHolder: accountHolder.trim().toUpperCase(),
         submittedAt: new Date().toISOString(),
       };
 
-      localStorage.setItem(`refund_bank_info_${agreementId}`, JSON.stringify(bankData));
-      window.dispatchEvent(new Event("storage"));
-
+      // Issue #60 (1): ask the server first. If it rejects, nothing is saved and the error is shown.
       const resp = await rentalService.requestMoveOut(agreementId, {
         requestedMoveOutDate: date,
         reason: reason.trim(),
         ...bankData,
       });
 
+      localStorage.setItem(`refund_bank_info_${agreementId}`, JSON.stringify(bankData));
+      window.dispatchEvent(new Event("storage"));
+
+      setAccountNumber(cleanAccount);
       if (resp?.moveOutQrToken) {
         setMoveOutQrToken(resp.moveOutQrToken);
       }
@@ -120,7 +169,7 @@ export default function MoveOutRequest({ agreementId }) {
       if (err.message && (err.message.includes("already requested") || err.message.includes("409"))) {
         setBankSubmitted(true);
       } else {
-        setError(err.message || t("common.error", "Error requesting move-out"));
+        setError(err?.message || L("Không gửi được yêu cầu trả kho. Vui lòng thử lại.", "Could not send the move-out request. Please try again."));
       }
     } finally {
       lock.current = false;
@@ -247,7 +296,7 @@ export default function MoveOutRequest({ agreementId }) {
               <label htmlFor={`${id}-date`} className="mb-1 block font-semibold text-slate-700">
                 {t("moveout.expected_date", "Expected Move-out Date")} *
               </label>
-              <DatePicker id={`${id}-date`} required value={date} onChange={(event) => setDate(event.target.value)} />
+              <DatePicker id={`${id}-date`} required min={minDate} max={maxDate} value={date} onChange={(event) => { setDate(event.target.value); setError(""); }} />
             </div>
 
             <div>
@@ -298,6 +347,8 @@ export default function MoveOutRequest({ agreementId }) {
                     <input
                       id={`${id}-acc`}
                       type="text"
+                      inputMode="numeric"
+                      autoComplete="off"
                       required
                       value={accountNumber}
                       onChange={(e) => setAccountNumber(e.target.value)}
