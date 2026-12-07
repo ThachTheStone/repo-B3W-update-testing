@@ -314,7 +314,7 @@ export function usePaymentCheckout() {
 
     if (!resId && !rnwId && !invId && !trfId) {
       setCancelModalOpen(false);
-      navigate("/billing");
+      navigate("/customer/billing");
       return;
     }
 

@@ -111,7 +111,7 @@ export default function ManagerCreateTicketModal({
             <div>
               <h2 className="text-base font-bold text-slate-900">{t("tickets.create_ticket_title", "Tạo mới Ticket sự cố cơ sở")}</h2>
               <p className="text-xs text-slate-500">
-                
+
               </p>
             </div>
           </div>

@@ -7,7 +7,6 @@ import Header from "../components/Header";
 import Footer from "../components/Footer";
 import PageBackground from "../components/PageBackground";
 import { BRAND_NAME } from "../constants/brand";
-import { CoverflowCarousel } from "@/components/ui/coverflow-carousel";
 import RentalRenewal from "../components/RentalRenewal";
 import MoveOutRequest from "../components/MoveOutRequest";
 import PendingRefundBankInfo from "../components/PendingRefundBankInfo";
@@ -39,7 +38,7 @@ export default function CustomerMyUnits() {
   const [activeTab, setActiveTab] = useState("all");
   const [selectedGalleryUnitId, setSelectedGalleryUnitId] = useState(null);
   const [renewalUnit, setRenewalUnit] = useState(null);
-  
+
   const [handoverData, setHandoverData] = useState(null);
   const [handoverLoading, setHandoverLoading] = useState(false);
   const [handoverError, setHandoverError] = useState("");
@@ -118,7 +117,10 @@ export default function CustomerMyUnits() {
       let status = "active";
       let statusLabel = t("status.occupied", "Đang thuê");
 
-      if (isTerminated) {
+      if (["draft", "scheduled"].includes(rawStatus)) {
+        status = "pending";
+        statusLabel = t("status.awaiting_checkin", "Chờ nhận kho");
+      } else if (isTerminated) {
         status = "terminated";
         statusLabel = t("status.terminated", "Đã trả kho");
       } else if (isMoveOut) {
@@ -240,29 +242,22 @@ export default function CustomerMyUnits() {
   const facilityTitle = facilityNameState || activeRentals[0]?.facilityName || BRAND_NAME;
 
   return (
-    <div className="relative flex min-h-screen flex-col text-[#0b1c30]">
+    <div className="relative flex min-h-screen flex-col bg-ds-sunken text-ds-ink dark:bg-zinc-950 dark:text-zinc-100">
       <PageBackground />
       <Header active="my-units" />
 
-      <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-6 lg:px-6">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#0b1c30] px-6 py-5 text-white shadow-sm">
+      <main className="mx-auto w-full max-w-[1140px] flex-1 px-4 pb-16 pt-10">
+        <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2 text-xs font-semibold text-[#8f9cbd]">
-              <span className="material-symbols-outlined text-[15px] text-zinc-900 dark:text-zinc-100">warehouse</span>
+            <p className="flex items-center gap-2 text-[12px] font-medium uppercase text-ds-muted dark:text-zinc-400">
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">warehouse</span>
               {facilityTitle}
-            </div>
-            <h1 className="mt-1 text-2xl font-black tracking-tight">{t("my_units.title", "My Units")}</h1>
-            <p className="mt-0.5 text-xs text-[#b8c6e0]">{t("my_units.subtitle", "Manage active rental contracts and unit access")}</p>
+            </p>
+            <h1 className="mt-1 font-display text-[32px] font-medium leading-tight sm:text-[36px]">{t("my_units.title", "My Units")}</h1>
+            <p className="mt-1 text-[16px] text-ds-muted dark:text-zinc-400">{t("my_units.subtitle", "Manage active rental contracts and unit access")}</p>
           </div>
 
-          <button
-            type="button"
-            onClick={() => navigate("/home")}
-            className="inline-flex items-center gap-2 rounded-xl bg-zinc-900 text-white px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#154ec1]"
-          >
-            <span className="material-symbols-outlined text-[16px]">add_circle</span>
-            {t("my_units.rent_btn", "Rent Unit")}
-          </button>
+
         </div>
 
         {user && (
@@ -279,7 +274,7 @@ export default function CustomerMyUnits() {
             </div>
             <button
               type="button"
-              onClick={() => navigate("/login", { state: { from: { pathname: "/my-units" } } })}
+              onClick={() => navigate("/login", { state: { from: { pathname: "/customer/my-units" } } })}
               className="rounded-lg bg-zinc-900 text-white px-3.5 py-1.5 font-bold text-white shadow-xs hover:bg-zinc-800 transition"
             >
               {t("auth.sign_in", "Sign In")}
@@ -288,28 +283,27 @@ export default function CustomerMyUnits() {
         )}
 
         {errorMessage && (
-          <div className="mt-4 flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+          <div className="mt-4 flex items-center gap-2 rounded-[6px] border border-[#F87168] bg-[#FFECEB] p-3 text-[14px] text-[#AE2E24]">
             <span className="material-symbols-outlined text-[18px]">error</span>
             {errorMessage}
           </div>
         )}
 
         <section className="mt-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e2e8f0] pb-3">
-            <div className="flex items-center gap-2">
-              <span className="material-symbols-outlined text-[20px] text-zinc-900 dark:text-zinc-100">inventory_2</span>
-              <h2 className="text-base font-bold text-[#0b1c30]">{t("my_units.active_contracts", "Active Rentals")}</h2>
-            </div>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ds-line pb-3 dark:border-zinc-800">
+            <h2 className="font-display text-[20px] font-medium">{t("my_units.active_contracts", "Active Rentals")}</h2>
 
-            <div className="inline-flex rounded-xl bg-[#f0f4fc] p-1 border border-[#e2eaf8]">
+            <div className="inline-flex flex-wrap gap-1 rounded-[6px] bg-ds-list p-1 dark:bg-zinc-900">
               {tabs.map((tab) => (
                 <button
                   key={tab.id}
+                  type="button"
+                  aria-pressed={activeTab === tab.id}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  className={`h-9 rounded-[4px] px-3 text-[14px] font-medium transition ${
                     activeTab === tab.id
-                      ? "bg-[#0b1c30] text-white shadow-sm"
-                      : "text-[#58657a] hover:text-[#0b1c30]"
+                      ? "bg-white text-ds-primary-active shadow-[0_1px_1px_rgba(9,30,66,0.25)] dark:bg-zinc-800 dark:text-white"
+                      : "text-ds-muted hover:text-ds-navy dark:text-zinc-400"
                   }`}
                 >
                   {tab.label}
@@ -329,38 +323,47 @@ export default function CustomerMyUnits() {
               title={t("my_units.empty_contracts", "No active units")}
               description={t("my_units.empty_reservations", "No units found")}
               actionText={t("my_units.rent_btn", "Rent Unit")}
-              onAction={() => navigate("/home")}
+              onAction={() => navigate("/customer/booking?step=service")}
             />
           ) : (
             <div className="mt-6 space-y-6">
-              <div className="overflow-hidden rounded-[24px] border border-[#dfe7f5] bg-white px-2 py-6 shadow-[0_12px_36px_rgba(15,23,42,0.04)] sm:px-6">
-                <div className="mx-auto max-w-5xl">
-                  <CoverflowCarousel
-                    slides={unitSlides}
-                    cardWidth="clamp(220px, 26vw, 320px)"
-                    rotate={32}
-                    depth={0.46}
-                    gap={0.16}
-                    fade={0.12}
-                    showNavigation={unitSlides.length > 1}
-                    showCaption={unitSlides.length > 1}
-                    showPagination={unitSlides.length > 3}
-                    label={t("my_units.title", "My Units")}
-                    onActiveSlideChange={handleSelectGalleryUnit}
-                  />
-                </div>
+              {/* Unit picker: one card per rental, selected card gets the primary ring */}
+              <div role="list" className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-3">
+                {filteredUnits.map((u) => {
+                  const selected = activeGalleryUnit && String(activeGalleryUnit.id) === String(u.id);
+                  return (
+                    <button
+                      key={u.id}
+                      type="button"
+                      role="listitem"
+                      aria-pressed={Boolean(selected)}
+                      onClick={() => handleSelectGalleryUnit({ id: u.id })}
+                      className={`flex flex-col gap-1 rounded-[6px] border bg-white p-4 text-left transition hover:-translate-y-0.5 dark:bg-zinc-900 ${
+                        selected
+                          ? "border-ds-primary shadow-[inset_0_0_0_1px_#0065FF]"
+                          : "border-ds-hairline dark:border-zinc-800"
+                      }`}
+                    >
+                      <span className="font-display text-[18px] font-medium">
+                        {t("common.unit", "Unit")} {u.unitCode}
+                      </span>
+                      <span className="truncate text-[13px] text-ds-muted dark:text-zinc-400">{u.facilityName}</span>
+                      <span className="text-[12px] font-medium text-ds-primary-active dark:text-[#85B8FF]">{u.statusLabel}</span>
+                    </button>
+                  );
+                })}
               </div>
 
               {activeGalleryUnit && (
-                <div className="rounded-2xl border border-[#dbe6f7] bg-white p-5 shadow-sm">
-                  <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#f0f4fc] pb-4">
+                <div className="rounded-[6px] border border-ds-hairline bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900">
+                  <div className="flex flex-wrap items-start justify-between gap-4 border-b border-ds-hairline pb-5 dark:border-zinc-800">
                     <div className="flex items-center gap-3">
-                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-zinc-900 text-white text-white shadow-sm">
-                        <span className="material-symbols-outlined text-[24px]">warehouse</span>
+                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[6px] bg-ds-primary-soft text-ds-primary-active">
+                        <span className="material-symbols-outlined text-[24px]" aria-hidden="true">warehouse</span>
                       </div>
                       <div>
                         <div className="flex items-center gap-2.5">
-                          <h3 className="text-lg font-black text-[#0b1c30]">
+                          <h3 className="font-display text-[24px] font-medium">
                             {t("common.unit", "Unit")} {activeGalleryUnit.unitCode}
                           </h3>
                           <span
@@ -379,7 +382,7 @@ export default function CustomerMyUnits() {
                             {activeGalleryUnit.statusLabel}
                           </span>
                         </div>
-                        <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-[#58657a]">
+                        <div className="mt-1 flex flex-wrap items-center gap-3 text-[13px] text-ds-muted dark:text-zinc-400">
                           <span>{activeGalleryUnit.facilityName}</span>
                           <span>•</span>
                           <span className="font-semibold text-zinc-900 dark:text-zinc-100">{activeGalleryUnit.contractDate}</span>
@@ -392,8 +395,8 @@ export default function CustomerMyUnits() {
                     <div className="flex flex-wrap items-center gap-2">
                       <button
                         type="button"
-                        onClick={() => navigate(`/storage-pass?agreementId=${activeGalleryUnit.agreementId}`)}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#0b1c30] px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#1a2f4d]"
+                        onClick={() => navigate(`/customer/storage-pass?agreementId=${activeGalleryUnit.agreementId}`)}
+                        className="inline-flex h-10 items-center gap-1.5 rounded-[6px] bg-ds-primary px-4 text-[14px] font-medium text-white transition hover:bg-ds-primary-hover active:bg-ds-primary-active"
                       >
                         <span className="material-symbols-outlined text-[16px]">qr_code_2</span>
                         {t("my_units.storage_pass", "Storage Pass")}
@@ -406,7 +409,7 @@ export default function CustomerMyUnits() {
                         <button
                           type="button"
                           onClick={() => setRenewalUnit(activeGalleryUnit)}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#dfe7f5] bg-white px-3.5 py-2 text-xs font-bold text-zinc-900 dark:text-zinc-100 shadow-xs transition hover:bg-[#f0f5ff] hover:border-[#b9ccf0]"
+                          className="inline-flex h-10 items-center gap-1.5 rounded-[6px] border border-ds-primary bg-white px-4 text-[14px] font-medium text-ds-primary-active transition hover:bg-ds-primary-soft dark:bg-transparent dark:text-[#85B8FF]"
                         >
                           <span className="material-symbols-outlined text-[16px]">autorenew</span>
                           {t("my_units.renew", "Renew")}
@@ -418,8 +421,8 @@ export default function CustomerMyUnits() {
                         Math.ceil((new Date(activeGalleryUnit.endDate).getTime() - Date.now()) / (1000 * 60 * 60 * 24)) > 7 && (
                         <button
                           type="button"
-                          onClick={() => navigate("/billing")}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-rose-700"
+                          onClick={() => navigate("/customer/billing")}
+                          className="inline-flex h-10 items-center gap-1.5 rounded-[6px] bg-[#C9372C] px-4 text-[14px] font-medium text-white transition hover:bg-[#AE2E24]"
                         >
                           <span className="material-symbols-outlined text-[16px]">receipt_long</span>
                           {t("billing.pay_monthly_invoice", "Thanh toán hóa đơn tháng")}
@@ -429,7 +432,7 @@ export default function CustomerMyUnits() {
                       <button
                         type="button"
                         onClick={() => handleOpenHandover(activeGalleryUnit)}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-bold text-indigo-700 shadow-xs transition hover:bg-indigo-100 cursor-pointer"
+                        className="inline-flex h-10 items-center gap-1.5 rounded-[6px] px-3 text-[14px] font-medium text-ds-navy transition hover:bg-ds-list cursor-pointer dark:text-zinc-200"
                         title={t("customer.view_handover", "Biên bản bàn giao")}
                         data-testid="btn-view-handover"
                       >
@@ -439,8 +442,8 @@ export default function CustomerMyUnits() {
 
                       <button
                         type="button"
-                        onClick={() => navigate("/support", { state: { agreementId: activeGalleryUnit.agreementId, unitCode: activeGalleryUnit.unitCode } })}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-700 shadow-xs transition hover:bg-rose-100 cursor-pointer"
+                        onClick={() => navigate("/customer/support", { state: { agreementId: activeGalleryUnit.agreementId, unitCode: activeGalleryUnit.unitCode } })}
+                        className="inline-flex h-10 items-center gap-1.5 rounded-[6px] px-3 text-[14px] font-medium text-[#AE2E24] transition hover:bg-[#FFECEB] cursor-pointer"
                         title={t("my_units.report_issue", "Report Issue")}
                       >
                         <span className="material-symbols-outlined text-[16px]">report_problem</span>
@@ -495,7 +498,7 @@ export default function CustomerMyUnits() {
                         </p>
                         <button
                           type="button"
-                          onClick={() => navigate("/checkout", { state: { invoiceId: activeGalleryUnit.penaltyInvoiceId } })}
+                          onClick={() => navigate("/customer/checkout", { state: { invoiceId: activeGalleryUnit.penaltyInvoiceId } })}
                           className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-rose-700 transition cursor-pointer"
                         >
                           <span className="material-symbols-outlined text-[16px]">qr_code_2</span>
@@ -533,10 +536,10 @@ export default function CustomerMyUnits() {
                         {t("common.actions", "Thao tác")}
                       </div>
                       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-                        <div className="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 p-4 shadow-2xs">
+                        <div className="rounded-[6px] bg-ds-sunken dark:bg-zinc-900 border border-ds-hairline dark:border-zinc-800 p-4">
                           <MoveOutRequest agreementId={activeGalleryUnit.agreementId || activeGalleryUnit.id} />
                         </div>
-                        <div className="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 p-4 shadow-2xs">
+                        <div className="rounded-[6px] bg-ds-sunken dark:bg-zinc-900 border border-ds-hairline dark:border-zinc-800 p-4">
                           <UnitTransferRequest
                             key={activeGalleryUnit.agreementId}
                             agreementId={activeGalleryUnit.agreementId || activeGalleryUnit.id}
@@ -562,7 +565,7 @@ export default function CustomerMyUnits() {
         />
       )}
 
-      
+
       {isHandoverModalOpen && (
         <HandoverReportModal
           record={handoverData}

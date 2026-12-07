@@ -248,14 +248,8 @@ public class CustomerStoredItemService : ICustomerStoredItemService
 
     private static void CheckProhibitedContent(string name, string? description)
     {
-        var combinedText = $"{name} {description}".ToLowerInvariant();
-        foreach (var keyword in StoredItemRulesConstants.ProhibitedKeywords)
-        {
-            if (combinedText.Contains(keyword))
-            {
-                throw AppException.FromError(StoredItemErrors.ProhibitedItem);
-            }
-        }
+        if (BookingGoodsRules.ContainsProhibitedContent($"{name} {description}"))
+            throw AppException.FromError(StoredItemErrors.ProhibitedItem);
     }
     private static string NormalizeCategory(string? rawCategory)
     {

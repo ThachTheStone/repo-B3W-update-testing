@@ -1,33 +1,45 @@
+import { loginReturnPath, resolveLoginDestination } from "../domain/usecases/loginDestination";
 import { lazy, Suspense } from "react";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import PageTransition from "../components/PageTransition";
+import Header, { HeaderShellContext } from "../components/Header";
 import CustomerLayouts from "../layouts/CustomerLayouts";
 import StaffLayouts from "../layouts/StaffLayouts";
 import AdminLayouts from "../layouts/AdminLayouts";
 import RequireAuth from "../components/RequireAuth";
-import { STAFF_ROLES, MANAGER_ROLES, ADMIN_ROLES, CUSTOMER_ROLES, getDefaultRouteForUser } from "../constants/roles";
+import { STAFF_ROLES, MANAGER_ROLES, BUSINESS_OPERATIONS_ROLES, ADMIN_ROLES, CUSTOMER_ROLES } from "../constants/roles";
 import { useLanguage } from "../context/LanguageContext";
 import { useAuth } from "../hooks/useAuth";
+import { getDefaultRouteForUser } from "../constants/roles";
+import { canonicalPath } from "../constants/routePaths";
 
 // Eagerly loaded critical guest routes for instant response
 import CustomerHome from "../pages/CustomerHome";
+import ContactPage from "../pages/ContactPage";
 import AuthScene from "../pages/AuthScene";
+import AuthHandoff from "../pages/AuthHandoff";
+
+const CustomerDashboard = lazy(() => import("../pages/CustomerDashboard"));
+const CustomerStorageBooking = lazy(() => import("../pages/CustomerStorageBooking"));
 
 // Lazy-loaded customer routes (code-split on demand)
 const CustomerStorageDetail = lazy(() => import("../pages/CustomerStorageDetail"));
 const CustomerBilling = lazy(() => import("../pages/CustomerBilling"));
 const Profile = lazy(() => import("../pages/Profile"));
 const CustomerPaymentCheckout = lazy(() => import("../pages/CustomerPaymentCheckout"));
+const CustomerQrPayment = lazy(() => import("../pages/CustomerQrPayment"));
 const CustomerReservationDetail = lazy(() => import("../pages/CustomerReservationDetail"));
 const CustomerAccessControl = lazy(() => import("../pages/CustomerAccessControl"));
 const CustomerStoragePass = lazy(() => import("../pages/CustomerStoragePass"));
 const CustomerSupport = lazy(() => import("../pages/CustomerSupport"));
+const HelpCenter = lazy(() => import("../pages/HelpCenter"));
+const BookingFlow = lazy(() => import("../pages/BookingFlow"));
+const StorageCatalog = lazy(() => import("../pages/StorageCatalog"));
+const StorageTypeDetail = lazy(() => import("../pages/StorageTypeDetail"));
 const CustomerMyUnits = lazy(() => import("../pages/CustomerMyUnits"));
 
 // Lazy-loaded staff portal
 const StaffDashboard = lazy(() => import("../pages/StaffDashboard"));
-const StaffSupportTickets = lazy(() => import("../pages/StaffSupportTickets"));
-const StaffMoveOuts = lazy(() => import("../pages/StaffMoveOuts"));
 const StaffInspectionsPage = lazy(() => import("../pages/StaffInspectionsPage"));
 
 // Lazy-loaded management & operations portal
@@ -66,112 +78,179 @@ function RouteSuspenseFallback() {
   );
 }
 
-// Nhân viên/Quản lý/Admin đã đăng nhập không xem giao diện khách hàng ở "/home";
-// tự động điều hướng về đúng dashboard theo role. Khách/Customer vẫn thấy Home bình thường.
-function RoleAwareHome() {
+function GuestAuth() {
   const { user, loading } = useAuth();
+  const location = useLocation();
   if (loading) return <RouteSuspenseFallback />;
   if (user) {
-    const dest = getDefaultRouteForUser(user);
-    if (dest !== "/home") {
-      return <Navigate to={dest} replace />;
-    }
+    const origin = location.state?.from;
+    const from = loginReturnPath(typeof origin === "string" ? origin : origin?.pathname ? `${origin.pathname}${origin.search || ""}${origin.hash || ""}` : "");
+    return <Navigate to={resolveLoginDestination(user, from)} replace />;
   }
-  return <CustomerHome />;
+  if (location.pathname === "/login") {
+    const origin = location.state?.from;
+    const query = new URLSearchParams(location.search);
+    const from = loginReturnPath(typeof origin === "string" ? origin : origin?.pathname ? `${origin.pathname}${origin.search || ""}${origin.hash || ""}` : query.get("next") || "");
+    const search = new URLSearchParams({ auth: "login" });
+    if (from) search.set("next", from);
+    return <Navigate to={`/home?${search}`} replace />;
+  }
+  return <AuthScene />;
 }
 
+// Every page that shows the GoBox top menu shares one header: it stays in place while only the page below changes.
+// (Help centre, sign-in and the manager/admin console draw their own chrome.)
+const SHELL_PATHS = [
+  "/home", "/contact", "/customer/support", "/customer/storage-detail", "/customer/legacy-booking", "/account/profile",
+  "/customer/dashboard", "/storage", "/customer/booking", "/customer/qr-payment", "/customer/my-units", "/customer/access-control", "/customer/storage-pass", "/customer/storage-management",
+  "/customer/billing", "/customer/checkout", "/customer/payment", "/customer/reservations",
+  "/staff/dashboard", "/staff/shifts",
+];
+const usesSharedHeader = (pathname) => SHELL_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
+
 // Central route table: public guest exploration (/home) plus protected routes.
+function RouteAlias({ to }) {
+  const location = useLocation();
+  return <Navigate to={`${to}${location.search}${location.hash}`} state={location.state} replace />;
+}
+function RoleLanding() {
+  const { user, loading } = useAuth();
+  if (loading) return <RouteSuspenseFallback />;
+  return <Navigate to={user ? getDefaultRouteForUser(user) : "/home"} replace />;
+}
+function AccessDenied() {
+  const { lang } = useLanguage();
+  return <div role="alert" className="p-8 text-center">{lang === "vi" ? "Tài khoản chưa có vai trò được hỗ trợ. Vui lòng liên hệ quản trị viên." : "Your account has no supported role. Please contact an administrator."}</div>;
+}
 function AppRoutes() {
   const location = useLocation();
 
+  const canonical = canonicalPath(location.pathname);
+  if (canonical !== location.pathname) return <Navigate to={`${canonical}${location.search}${location.hash}`} state={location.state} replace />;
+
+
+  const shell = usesSharedHeader(location.pathname);
   return (
+    <HeaderShellContext.Provider value={shell}>
+    {shell && <Header shell />}
     <PageTransition>
       <Suspense fallback={<RouteSuspenseFallback />}>
         <Routes location={location} key={location.pathname}>
           {/* Default route opens Home page directly for guest exploration */}
-          <Route path="/" element={<Navigate to="/home" replace />} />
-          <Route path="/login" element={<AuthScene />} />
-          <Route path="/register" element={<AuthScene />} />
+          <Route path="/" element={<RoleLanding />} />
+          <Route path="/access-denied" element={<AccessDenied />} />
+          <Route path="/login" element={<GuestAuth />} />
+          <Route path="/register" element={<GuestAuth />} />
+          {/* Receives the session from the home-page sign-in popup */}
+          <Route path="/auth-handoff" element={<AuthHandoff />} />
 
           {/* Public customer browsing */}
           <Route element={<CustomerLayouts />}>
-            <Route path="/home" element={<RoleAwareHome />} />
-            <Route path="/storage-detail" element={<CustomerStorageDetail />} />
-            <Route path="/support" element={<CustomerSupport />} />
+            <Route path="/home" element={<CustomerHome />} />
+            <Route path="/contact" element={<ContactPage />} />
+            {/* Public help centre; "Gửi yêu cầu" there leads to /support */}
+            <Route path="/help" element={<HelpCenter />} />
+            <Route path="/help/:topicId" element={<HelpCenter />} />
+            {/* Public unit catalogue; booking actions below require Customer */}
+            <Route path="/storage" element={<StorageCatalog />} />
+            <Route path="/storage/:unitTypeId" element={<StorageTypeDetail />} />
 
-            {/* Protected routes: require login (all roles: Customer, Staff, Manager, Admin) */}
+            {/* Shared account page, followed by Customer-only routes */}
             <Route element={<RequireAuth />}>
-              <Route path="/profile" element={<Profile />} />
-              <Route path="/my-units" element={<CustomerMyUnits />} />
-              <Route path="/my-storages" element={<Navigate to="/my-units" replace />} />
-              <Route path="/access-control" element={<CustomerAccessControl />} />
-              <Route path="/access-ccontrol" element={<Navigate to="/access-control" replace />} />
-              <Route path="/storage-pass" element={<CustomerStoragePass />} />
-              <Route path="/storage-management" element={<CustomerStoragePass />} />
+              <Route path="/account/profile" element={<Profile />} />
             </Route>
             <Route element={<RequireAuth allowedRoles={CUSTOMER_ROLES} />}>
-              <Route path="/checkout" element={<CustomerPaymentCheckout />} />
-              <Route path="/reservations/:id" element={<CustomerReservationDetail />} />
-              <Route path="/payment" element={<CustomerPaymentCheckout />} />
-              <Route path="/billing" element={<CustomerBilling />} />
+              <Route path="/customer/storage-detail" element={<CustomerStorageDetail />} />
+              <Route path="/customer/legacy-booking" element={<BookingFlow />} />
+              <Route path="/customer/support" element={<CustomerSupport />} />
+              <Route path="/customer/dashboard" element={<CustomerDashboard />} />
+              <Route path="/customer/booking" element={<CustomerStorageBooking />} />
+              <Route path="/customer/my-units" element={<CustomerMyUnits />} />
+              <Route path="/customer/my-storages" element={<RouteAlias to="/customer/my-units" />} />
+              <Route path="/customer/access-control" element={<CustomerAccessControl />} />
+              <Route path="/customer/access-ccontrol" element={<RouteAlias to="/customer/access-control" />} />
+              <Route path="/customer/storage-pass" element={<CustomerStoragePass />} />
+              <Route path="/customer/storage-management" element={<CustomerStoragePass />} />
+            </Route>
+            <Route element={<RequireAuth allowedRoles={CUSTOMER_ROLES} />}>
+              <Route path="/customer/checkout" element={<CustomerPaymentCheckout />} />
+              <Route path="/customer/qr-payment" element={<CustomerQrPayment />} />
+              <Route path="/customer/reservations/:id" element={<CustomerReservationDetail />} />
+              <Route path="/customer/payment" element={<CustomerPaymentCheckout />} />
+              <Route path="/customer/billing" element={<CustomerBilling />} />
             </Route>
           </Route>
 
           {/* Protected staff portal */}
           <Route element={<RequireAuth allowedRoles={[...STAFF_ROLES, ...MANAGER_ROLES]} />}>
             <Route element={<StaffLayouts />}>
-              <Route path="/staff-dashboard" element={<StaffDashboard />} />
-              <Route path="/staff-shifts" element={<StaffDashboard initialTab="shifts" />} />
-              <Route path="/staff-support-tickets" element={<Navigate to="/staff-dashboard" replace />} />
-              <Route path="/staff-tickets" element={<Navigate to="/staff-dashboard" replace />} />
-              <Route path="/staff-move-outs" element={<StaffInspectionsPage />} />
-              <Route path="/staff-inspections" element={<StaffInspectionsPage />} />
+              <Route path="/staff/dashboard" element={<StaffDashboard />} />
+              <Route path="/staff/shifts" element={<StaffDashboard initialTab="shifts" />} />
+              <Route path="/staff/support-tickets" element={<RouteAlias to="/staff/dashboard" />} />
+              <Route path="/staff/tickets" element={<RouteAlias to="/staff/dashboard" />} />
+              <Route path="/staff/move-outs" element={<StaffInspectionsPage />} />
+              <Route path="/staff/inspections" element={<StaffInspectionsPage />} />
               {/* Đóng/Vô hiệu hóa toàn bộ route dẫn tới trang tạo đơn tại quầy (Walk-in Booking) */}
-              <Route path="/walk-in" element={<Navigate to="/staff-dashboard" replace />} />
-              <Route path="/walk-in-booking" element={<Navigate to="/staff-dashboard" replace />} />
-              <Route path="/staff-walk-in" element={<Navigate to="/staff-dashboard" replace />} />
-              <Route path="/staff-booking" element={<Navigate to="/staff-dashboard" replace />} />
+              <Route path="/staff/walk-in" element={<RouteAlias to="/staff/dashboard" />} />
+              <Route path="/staff/walk-in-booking" element={<RouteAlias to="/staff/dashboard" />} />
+              <Route path="/staff/booking" element={<RouteAlias to="/staff/dashboard" />} />
             </Route>
           </Route>
 
           {/* Protected management portal: shared layout chrome for Manager & Admin */}
+          <Route element={<RequireAuth allowedRoles={[...MANAGER_ROLES, ...BUSINESS_OPERATIONS_ROLES, ...ADMIN_ROLES]} />}>
           <Route element={<AdminLayouts />}>
             {/* Manager operations console: accessible to Facility Managers & System Administrators */}
             <Route element={<RequireAuth allowedRoles={[...MANAGER_ROLES, ...ADMIN_ROLES]} />}>
-              <Route path="/manager-dashboard" element={<ManagerDashboard />} />
-              <Route path="/manager-units" element={<ManagerUnits />} />
-              <Route path="/manager-transfer-requests" element={<ManagerTransferRequests />} />
-              <Route path="/manager-shifts" element={<ManagerShifts />} />
-              <Route path="/manager-tickets" element={<ManagerTicketsPage />} />
-              <Route path="/manager-move-outs" element={<ManagerExpiringContractsPage />} />
-              <Route path="/manager-expiring-contracts" element={<ManagerExpiringContractsPage />} />
-              <Route path="/manager-charge-proposals" element={<ManagerChargeProposals />} />
-              <Route path="/manager-refund-approvals" element={<ManagerRefundApprovals />} />
-              <Route path="/manager-agreements" element={<ManagerAgreements />} />
-              <Route path="/manager-agreements/:id" element={<ManagerAgreementDetailPage />} />
-              <Route path="/manager-delinquent-cases" element={<ManagerDelinquentCases />} />
-              <Route path="/manager-users" element={<ManagerFacilityUsersPage />} />
-              <Route path="/manager-facility-users" element={<ManagerFacilityUsersPage />} />
+              <Route path="/manager/dashboard" element={<ManagerDashboard />} />
+              <Route path="/manager/units" element={<ManagerUnits />} />
+              <Route path="/manager/transfer-requests" element={<ManagerTransferRequests />} />
+              <Route path="/manager/shifts" element={<ManagerShifts />} />
+              <Route path="/manager/tickets" element={<ManagerTicketsPage />} />
+              <Route path="/manager/move-outs" element={<ManagerExpiringContractsPage />} />
+              <Route path="/manager/expiring-contracts" element={<ManagerExpiringContractsPage />} />
+              <Route path="/manager/charge-proposals" element={<ManagerChargeProposals />} />
+              <Route path="/manager/refund-approvals" element={<ManagerRefundApprovals />} />
+              <Route path="/manager/agreements" element={<ManagerAgreements />} />
+              <Route path="/manager/agreements/:id" element={<ManagerAgreementDetailPage />} />
+              <Route path="/manager/delinquent-cases" element={<ManagerDelinquentCases />} />
+              <Route path="/manager/users" element={<ManagerFacilityUsersPage />} />
+              <Route path="/manager/facility-users" element={<ManagerFacilityUsersPage />} />
+            </Route>
+
+            <Route element={<RequireAuth allowedRoles={BUSINESS_OPERATIONS_ROLES} />}>
+              <Route path="/ops/dashboard" element={<AdminDashboard />} />
+              <Route path="/ops/revenue" element={<AdminDashboard section="revenue" />} />
+              <Route path="/ops/capacity" element={<AdminDashboard section="capacity" />} />
+              <Route path="/ops/facility-report" element={<AdminDashboard section="facilities" />} />
+              <Route path="/ops/facilities" element={<AdminCrudPage resource="facilities" />} />
+              <Route path="/ops/facilities/:id" element={<AdminCrudPage resource="facilities" />} />
+              <Route path="/ops/pricing" element={<ManagerPricing />} />
             </Route>
 
             {/* Admin governance portal: strictly restricted to System Administrators */}
             <Route element={<RequireAuth allowedRoles={ADMIN_ROLES} />}>
-              <Route path="/admin" element={<Navigate to="/admin-overview" replace />} />
-              <Route path="/admin-overview" element={<AdminDashboard />} />
-              <Route path="/admin-facilities" element={<AdminCrudPage key="facilities" resource="facilities" />} />
-              <Route path="/admin-facilities/:id" element={<AdminCrudPage key="facility-detail" resource="facilities" />} />
-              <Route path="/admin-users" element={<AdminUsers />} />
-              <Route path="/admin-users/:id" element={<AdminUserDetail />} />
-              <Route path="/admin-audit-log" element={<AdminAuditLog />} />
-              <Route path="/admin-pricing" element={<ManagerPricing />} />
+              <Route path="/admin/dashboard" element={<AdminDashboard />} />
+              <Route path="/admin/revenue" element={<AdminDashboard key="revenue" section="revenue" />} />
+              <Route path="/admin/capacity" element={<AdminDashboard key="capacity" section="capacity" />} />
+              <Route path="/admin/facility-report" element={<AdminDashboard key="facilities" section="facilities" />} />
+              <Route path="/admin/facilities" element={<AdminCrudPage key="facilities" resource="facilities" />} />
+              <Route path="/admin/facilities/:id" element={<AdminCrudPage key="facility-detail" resource="facilities" />} />
+              <Route path="/admin/users" element={<AdminUsers />} />
+              <Route path="/admin/users/:id" element={<AdminUserDetail />} />
+              <Route path="/admin/audit-log" element={<AdminAuditLog />} />
+              <Route path="/admin/pricing" element={<ManagerPricing />} />
             </Route>
           </Route>
 
+          </Route>
+
           {/* Catch-all fallback */}
-          <Route path="*" element={<Navigate to="/home" replace />} />
+          <Route path="*" element={<RoleLanding />} />
         </Routes>
       </Suspense>
     </PageTransition>
+    </HeaderShellContext.Provider>
   );
 }
 

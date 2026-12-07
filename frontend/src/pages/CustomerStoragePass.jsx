@@ -61,7 +61,7 @@ export default function CustomerStoragePass() {
     if (navigatingBack) return;
     setNavigatingBack(true);
     setTimeout(() => {
-      navigate("/access-control");
+      navigate("/customer/access-control");
     }, 240);
   };
 

@@ -1,3 +1,4 @@
+import { GoodsSummary } from "./BookingGoods";
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useLanguage } from "../context/LanguageContext";
 import staffCheckInApi from "../services/api/staffCheckInApi";
@@ -15,7 +16,7 @@ const DEFAULT_CHECKLIST = [
   { itemName: "Interior Cleanliness & Dryness", condition: "good", notes: "" },
 ];
 
-export default function StaffReservationLookup({ facilityId: propFacilityId = null, onCheckInComplete }) {
+export default function StaffReservationLookup({ facilityId: propFacilityId = null, reservations = [], onCheckInComplete }) {
   const { t } = useLanguage();
   const [resolvedFacilityId, setResolvedFacilityId] = useState(propFacilityId);
   const [query, setQuery] = useState("");
@@ -23,6 +24,7 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
   const [qrData, setQrData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
+  const displayedReservations = searched ? results : reservations;
   const [error, setError] = useState("");
   const [toastMsg, setToastMsg] = useState("");
   const [cameraActive, setCameraActive] = useState(false);
@@ -356,6 +358,7 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
             </div>
           </div>
 
+          <GoodsSummary categories={qrData.reservation?.goodsCategories} description={qrData.reservation?.goodsDescription} />
           {Array.isArray(qrData.availableBackupUnits) && qrData.availableBackupUnits.length > 0 && (
             <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50/60 p-3 text-xs">
               <div className="font-bold text-amber-900 mb-1.5">
@@ -572,9 +575,9 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
       )}
 
       {/* Lookup Reservation List */}
-      {searched && results.length > 0 && (
+      {!qrData && displayedReservations.length > 0 && (
         <div className="mt-4 grid gap-3">
-          {results.map((item) => {
+          {displayedReservations.map((item) => {
             const isReassignOpen = reassignReservationId === item.reservationId;
             return (
               <article key={item.reservationId} className="rounded-xl border border-[#dfe7f5] bg-[#f8faff] p-3.5 text-xs shadow-xs">
@@ -599,6 +602,7 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
                   </span>
                 </div>
 
+                <GoodsSummary categories={item.goodsCategories} description={item.goodsDescription} />
                 <div className="mt-3 flex flex-wrap justify-end gap-2 border-t border-[#dfe7f5] pt-2.5">
                   <button
                     type="button"

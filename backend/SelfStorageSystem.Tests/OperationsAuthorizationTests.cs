@@ -61,8 +61,8 @@ public class OperationsAuthorizationTests : IClassFixture<OperationsAuthorizatio
         var method = (string)route[0];
         var path = (string)route[1];
         var roles = (method == "PUT" && path.Contains("/pricing/"))
-            ? new[] { RoleConstants.SystemAdministrator }
-            : new[] { RoleConstants.FacilityManager, RoleConstants.SystemAdministrator };
+            ? new[] { RoleConstants.BusinessOperationsManager, RoleConstants.SystemAdministrator }
+            : new[] { RoleConstants.FacilityManager, RoleConstants.BusinessOperationsManager, RoleConstants.SystemAdministrator };
         return roles.Select(role => route.Concat(new object[] { role }).ToArray());
     });
 
@@ -115,6 +115,32 @@ public class OperationsAuthorizationTests : IClassFixture<OperationsAuthorizatio
         if (role != null)
             request.Headers.Add(OperationsAuthorizationFixture.RoleHeader, role);
         return await _fixture.Client.SendAsync(request);
+    }
+
+    [Fact]
+    public async Task BusinessOperationsManager_CanAccessOverviewAndFacilities_ButForbiddenFromAdminUsersAndAudit()
+    {
+        _fixture.AdminService
+            .Setup(s => s.GetDashboardOverviewAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AdminDashboardOverviewDto());
+        _fixture.AdminService
+            .Setup(s => s.GetFacilitiesAsync(It.IsAny<AdminFacilityQueryParameters>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new PagedResult<AdminFacilitySummaryDto>());
+
+        using var overviewResp = await SendAsync("GET", "/api/admin/dashboard/overview", "", RoleConstants.BusinessOperationsManager);
+        Assert.Equal(HttpStatusCode.OK, overviewResp.StatusCode);
+
+        using var facilitiesResp = await SendAsync("GET", "/api/admin/facilities", "", RoleConstants.BusinessOperationsManager);
+        Assert.Equal(HttpStatusCode.OK, facilitiesResp.StatusCode);
+
+        using var usersResp = await SendAsync("GET", "/api/admin/users", "", RoleConstants.BusinessOperationsManager);
+        Assert.Equal(HttpStatusCode.Forbidden, usersResp.StatusCode);
+
+        using var auditResp = await SendAsync("GET", "/api/admin/audit-logs", "", RoleConstants.BusinessOperationsManager);
+        Assert.Equal(HttpStatusCode.Forbidden, auditResp.StatusCode);
+
+        using var loginsResp = await SendAsync("GET", "/api/admin/login-histories", "", RoleConstants.BusinessOperationsManager);
+        Assert.Equal(HttpStatusCode.Forbidden, loginsResp.StatusCode);
     }
 }
 

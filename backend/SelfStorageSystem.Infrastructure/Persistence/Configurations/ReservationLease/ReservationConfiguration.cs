@@ -9,6 +9,8 @@ public sealed class ReservationConfiguration : IEntityTypeConfiguration<Reservat
 {
     public void Configure(EntityTypeBuilder<Reservation> entity)
     {
+        entity.Property(e => e.GoodsCategoriesJson).HasMaxLength(1000).HasColumnName("goods_categories_json");
+        entity.Property(e => e.GoodsDescription).HasMaxLength(1000).HasColumnName("goods_description");
         entity.HasKey(e => e.Id).HasName("PK__reservat__3213E83FB121B783");
         entity.ToTable("reservations", "core", tb =>
         {

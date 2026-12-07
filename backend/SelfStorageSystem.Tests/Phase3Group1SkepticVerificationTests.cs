@@ -113,6 +113,7 @@ public class Phase3Group1SkepticVerificationTests
 
         var rsvResp = await client.PostAsJsonAsync("/api/v1/reservations", new CreateReservationRequest
         {
+            GoodsCategories = new() { "household" },
             FacilityId = 1,
             UnitTypeId = 1,
             StorageUnitId = 101,
@@ -317,6 +318,7 @@ public class Phase3Group1SkepticVerificationTests
         var rsvSvc = new CustomerReservationService(db, Options.Create(new ReservationSettings()), NullLogger<CustomerReservationService>.Instance);
         var created = await rsvSvc.CreateReservationAsync(1, new CreateReservationRequest
         {
+            GoodsCategories = new() { "household" },
             FacilityId = 1,
             UnitTypeId = 1,
             StorageUnitId = 10,
@@ -328,6 +330,7 @@ public class Phase3Group1SkepticVerificationTests
         // Orphan unit 11 still rejected
         await Assert.ThrowsAsync<AppConflictException>(() => rsvSvc.CreateReservationAsync(1, new CreateReservationRequest
         {
+            GoodsCategories = new() { "household" },
             FacilityId = 1,
             UnitTypeId = 1,
             StorageUnitId = 11,
@@ -405,6 +408,7 @@ public class Phase3Group1SkepticVerificationTests
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", custToken);
         var rsvResp = await client.PostAsJsonAsync("/api/v1/reservations", new CreateReservationRequest
         {
+            GoodsCategories = new() { "household" },
             FacilityId = 1,
             UnitTypeId = 1,
             StorageUnitId = 101,
@@ -638,6 +642,7 @@ public class Phase3Group1SqlServerEndToEndTests : IClassFixture<SqlServerCleanIn
 
         var raceReq = new CreateReservationRequest
         {
+            GoodsCategories = new() { "household" },
             FacilityId = 1,
             UnitTypeId = 1,
             StorageUnitId = 1,
@@ -659,6 +664,7 @@ public class Phase3Group1SqlServerEndToEndTests : IClassFixture<SqlServerCleanIn
         var idemKey = $"sql-idem-{Guid.NewGuid():N}";
         var idemReq = new CreateReservationRequest
         {
+            GoodsCategories = new() { "household" },
             FacilityId = 1,
             UnitTypeId = 1,
             StorageUnitId = 2,
@@ -815,6 +821,7 @@ public class Phase3Group1SqlServerEndToEndTests : IClassFixture<SqlServerCleanIn
         // E-68 regression: omitting StorageUnitId triggers WITH (UPDLOCK, ROWLOCK, READPAST) on SQL Server; must return 201 instead of 500.
         var autoResp = await c1.PostAsJsonAsync("/api/v1/reservations", new CreateReservationRequest
         {
+            GoodsCategories = new() { "household" },
             FacilityId = 1,
             UnitTypeId = 1,
             StartDate = startDate,
@@ -828,6 +835,7 @@ public class Phase3Group1SqlServerEndToEndTests : IClassFixture<SqlServerCleanIn
         // Concurrent request on the same unit type: either allocates a remaining unit (201) or returns 409, never 500.
         var secondResp = await c2.PostAsJsonAsync("/api/v1/reservations", new CreateReservationRequest
         {
+            GoodsCategories = new() { "household" },
             FacilityId = 1,
             UnitTypeId = 1,
             StartDate = startDate,

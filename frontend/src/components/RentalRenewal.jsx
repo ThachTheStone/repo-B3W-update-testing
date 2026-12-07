@@ -119,7 +119,7 @@ export default function RentalRenewal({ unit, onClose }) {
               type="button"
               onClick={() => {
                 onClose();
-                navigate("/checkout", {
+                navigate("/customer/checkout", {
                   state: {
                     renewalId: result.renewalId,
                     invoiceId: result.invoiceId,
@@ -136,7 +136,7 @@ export default function RentalRenewal({ unit, onClose }) {
               type="button"
               onClick={() => {
                 onClose();
-                navigate("/billing");
+                navigate("/customer/billing");
               }}
               className="w-full rounded-xl border border-[#dfe7f5] bg-white py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
             >

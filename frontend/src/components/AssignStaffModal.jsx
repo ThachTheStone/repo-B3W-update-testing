@@ -175,7 +175,7 @@ export default function AssignStaffModal({
             />
           </div>
 
-          
+
 
           {error && (
             <div role="alert" className="rounded-lg bg-rose-50 p-2.5 text-rose-700 font-semibold">

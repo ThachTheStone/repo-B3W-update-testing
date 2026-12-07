@@ -1,9 +1,10 @@
+import BrandLogo from "./BrandLogo";
 import { useLanguage } from "../context/LanguageContext";
 import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 
 export default function AdminSidebar({
- navGroups = [], activeId, isOpen = false, onClose, isAdmin = false }) {
+ navGroups = [], activeId, isOpen = false, onClose, isAdmin = false, homePath }) {
   const { t } = useLanguage();
   const drawerRef = useRef(null);
   useEffect(() => {
@@ -26,15 +27,15 @@ export default function AdminSidebar({
   }, [isOpen, onClose]);
 
   const content = (
-    <aside className="flex h-screen w-full flex-col bg-zinc-950 text-slate-300">
+    <aside className="admin-task-sidebar flex h-screen w-full flex-col bg-zinc-950 text-slate-300">
       {/* Brand Header */}
       <div className="shrink-0 px-4 py-4 border-b border-zinc-900">
         <Link
-          to={isAdmin ? "/admin-overview" : "/manager-dashboard"}
+          to={homePath || (isAdmin ? "/admin/dashboard" : "/manager/dashboard")}
           onClick={onClose}
           className="block text-base font-bold text-white no-underline tracking-tight"
         >
-          G1SelfStorage
+          <BrandLogo />
         </Link>
       </div>
 
@@ -67,7 +68,7 @@ export default function AdminSidebar({
                         : "text-slate-300 font-medium hover:bg-zinc-900 hover:text-white"
                     }`}
                   >
-                    <span className="truncate">{item.label}</span>
+                    <span className="admin-task-label">{item.icon && <span className="material-symbols-outlined" aria-hidden="true">{item.icon}</span>}<span>{item.label}</span></span>
                     {item.badge != null && item.badge > 0 && (
                       <span className="ml-2 inline-flex items-center justify-center rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-extrabold text-white shadow-xs animate-pulse">
                         {item.badge}
@@ -83,7 +84,7 @@ export default function AdminSidebar({
       {/* User Profile link in sidebar footer */}
       <div className="shrink-0 p-3 border-t border-zinc-900">
         <Link
-          to="/profile"
+          to="/account/profile"
           onClick={onClose}
           className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-300 hover:bg-zinc-900 hover:text-white transition"
         >

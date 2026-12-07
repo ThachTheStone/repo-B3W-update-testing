@@ -107,7 +107,7 @@ public sealed class CustomerCatalogService(SelfStorageDbContext db) : ICustomerC
         var maxToday = facilityTodayById.Values.Max();
         var activeRates = await db.FacilityRates
             .AsNoTracking()
-            .Where(r => facilityIds.Contains(r.FacilityId) && r.ValidFrom <= maxToday && (r.ValidTo == null || r.ValidTo > minToday))
+            .Where(r => r.UnitType.IsActive && r.UnitType.IsBookable && facilityIds.Contains(r.FacilityId) && r.ValidFrom <= maxToday && (r.ValidTo == null || r.ValidTo > minToday))
             .Select(r => new { r.FacilityId, r.ValidFrom, r.ValidTo, r.MonthlyRate })
             .ToListAsync(ct);
 
@@ -200,7 +200,8 @@ public sealed class CustomerCatalogService(SelfStorageDbContext db) : ICustomerC
                 MonthlyRate = activeRate?.MonthlyRate,
                 DepositAmount = activeRate?.DepositAmount,
                 BookingFee = activeRate?.BookingFee,
-                AvailableUnitCount = availableCount
+                TotalUnitCount = g.Count(),
+                AvailableUnitCount = activeRate != null ? availableCount : 0
             };
         }).ToList();
 
@@ -225,11 +226,13 @@ public sealed class CustomerCatalogService(SelfStorageDbContext db) : ICustomerC
     {
         return await db.UnitTypes
             .AsNoTracking()
-            .Where(t => t.IsActive)
+            .Where(t => t.IsActive && t.IsBookable)
             .OrderBy(t => t.Name)
             .Select(t => new UnitTypeDto
             {
                 Id = t.Id,
+                StorageMode = t.StorageMode,
+                SizeCode = t.SizeCode,
                 Code = t.Code,
                 Name = t.Name,
                 WidthM = t.WidthM,
@@ -315,7 +318,7 @@ public sealed class CustomerCatalogService(SelfStorageDbContext db) : ICustomerC
             var hei = u.CustomHeightM ?? u.UnitType?.HeightM;
             var area = u.CustomAreaM2 ?? (u.CustomLengthM.HasValue && u.CustomWidthM.HasValue ? u.CustomLengthM.Value * u.CustomWidthM.Value : u.UnitType?.AreaM2);
             var catName = !string.IsNullOrWhiteSpace(u.StorageCategory) ? u.StorageCategory : u.UnitType?.Name;
-            var monthlyRate = (u.CustomMonthlyRate.HasValue && u.CustomMonthlyRate.Value > 0)
+            var monthlyRate = (u.UnitType?.StorageMode == null && u.CustomMonthlyRate.HasValue && u.CustomMonthlyRate.Value > 0)
                 ? u.CustomMonthlyRate.Value
                 : (rates.FirstOrDefault(r => r.FacilityId == u.FacilityId && r.UnitTypeId == u.UnitTypeId)?.MonthlyRate ?? 0m);
 
@@ -422,7 +425,7 @@ public sealed class CustomerCatalogService(SelfStorageDbContext db) : ICustomerC
             var hei = u.CustomHeightM ?? u.UnitType?.HeightM;
             var area = u.CustomAreaM2 ?? (u.CustomLengthM.HasValue && u.CustomWidthM.HasValue ? u.CustomLengthM.Value * u.CustomWidthM.Value : u.UnitType?.AreaM2);
             var catName = !string.IsNullOrWhiteSpace(u.StorageCategory) ? u.StorageCategory : u.UnitType?.Name;
-            var monthlyRate = (u.CustomMonthlyRate.HasValue && u.CustomMonthlyRate.Value > 0)
+            var monthlyRate = (u.UnitType?.StorageMode == null && u.CustomMonthlyRate.HasValue && u.CustomMonthlyRate.Value > 0)
                 ? u.CustomMonthlyRate.Value
                 : (rates.FirstOrDefault(r => r.UnitTypeId == u.UnitTypeId)?.MonthlyRate ?? 0m);
 
@@ -599,7 +602,7 @@ public sealed class CustomerCatalogService(SelfStorageDbContext db) : ICustomerC
     {
         return db.StorageUnits
             .AsNoTracking()
-            .Where(u => u.IsListed && u.Facility.Status == FacilityStatusConstants.Active && u.UnitType.IsActive);
+            .Where(u => u.IsListed && u.Facility.Status == FacilityStatusConstants.Active && u.UnitType.IsActive && u.UnitType.IsBookable);
     }
 
     private IQueryable<FacilityRate> ActiveRates(long facilityId, DateOnly today)

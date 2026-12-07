@@ -73,7 +73,7 @@ export default function CustomerAccessControl() {
     setNavigatingOut(true);
     const targetAgreementId = selectedRentalId || activeRentalId || 1001;
     setTimeout(() => {
-      navigate(`/storage-pass?agreementId=${targetAgreementId}`);
+      navigate(`/customer/storage-pass?agreementId=${targetAgreementId}`);
     }, 280);
   };
 
@@ -198,7 +198,7 @@ export default function CustomerAccessControl() {
                 <div className="mt-3.5 flex flex-wrap items-center gap-2.5">
                   <button
                     type="button"
-                    onClick={() => navigate("/billing")}
+                    onClick={() => navigate("/customer/billing")}
                     className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-red-700 transition"
                   >
                     <span className="material-symbols-outlined text-[16px]">payments</span>
@@ -206,7 +206,7 @@ export default function CustomerAccessControl() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => navigate("/support")}
+                    onClick={() => navigate("/customer/support")}
                     className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-white px-3.5 py-2 text-xs font-bold text-red-800 hover:bg-red-50 transition dark:bg-zinc-900 dark:border-red-800 dark:text-red-300"
                   >
                     <span className="material-symbols-outlined text-[16px]">support_agent</span>
@@ -253,7 +253,7 @@ export default function CustomerAccessControl() {
               </p>
               <button
                 type="button"
-                onClick={() => navigate("/")}
+                onClick={() => navigate("/customer/booking?step=service")}
                 className="mt-4 rounded-xl bg-zinc-900 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-zinc-800 transition dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
               >
                 {label("Đặt thuê kho ngay", "Rent Unit Now")}
@@ -342,7 +342,7 @@ export default function CustomerAccessControl() {
                         </p>
                         <button
                           type="button"
-                          onClick={() => navigate("/billing")}
+                          onClick={() => navigate("/customer/billing")}
                           className="mt-3 inline-flex items-center gap-1 rounded-lg bg-red-600 px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-red-700"
                         >
                           <span className="material-symbols-outlined text-[14px]">credit_card</span>

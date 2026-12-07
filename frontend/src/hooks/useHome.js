@@ -8,50 +8,10 @@ import {
   getSizeFilters,
 } from "../data/homeRepository";
 import facilityService from "../api/facilityService";
-import storageUnitService from "../api/customerStorageUnitService";
-import { DEFAULT_STORAGE_UNIT_IMAGE as STANDARD_IMAGE, STORAGE_TYPE_PLACEHOLDERS as UNIT_TYPE_IMAGES } from "../constants/assets";
-import BUSINESS_CONFIG from "../config/businessConfig";
+import { DEFAULT_STORAGE_UNIT_IMAGE as STANDARD_IMAGE, getStorageUnitPhoto } from "../constants/assets";
+import { storageSizeCode, storageSizeLabel } from "../domain/usecases/storageSize.js";
 
 
-
-function getUnitTypeImage(unitType) {
-  if (!unitType) return STANDARD_IMAGE;
-  const code = String(unitType.code || "").toUpperCase();
-  if (UNIT_TYPE_IMAGES[code]) return UNIT_TYPE_IMAGES[code];
-  const name = String(unitType.name || "").toLowerCase();
-  if (name.includes("freeze") || name.includes("seafood")) return UNIT_TYPE_IMAGES["M-SEAFOOD"];
-  if (name.includes("warm") || name.includes("heat")) return UNIT_TYPE_IMAGES["L-WARM"];
-  if (name.includes("climate")) return UNIT_TYPE_IMAGES["XL-CLIMATE"];
-  if (name.includes("locker") || name.includes("mini")) return UNIT_TYPE_IMAGES["MINI-DRY"];
-  return UNIT_TYPE_IMAGES["S-DRY"];
-}
-
-function sizeCategoryOf(areaM2) {
-  if (areaM2 == null) return "all";
-  const { MINI_MAX_AREA_M2, SMALL_MAX_AREA_M2, MEDIUM_MAX_AREA_M2, LARGE_MAX_AREA_M2 } = BUSINESS_CONFIG.UNIT_SIZING;
-  if (areaM2 <= MINI_MAX_AREA_M2) return "mini";
-  if (areaM2 <= SMALL_MAX_AREA_M2) return "small";
-  if (areaM2 <= MEDIUM_MAX_AREA_M2) return "medium";
-  if (areaM2 <= LARGE_MAX_AREA_M2) return "large";
-  return "xlarge";
-}
-
-function shortSizeName(areaM2) {
-  switch (sizeCategoryOf(areaM2)) {
-    case "mini":
-      return "Mini";
-    case "small":
-      return "Small";
-    case "medium":
-      return "Medium";
-    case "large":
-      return "Large";
-    case "xlarge":
-      return "XL";
-    default:
-      return "Storage";
-  }
-}
 
 function getUnitStorageType(unitType) {
   const code = String(unitType?.code || "").toUpperCase();
@@ -89,7 +49,7 @@ function shortUnitTypeLabel(unitType) {
     condition = "Locker";
   }
 
-  const size = shortSizeName(area);
+  const size = storageSizeLabel(unitType?.sizeCode);
   return Number.isFinite(area) ? `${size}-${condition}-${area}m²` : `${size}-${condition}`;
 }
 
@@ -116,6 +76,13 @@ export function useHome() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const [loadAttempt, setLoadAttempt] = useState(0);
+  const retry = () => {
+    setLoading(true);
+    setError("");
+    setLoadAttempt((attempt) => attempt + 1);
+  };
+
   useEffect(() => {
     let active = true;
     setLoading(true);
@@ -123,9 +90,12 @@ export function useHome() {
     Promise.all([
       facilityService.getFacilities(),
       facilityService.getUnitTypes(),
-      storageUnitService.getAvailableUnits(),
     ])
-      .then(([facilitiesRes, unitTypesRes, unitsRes]) => {
+      .then(async ([facilitiesRes, unitTypesRes]) => {
+        // Propagate availability failures instead of treating them as empty inventory.
+        const unitsRes = (await Promise.all(
+          facilitiesRes.map((facility) => facilityService.getAvailableUnits(facility.id))
+        )).flat();
         if (!active) return;
         setFacilities(facilitiesRes);
         setUnitTypes(unitTypesRes);
@@ -141,11 +111,11 @@ export function useHome() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [loadAttempt]);
 
   // Static UI reference data (not backend-driven)
   const rentalTerms = useMemo(() => getRentalTerms(), []);
-  const sizeGuideTabs = useMemo(() => getSizeGuideTabs(), []);
+  const sizeGuideTabs = useMemo(() => getSizeGuideTabs(unitTypes), [unitTypes]);
   const highlights = useMemo(() => getHomeHighlights(), []);
 
   const facilityById = useMemo(() => new Map(facilities.map((f) => [f.id, f])), [facilities]);
@@ -221,7 +191,7 @@ export function useHome() {
         storageType: getUnitStorageType(unitType),
         climateNote,
         type: unitType?.climateControlled ? "climate" : "standard",
-        sizeCategory: sizeCategoryOf(area),
+        sizeCategory: storageSizeCode(unitType),
         dimension,
         sizeLabel: dimension,
         length,
@@ -233,12 +203,12 @@ export function useHome() {
         fitNote: unitType?.description || "",
         rentPrice: u.customMonthlyRate ?? u.monthlyRate ?? u.monthlyPrice ?? 0,
         depositPrice: null,
-        image: u.imageUrl || getUnitTypeImage(unitType),
+        image: u.imageUrl || getStorageUnitPhoto(unitType?.code, u.id),
       };
     });
   }, [rawUnits, facilityById, unitTypeById]);
 
-  const sizeFilters = useMemo(() => getSizeFilters(), []);
+  const sizeFilters = useMemo(() => getSizeFilters(unitTypes), [unitTypes]);
 
   // Dynamic storage categories derived from actual units in the system
   const storageTypes = useMemo(() => {
@@ -275,6 +245,7 @@ export function useHome() {
         locationId: String(f.id),
         name: f.name,
         address: f.address,
+        city: f.city || "",
         badge: f.code,
         note: f.availableUnitCount > 0 ? `Còn ${f.availableUnitCount} ô kho trống` : "Hiện đã hết chỗ",
         noteTone: f.availableUnitCount > 0 ? "text-[#0e7b4c]" : "text-[#b45309]",
@@ -346,13 +317,13 @@ export function useHome() {
 
   // Navigate to storage reservation detail with chosen unit
   const handleSelectUnit = (unit) => {
-    navigate("/storage-detail", { state: { unit } });
+    navigate("/customer/storage-detail", { state: { unit } });
   };
 
   const goToStorageDetail = () => {
     // If user clicked general reserve, pick the first available unit or default
     const fallbackUnit = filteredUnits[0] || allUnits[0];
-    navigate("/storage-detail", { state: { unit: fallbackUnit } });
+    navigate("/customer/storage-detail", { state: { unit: fallbackUnit } });
   };
 
   const resetFilters = () => {
@@ -391,6 +362,8 @@ export function useHome() {
     storageTypes,
     sizeFilters,
     rentalTerms,
+    allUnits,
+    allFacilities: facilitiesWithFromPrice,
     filteredUnits,
     filteredFacilities,
     sizeGuideTabs,
@@ -399,6 +372,7 @@ export function useHome() {
     // Data loading state
     loading,
     error,
+    retry,
 
     // Navigation
     handleSelectUnit,

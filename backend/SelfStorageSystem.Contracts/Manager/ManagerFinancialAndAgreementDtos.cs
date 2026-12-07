@@ -116,6 +116,8 @@ public class ManagerAgreementInvoiceItemDto
 
 public class ManagerAgreementDetailDto
 {
+    public string[] GoodsCategories { get; set; } = Array.Empty<string>();
+    public string? GoodsDescription { get; set; }
     public long Id { get; set; }
     public string AgreementNo { get; set; } = string.Empty;
     public long CustomerId { get; set; }

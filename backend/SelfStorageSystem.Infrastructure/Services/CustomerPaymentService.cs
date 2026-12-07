@@ -1582,6 +1582,8 @@ public class CustomerPaymentService : ICustomerPaymentService
                         <li><strong>Facility:</strong> {reservation.Facility?.Name}</li>
                         <li><strong>Address:</strong> {reservation.Facility?.AddressLine}</li>
                         <li><strong>Unit Type:</strong> {reservation.UnitType?.Name}</li>
+                        <li><strong>Declared goods:</strong> {System.Net.WebUtility.HtmlEncode(string.Join(", ", reservation.GoodsCategories))}</li>
+                        <li><strong>Goods description:</strong> {System.Net.WebUtility.HtmlEncode(reservation.GoodsDescription ?? "—")}</li>
                         <li><strong>Paid Amount:</strong> {payment.Amount:N0} VND</li>
                         <li><strong>Start Date:</strong> {reservation.StartDate:yyyy-MM-dd}</li>
                     </ul>

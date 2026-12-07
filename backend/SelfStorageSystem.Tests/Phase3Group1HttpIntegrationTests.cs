@@ -33,12 +33,13 @@ namespace SelfStorageSystem.Tests;
 public sealed class Phase3Group1WebFactory : WebApplicationFactory<Program>
 {
     private readonly string _dbName = $"Phase3G1_{Guid.NewGuid():N}";
+    public string EnvironmentName { get; set; } = "Development";
     public string SePayApiKey { get; set; } = "Test_SePay_Key_1234567890!";
     public Action<IServiceCollection>? ExtraTestServices { get; set; }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        builder.UseEnvironment("Development");
+        builder.UseEnvironment(EnvironmentName);
 
         builder.ConfigureAppConfiguration((_, config) =>
         {
@@ -381,6 +382,7 @@ public class Phase3Group1HttpIntegrationTests
         // 2. Create Reservation with IdempotencyKey + Replay
         var reqBody = new CreateReservationRequest
         {
+            GoodsCategories = new() { "household" },
             FacilityId = 1,
             UnitTypeId = 1,
             StorageUnitId = 101,
@@ -546,6 +548,7 @@ public class Phase3Group1HttpIntegrationTests
         var startDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(2);
         var resp = await client.PostAsJsonAsync("/api/v1/reservations", new CreateReservationRequest
         {
+            GoodsCategories = new() { "household" },
             FacilityId = 1,
             UnitTypeId = 1,
             StartDate = startDate,
@@ -557,5 +560,88 @@ public class Phase3Group1HttpIntegrationTests
         var rsv = (await resp.Content.ReadFromJsonAsync<ApiResponse<CreateReservationResponse>>(JsonOpts))!.Data!;
         Assert.NotNull(rsv.UnitId);
         Assert.False(string.IsNullOrWhiteSpace(rsv.UnitCode));
+    }
+
+    [Fact]
+    public async Task DevSePaySimulate_DisabledInProduction_Returns404()
+    {
+        await using var factory = new Phase3Group1WebFactory { EnvironmentName = "Production" };
+        await factory.SeedBaselineAsync();
+        var client = factory.CreateClient();
+
+        // Anonymous request in Production must still get 404 (not 401/200)
+        var anonResp = await client.PostAsync("/api/v1/dev/sepay/simulate-paid/1", null);
+        Assert.Equal(HttpStatusCode.NotFound, anonResp.StatusCode);
+
+        // Authenticated Customer request in Production must also get 404
+        var custToken = await LoginAndGetTokenAsync(client, "cust1@test.local", "Pass@123");
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", custToken);
+        var authResp = await client.PostAsync("/api/v1/dev/sepay/simulate-paid/1", null);
+        Assert.Equal(HttpStatusCode.NotFound, authResp.StatusCode);
+    }
+
+    [Fact]
+    public async Task DevSePaySimulate_InDevelopment_ConfirmsInvoiceAndIssuesCheckInQr()
+    {
+        await using var factory = new Phase3Group1WebFactory();
+        await factory.SeedBaselineAsync();
+        var client = factory.CreateClient();
+
+        var custToken = await LoginAndGetTokenAsync(client, "cust1@test.local", "Pass@123");
+        var staffToken = await LoginAndGetTokenAsync(client, "staff1@test.local", "Pass@123");
+
+        // Unauthenticated in Development -> 401
+        var anonResp = await client.PostAsync("/api/v1/dev/sepay/simulate-paid/1", null);
+        Assert.Equal(HttpStatusCode.Unauthorized, anonResp.StatusCode);
+
+        // Non-customer role -> 403
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", staffToken);
+        var staffResp = await client.PostAsync("/api/v1/dev/sepay/simulate-paid/1", null);
+        Assert.Equal(HttpStatusCode.Forbidden, staffResp.StatusCode);
+
+        // Customer creates reservation & checkout
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", custToken);
+        var createResp = await client.PostAsJsonAsync("/api/v1/reservations", new CreateReservationRequest
+        {
+            GoodsCategories = new() { "household" },
+            FacilityId = 1,
+            UnitTypeId = 1,
+            StorageUnitId = 101,
+            StartDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1),
+            DurationMonths = 1,
+            IdempotencyKey = "idem-dev-sim-001"
+        });
+        Assert.Equal(HttpStatusCode.Created, createResp.StatusCode);
+        var rsv = (await createResp.Content.ReadFromJsonAsync<ApiResponse<CreateReservationResponse>>(JsonOpts))!.Data!;
+
+        var checkoutResp = await client.PostAsJsonAsync("/api/v1/payments/checkout", new CreateCheckoutRequest
+        {
+            ReservationId = rsv.ReservationId,
+            PaymentMethod = "bank_transfer"
+        });
+        checkoutResp.EnsureSuccessStatusCode();
+        var checkout = (await checkoutResp.Content.ReadFromJsonAsync<ApiResponse<CheckoutResponse>>(JsonOpts))!.Data!;
+
+        // Simulate SePay webhook in Development
+        var simResp = await client.PostAsync($"/api/v1/dev/sepay/simulate-paid/{checkout.InvoiceId}", null);
+        simResp.EnsureSuccessStatusCode();
+        var simData = (await simResp.Content.ReadFromJsonAsync<ApiResponse<SePayWebhookResultDto>>(JsonOpts))!.Data!;
+        Assert.True(simData.Processed);
+        Assert.Equal("confirmed_full", simData.Action);
+        Assert.Equal(checkout.InvoiceId, simData.InvoiceId);
+        Assert.Equal(rsv.ReservationId, simData.ReservationId);
+
+        // Status endpoint reflects paid + confirmed + signed CheckInQrToken
+        var statusDto = (await client.GetFromJsonAsync<ApiResponse<PaymentStatusDto>>($"/api/v1/payments/{checkout.PaymentId}/status", JsonOpts))!.Data!;
+        Assert.Equal("paid", statusDto.InvoiceStatus);
+        Assert.Equal("confirmed", statusDto.ReservationStatus);
+        Assert.StartsWith("v1.", statusDto.CheckInQrToken);
+
+        // Calling again is safe & idempotent
+        var replayResp = await client.PostAsync($"/api/v1/dev/sepay/simulate-paid/{checkout.InvoiceId}", null);
+        replayResp.EnsureSuccessStatusCode();
+        var replayData = (await replayResp.Content.ReadFromJsonAsync<ApiResponse<SePayWebhookResultDto>>(JsonOpts))!.Data!;
+        Assert.True(replayData.Processed);
+        Assert.Equal("already_paid", replayData.Action);
     }
 }

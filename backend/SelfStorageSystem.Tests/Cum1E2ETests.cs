@@ -119,6 +119,7 @@ public class Cum1E2ETests : IClassFixture<WebApplicationFactory<Program>>
         var startDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1));
         var rsvResp = await client.PostAsJsonAsync("/api/v1/reservations", new CreateReservationRequest
         {
+            GoodsCategories = new() { "household" },
             FacilityId = facilityId,
             UnitTypeId = unitTypeId,
             StartDate = startDate,

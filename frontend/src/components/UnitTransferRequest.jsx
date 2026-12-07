@@ -830,7 +830,7 @@ return (
                 <div>
                   <p className="font-bold text-slate-900 dark:text-zinc-100">{selectedUnitType.name}</p>
                   <p className="text-[11px] text-slate-500 dark:text-zinc-400">
-                    {selectedUnitType.lengthM}m × {selectedUnitType.widthM}m × {selectedUnitType.heightM}m 
+                    {selectedUnitType.lengthM}m × {selectedUnitType.widthM}m × {selectedUnitType.heightM}m
                     {selectedUnitType.areaM2 ? ` • ${selectedUnitType.areaM2} m²` : ""}
                     {selectedUnitType.volumeM3 ? ` • ${selectedUnitType.volumeM3} m³` : ""}
                   </p>

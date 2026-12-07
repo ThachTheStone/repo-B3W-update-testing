@@ -124,7 +124,7 @@ export default function StaffMoveOutTab({ facilityId = "1" }) {
         <div className="flex items-center gap-2">
           <h2 className="text-sm font-bold text-slate-900">{t("staff.moveout_tab", "Trả kho")}</h2>
           <Link
-            to="/staff-inspections"
+            to="/staff/inspections"
             className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 hover:underline"
           >
             Mở trang kiểm tra đầy đủ →

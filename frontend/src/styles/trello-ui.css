@@ -1,0 +1,262 @@
+/* Trello-inspired visual layer, based on docs/trello.com-DESIGN.md.
+   Loaded after genesis-ui.css and overrides its look only: no markup, routes or behaviour.
+   Remove the import in main.jsx to go back to the Genesis look.
+   Demo: design canvas artboard "06 · Trang chủ GoBox".
+
+   Rules from the design doc:
+   - one action colour: #0065FF (hover #0747A6, pressed #0052CC)
+   - navy #172B4D for text, footer and dark bands
+   - corners 4px or 6px (pills only for chips/badges), flat surfaces, hairline borders
+   - Inter for text, Inter Tight for headings, no negative tracking */
+
+
+/* ---- Tokens ---- */
+html:not(.dark) {
+  --g5-bg: #FFFFFF;
+  --g5-surface: #FFFFFF;
+  --g5-ink: #172B4D;
+  --g5-muted: #505F79;
+  --g5-line: #DCDFE4;
+  --g5-accent: #0065FF;
+  --color-zinc-50: #F7F8F9;
+  --color-zinc-100: #F1F2F4;
+  --color-zinc-200: #DCDFE4;
+  --color-zinc-300: #B3B9C4;
+  --color-zinc-400: #8590A2;
+  --color-zinc-500: #626F86;
+  --color-zinc-600: #505F79;
+  --color-zinc-700: #44546F;
+  --color-zinc-800: #2C3E5D;
+  --color-zinc-900: #172B4D;
+  --color-zinc-950: #091E42;
+}
+html.dark {
+  --g5-bg: #080D16;
+  --g5-surface: #171C24;
+  --g5-ink: #F5F9FF;
+  --g5-muted: #9B9FA6;
+  --g5-line: #30343B;
+  --g5-accent: #579DFF;
+}
+:root {
+  --ds-primary: #0065FF;
+  --ds-primary-hover: #0747A6;
+  --ds-primary-active: #0052CC;
+  --ds-primary-soft: #DEEBFF;
+  --ds-navy: #172B4D;
+  --ds-list: #F1F2F4;
+  --ds-focus: #388BFF;
+  --font-display: "Inter Tight", "Inter", sans-serif;
+  --color-blue-50: #E9F2FF; --color-blue-100: #DEEBFF; --color-blue-200: #CCE0FF; --color-blue-300: #85B8FF;
+  --color-blue-400: #579DFF; --color-blue-500: #388BFF; --color-blue-600: #0065FF; --color-blue-700: #0052CC;
+  --color-blue-800: #0747A6; --color-blue-900: #172B4D; --color-blue-950: #091E42;
+  --color-indigo-500: #388BFF; --color-indigo-600: #0065FF; --color-indigo-700: #0052CC;
+}
+
+/* ---- Type ---- */
+body { font-family: "Inter", -apple-system, "Segoe UI", Roboto, Arial, sans-serif; }
+h1, h2, h3, .g5-logo-text, .g5-wordmark { font-family: var(--font-display); }
+main h1, main h2, .g5-intro h1, .g5-section-heading h2, .g5-about-copy h2,
+.g5-storage-ideas-heading h2, .g5-service-copy h2, .g5-logo-text { letter-spacing: 0 !important; }
+main h1 { font-weight: 500 !important; }
+#sizes > .g5-section-heading h2 { font-family: var(--font-display); }
+.admin-shell { font-family: "Inter", sans-serif; }
+
+/* ---- Page ---- */
+.g5-page-background { background: var(--g5-bg); }
+.dark .g5-page-background { background: var(--g5-bg); }
+.g5-home { background: var(--g5-bg); }
+
+/* ---- Header ---- */
+header.g5-header,
+html.dark header.g5-header {
+  box-shadow: 0 1px 0 rgb(9 30 66 / .08);
+}
+.g5-header nav { gap: 4px; }
+.g5-header nav a, .g5-header nav button {
+  border-bottom: 0 !important;
+  border-radius: 6px !important;
+  padding: .5rem .75rem;
+  font-size: 14px;
+  font-weight: 500;
+}
+.g5-header nav a:hover { background: var(--ds-list) !important; color: var(--ds-primary) !important; }
+.g5-header nav button,
+.g5-header nav [aria-current="page"] {
+  background: var(--ds-primary-soft) !important;
+  color: var(--ds-primary-active) !important;
+}
+html.dark .g5-header nav a:hover { background: #22272E !important; color: #85B8FF !important; }
+html.dark .g5-header nav button { background: #1C2B41 !important; color: #85B8FF !important; }
+.g5-header a[href$="/login"], .g5-header a[href$="/register"] { border-radius: 6px !important; padding: .6rem 1rem; font-size: 14px; font-weight: 500; }
+.g5-header a[href$="/register"] { background: var(--ds-primary) !important; color: #fff !important; box-shadow: none; }
+.g5-header a[href$="/register"]:hover { background: var(--ds-primary-hover) !important; }
+.g5-header a[href$="/login"]:not(.booking-cta):hover { background: var(--ds-list) !important; }
+.g5-header a.booking-cta { background: var(--ds-primary); color: #fff; }
+.g5-header a.booking-cta:hover { background: var(--ds-primary-hover) !important; }
+.g5-mark-box { fill: var(--ds-primary); }
+.g5-logo-text small { color: var(--g5-muted); }
+
+/* ---- Footer: full-width navy band ---- */
+footer.ds-footer, html.dark footer.ds-footer {
+  background: var(--ds-navy) !important;
+  color: #fff !important;
+  border-color: transparent !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+}
+html.dark footer.ds-footer { background: #101722 !important; }
+
+/* ---- Buttons ---- */
+button.bg-zinc-900, a.bg-zinc-900 { border-radius: 6px; }
+html:not(.dark) main button.bg-zinc-900:not(:disabled) {
+  background: var(--ds-primary);
+  transition: background-color .15s ease;
+}
+html:not(.dark) main button.bg-zinc-900:not(:disabled):hover { filter: none; background: var(--ds-primary-hover); }
+html:not(.dark) main button.bg-zinc-900:not(:disabled):active { background: var(--ds-primary-active); }
+
+.g5-cta,
+.g5-intro .g5-cta,
+.g5-scene .g5-cta {
+  border: 1px solid var(--ds-primary);
+  border-radius: 6px;
+  padding: .75rem 1.25rem;
+  font-weight: 500;
+  color: #fff;
+  background: var(--ds-primary);
+}
+.g5-cta:hover, .g5-scene .g5-cta:hover, .g5-intro .g5-cta:hover { filter: none; background: var(--ds-primary-hover); border-color: var(--ds-primary-hover); color: #fff; }
+.g5-cta:active { background: var(--ds-primary-active); }
+.g5-cta-light,
+.g5-scene .g5-cta-light {
+  color: var(--ds-primary-active);
+  background: #fff;
+  border-color: var(--ds-primary);
+}
+.g5-scene .g5-cta-light:hover { color: #fff; }
+.dark .g5-scene .g5-cta, .dark .g5-intro .g5-cta, .dark .g5-feature-info .g5-cta { color: #fff; background: #0065FF; border-color: #0065FF; }
+.dark .g5-scene .g5-cta-light { color: #fff; background: transparent; border-color: #fff; }
+
+/* Focus ring from the design doc */
+:where(button, a, input, select, textarea, summary):focus-visible,
+.g5-service-card:focus-visible,
+.g5-network button:focus-visible, .g5-network a:focus-visible,
+.g5-feature-info .g5-cta:focus-visible, .g5-thumbs button:focus-visible {
+  outline: 2px solid var(--ds-focus);
+  outline-offset: 2px;
+}
+
+/* ---- Corners: 6px everywhere the Genesis layer used 16–40px ---- */
+main .rounded-2xl,
+main .rounded-3xl,
+.g5-home main > .rounded-2xl,
+.g5-home .space-y-4 > .rounded-2xl,
+.g5-feature-photo,
+.g5-facilities article,
+.g5-sizes article,
+.g5-service-card,
+.g5-service-dialog,
+.g5-network-location,
+.g5-network-map,
+.g5-network-amenities,
+.g5-network-map iframe,
+.g5-network-map-empty,
+.g5-storage-marquee,
+.g5-storage-item,
+.admin-shell .reference-card, .admin-shell .admin-panel, .admin-shell .admin-metric {
+  border-radius: 6px !important;
+}
+.g5-about-visual img { border-radius: 6px; box-shadow: none; }
+.g5-thumbs button { border-radius: 6px; }
+.g5-network-directions { border-radius: 6px; background: var(--ds-primary); color: #fff; }
+.g5-network-directions:hover { background: var(--ds-primary-hover); }
+.g5-network-controls button { border-radius: 4px; }
+.g5-home main > .rounded-2xl input,
+.g5-home main > .rounded-2xl button[aria-haspopup="listbox"] { border-radius: 6px; }
+.g5-home main > .rounded-2xl { backdrop-filter: none; box-shadow: none; background: var(--g5-surface) !important; border-color: var(--g5-line) !important; }
+.g5-home .space-y-4 > .rounded-2xl { box-shadow: none; }
+
+/* ---- Hero scene: GoBox art kept, recoloured to the navy/blue palette ---- */
+.g5-scene::before {
+  background: radial-gradient(circle at 80% 24%, #fff 0 3.2%, rgb(255 255 255 / .55) 3.6%, transparent 22%),
+    linear-gradient(180deg, #85B8FF, #CCE0FF 48%, #E9F2FF 80%, #FFFFFF);
+}
+.g5-wordmark { color: var(--ds-navy); font-weight: 700; }
+
+/* ---- Intro ---- */
+.g5-eyebrow, .g5-intro .g5-eyebrow { color: var(--ds-primary-active); font-weight: 500; letter-spacing: 0; text-transform: uppercase; font-size: 12px; }
+.dark .g5-eyebrow, .dark .g5-intro .g5-eyebrow { color: #85B8FF; }
+.g5-intro .g5-eyebrow::before { border-radius: 2px; background: var(--ds-primary); }
+.g5-intro h1 { font-weight: 500 !important; }
+.g5-intro h1 span { color: var(--ds-primary); }
+.dark .g5-intro h1 span { color: #579DFF; }
+.g5-intro .g5-chips li { border-radius: 4px; border-color: var(--g5-line); background: var(--ds-list); }
+.dark .g5-intro .g5-chips li { background: #22272E; }
+
+/* ---- Section headings ---- */
+.g5-section-title { font-weight: 500 !important; }
+.g5-section-title::after { width: 48px; height: 4px; border-radius: 2px; background: var(--ds-primary); margin-top: 16px; }
+#sizes > .g5-section-heading h2, .g5-network > .g5-section-heading h2, .g5-about-copy h2 { text-transform: none; font-weight: 500; }
+.g5-section-heading > p:last-child:not(.g5-eyebrow) { color: var(--g5-muted); }
+
+/* ---- Service cards ---- */
+.g5-service-card { border-color: var(--g5-line); transition: transform .2s ease; }
+.g5-service-card:hover { transform: translateY(-5px); }
+.g5-service-card:hover img, .g5-service-card:focus-visible img { transform: none; }
+.g5-service-caption { background: linear-gradient(transparent, rgb(9 30 66 / .9) 65%); }
+.g5-service-card-title { font-weight: 500; }
+.g5-service-spec dd { color: var(--ds-primary); }
+.g5-service-close { border-radius: 6px; }
+
+/* ---- Locations ---- */
+.g5-network-tabs button, .g5-network-controls button { font-weight: 500; }
+.g5-network-tabs button[aria-pressed="true"], .g5-network-controls button[aria-pressed="true"] { background: var(--ds-navy); color: #fff; border-color: var(--ds-navy); }
+.dark .g5-network-tabs button[aria-pressed="true"], .dark .g5-network-controls button[aria-pressed="true"] { background: #fff; color: var(--ds-navy); }
+.g5-network-location { border-color: var(--g5-line); }
+.g5-network-location[aria-pressed="true"] { border-color: var(--ds-primary); box-shadow: inset 0 0 0 1px var(--ds-primary); }
+.g5-network-location > .material-symbols-outlined, .g5-facilities .material-symbols-outlined, .g5-network-map-empty > span { color: var(--ds-primary); }
+.g5-network-check { border-color: #85B8FF; background: var(--ds-primary-soft); color: var(--ds-primary-active); }
+
+/* ---- Featured unit and thumbnails ---- */
+.g5-thumbs button:hover { border-color: #85B8FF; }
+.g5-thumbs button[aria-pressed="true"] { border-color: var(--ds-primary); background: color-mix(in srgb, var(--ds-primary-soft) 60%, var(--g5-surface)); }
+.g5-feature-photo span { border-radius: 4px; background: rgb(9 30 66 / .8); }
+
+/* ---- FAQ ---- */
+.g5-faq-toggle { border-radius: 4px; color: var(--ds-primary); }
+.g5-faq-answer a { color: var(--ds-primary-active); }
+.dark .g5-faq-answer a { color: #85B8FF; }
+
+/* ---- Hardcoded colour remaps from the Genesis layer ---- */
+html:not(.dark) :is(.text-\[\#0b1c30\], .text-\[\#0f172a\], .text-\[\#122033\], .text-\[\#14121b\], .text-\[\#25232c\]) { color: #172B4D; }
+html:not(.dark) :is(.text-\[\#0a3d91\], .text-\[\#3538cd\]) { color: #0052CC; }
+:is(.bg-\[\#0b1c30\], .bg-\[\#111e35\]) { background-color: #172B4D; }
+.bg-\[\#154ec1\] { background-color: #0065FF; }
+html .bg-\[\#0b1c30\] .text-zinc-900 { color: #CCE0FF; }
+
+/* ---- Management area ---- */
+html:not(.dark) .admin-shell { background: #F7F8F9; }
+
+/* FAQ column lines up with the section heading */
+.g5-faq-section .g5-faq { margin-left: 0; margin-top: 24px; }
+
+/* ---- Home hero: navy diagonal panel over the warehouse photo, blue stripe on the cut ---- */
+.ds-hero { position: relative; overflow: hidden; min-height: 600px; background: #172B4D; }
+.ds-hero-photo { position: absolute; top: 0; bottom: 0; left: 44%; width: 56%; height: 100%; object-fit: cover; object-position: 20% 50%; }
+.ds-hero-panel { position: absolute; inset: 0; background: #172B4D; clip-path: polygon(0 0, 64% 0, 48% 100%, 0 100%); }
+.ds-hero-stripe { position: absolute; inset: 0; background: #0065FF; clip-path: polygon(64% 0, 66% 0, 50% 100%, 48% 100%); }
+.ds-hero-inner { position: relative; display: flex; align-items: center; box-sizing: border-box; max-width: 1140px; min-height: 600px; margin: 0 auto; padding: 96px 16px; }
+html.dark .ds-hero-panel { background: #101722; }
+@media (max-width: 860px) {
+  .ds-hero-photo { left: 0; width: 100%; object-position: 30% 50%; }
+  .ds-hero-panel { clip-path: none; background: rgb(23 43 77 / .88); }
+  html.dark .ds-hero-panel { background: rgb(16 23 34 / .9); }
+  .ds-hero-stripe { display: none; }
+  .ds-hero-inner { padding: 64px 16px; }
+}
+
+
+/* Brand mark on the navy footer: white "G", blue box */
+.ds-footer .g5-mark { color: #FFFFFF; }
+.ds-footer .g5-mark-box { fill: #0065FF; }

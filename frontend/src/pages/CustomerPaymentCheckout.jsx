@@ -9,7 +9,7 @@ import { formatVnd } from "../lib/utils";
 import { CHECKOUT_STATUS } from "../constants/paymentConstants";
 
 function CustomerPaymentCheckout() {
-  const { t, formatCurrency } = useLanguage();
+  const { t, lang, formatCurrency } = useLanguage();
   const {
     checkout,
     reservation,
@@ -92,14 +92,14 @@ function CustomerPaymentCheckout() {
             <p className="mt-2 text-[13px] text-[#58657a]">{error}</p>
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               <button
-                onClick={() => navigate("/home")}
+                onClick={() => navigate("/customer/dashboard")}
                 className="inline-flex items-center gap-2 rounded-[12px] bg-zinc-900 text-white px-5 py-2.5 text-[13px] font-bold text-white shadow-sm transition hover:bg-[#154ec1]"
               >
-                <span className="material-symbols-outlined text-[18px]">search</span>
-                {t("home.available_units", "Available Units")}
+                <span className="material-symbols-outlined text-[18px]">home</span>
+                {lang === "en" ? "Back to home" : "Về lại trang chủ"}
               </button>
               <button
-                onClick={() => navigate("/billing")}
+                onClick={() => navigate("/customer/billing")}
                 className="inline-flex items-center gap-2 rounded-[12px] border border-[#dfe7f5] bg-white px-5 py-2.5 text-[13px] font-semibold text-[#3a475a] transition hover:bg-[#f8faff]"
               >
                 {t("nav.billing", "Invoices")}
@@ -182,7 +182,7 @@ function CustomerPaymentCheckout() {
                 <div className="mt-6 flex flex-wrap justify-center gap-3">
                   {hasReservationTarget && !isChargeInvoice && !isPenaltyInvoice && (
                     <button
-                      onClick={() => navigate(`/reservations/${rsvTargetId}`)}
+                      onClick={() => navigate(`/customer/reservations/${rsvTargetId}`)}
                       className="inline-flex items-center gap-2 rounded-[12px] bg-[#0e7b4c] px-5 py-2.5 text-[13px] font-bold text-white shadow-sm transition hover:bg-[#0b633d]"
                     >
                       <span className="material-symbols-outlined text-[18px]">qr_code_2</span>
@@ -191,7 +191,7 @@ function CustomerPaymentCheckout() {
                   )}
                   {(isChargeInvoice || isPenaltyInvoice) && (
                     <button
-                      onClick={() => navigate("/billing")}
+                      onClick={() => navigate("/customer/billing")}
                       className="inline-flex items-center gap-2 rounded-[12px] bg-[#0e7b4c] px-5 py-2.5 text-[13px] font-bold text-white shadow-sm transition hover:bg-[#0b633d]"
                     >
                       <span className="material-symbols-outlined text-[18px]">receipt_long</span>
@@ -200,7 +200,7 @@ function CustomerPaymentCheckout() {
                   )}
                   {isChargeInvoice && (
                     <button
-                      onClick={() => navigate("/support")}
+                      onClick={() => navigate("/customer/support")}
                       className="inline-flex items-center gap-2 rounded-[12px] bg-[#0b1c30] px-5 py-2.5 text-[13px] font-bold text-white shadow-sm transition hover:bg-[#182d49]"
                     >
                       <span className="material-symbols-outlined text-[18px]">support_agent</span>
@@ -209,7 +209,7 @@ function CustomerPaymentCheckout() {
                   )}
                   {!isChargeInvoice && (
                     <button
-                      onClick={() => navigate("/my-units")}
+                      onClick={() => navigate("/customer/my-units")}
                       className="inline-flex items-center gap-2 rounded-[12px] bg-[#0b1c30] px-5 py-2.5 text-[13px] font-bold text-white shadow-sm transition hover:bg-[#182d49]"
                     >
                       <span className="material-symbols-outlined text-[18px]">warehouse</span>
@@ -218,7 +218,7 @@ function CustomerPaymentCheckout() {
                   )}
                   {!isChargeInvoice && !isPenaltyInvoice && (
                     <button
-                      onClick={() => navigate("/access-control")}
+                      onClick={() => navigate("/customer/access-control")}
                       className="inline-flex items-center gap-2 rounded-[12px] bg-zinc-900 px-5 py-2.5 text-[13px] font-bold text-white shadow-sm transition hover:bg-[#154ec1]"
                     >
                       <span className="material-symbols-outlined text-[18px]">key</span>
@@ -252,11 +252,11 @@ function CustomerPaymentCheckout() {
             </h1>
             <div className="mt-6">
               <button
-                onClick={() => navigate("/home")}
+                onClick={() => navigate("/customer/dashboard")}
                 className="inline-flex items-center gap-2 rounded-[12px] bg-zinc-900 text-white px-6 py-3 text-[14px] font-bold text-white shadow-sm transition hover:bg-[#154ec1]"
               >
-                <span className="material-symbols-outlined text-[20px]">refresh</span>
-                {t("my_units.rent_btn", "Rent Unit")}
+                <span className="material-symbols-outlined text-[20px]">home</span>
+                {lang === "en" ? "Back to home" : "Về lại trang chủ"}
               </button>
             </div>
           </div>
@@ -270,11 +270,11 @@ function CustomerPaymentCheckout() {
             </h1>
             <div className="mt-6 flex justify-center gap-3">
               <button
-                onClick={() => navigate("/home")}
+                onClick={() => navigate("/customer/dashboard")}
                 className="inline-flex items-center gap-2 rounded-[12px] bg-zinc-900 text-white px-6 py-3 text-[14px] font-bold text-white shadow-sm transition hover:bg-[#154ec1]"
               >
-                <span className="material-symbols-outlined text-[20px]">search</span>
-                {t("my_units.rent_btn", "Rent Unit")}
+                <span className="material-symbols-outlined text-[20px]">home</span>
+                {lang === "en" ? "Back to home" : "Về lại trang chủ"}
               </button>
             </div>
           </div>

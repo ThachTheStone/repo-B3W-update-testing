@@ -1,21 +1,16 @@
+import { BrandMark } from "./BrandLogo";
 import { useState, useRef, useEffect } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { Menu, ChevronDown, Box, Boxes, Users, History, CircleDollarSign } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Menu, ChevronDown } from "lucide-react";
 import { useLanguage } from "../context/LanguageContext";
 import LanguageSwitcher from "./LanguageSwitcher";
 import ThemeSwitcher from "./ThemeSwitcher";
+import { siteUrl } from "../config/portals";
 
-const adminNavigation = {
-  "admin-overview": ["Dashboard", Box],
-  "admin-facilities": ["Facilities", Boxes],
-  "admin-users": ["Users & Roles", Users],
-  "admin-audit-log": ["Audit & Logs", History],
-  "admin-pricing": ["Pricing", CircleDollarSign],
-};
+
 
 export default function AdminTopbar({
-  profile, pageTitle, navGroups = [], activeId, onToggleMobileSidebar, logout }) {
-  const navigate = useNavigate();
+  profile, pageTitle, onToggleMobileSidebar, logout }) {
   const { t, formatDate } = useLanguage();
   const [profileOpen, setProfileOpen] = useState(false);
   const dropdownRef = useRef(null);
@@ -56,9 +51,9 @@ export default function AdminTopbar({
           <Menu size={21} />
         </button>
         {profile?.isAdmin ? (
-          <Link to="/admin-overview" className="reference-brand">
-            <Box size={24} strokeWidth={2.2} />
-            <span>G1<span className="reference-brand-detail">SelfStorage</span></span>
+          <Link to="/admin/dashboard" className="reference-brand">
+            <BrandMark />
+            <span>GoBox</span>
           </Link>
         ) : (
           <div className="flex min-w-0 items-center">
@@ -69,20 +64,7 @@ export default function AdminTopbar({
         )}
       </div>
 
-      {profile?.isAdmin && (
-        <nav className="reference-nav" aria-label="Admin navigation">
-          {navGroups.flatMap((group) => group.items).map((item) => {
-            const [fallbackLabel, Icon] = adminNavigation[item.id] || [item.label, Box];
-            const label = item.label || fallbackLabel;
-            return (
-              <Link key={item.id} to={item.to} aria-current={activeId === item.id ? "page" : undefined}>
-                <Icon size={19} strokeWidth={1.5} />
-                <span>{label}</span>
-              </Link>
-            );
-          })}
-        </nav>
-      )}
+      {profile?.isAdmin && <span className="admin-current-task">{pageTitle}</span>}
 
       <div className="flex shrink-0 items-center gap-2 sm:gap-3">
         {!profile?.isAdmin && (
@@ -130,7 +112,7 @@ export default function AdminTopbar({
                 <span className="block truncate text-[11px] text-slate-500">{profile?.email}</span>
               </div>
               <Link
-                to="/profile"
+                to="/account/profile"
                 onClick={() => setProfileOpen(false)}
                 className="flex items-center gap-2 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition border-b border-slate-100"
               >
@@ -141,7 +123,8 @@ export default function AdminTopbar({
                 type="button"
                 onClick={() => {
                   logout?.();
-                  navigate("/login");
+                  // Signed out: back to the public home page.
+                  window.location.assign(siteUrl("/home"));
                 }}
               >
                 {t("nav.sign_out", "Sign out")}

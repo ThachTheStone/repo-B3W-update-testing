@@ -7,8 +7,16 @@ public class CreateReservationRequest
     [Required(ErrorMessage = "Facility ID (facilityId) is required.")]
     public long FacilityId { get; set; }
 
+    public List<string> GoodsCategories { get; set; } = new();
+
+    [MaxLength(1000)]
+    public string? GoodsDescription { get; set; }
+
     [Required(ErrorMessage = "Unit Type ID (unitTypeId) is required.")]
     public long UnitTypeId { get; set; }
+
+    [Range(0, double.MaxValue)]
+    public decimal? ExpectedFirstPaymentAmount { get; set; }
 
     /// <summary>
     /// Specific storage unit ID selected from interactive map (optional).

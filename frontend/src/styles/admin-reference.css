@@ -2,15 +2,15 @@
   ===================================================================================
   ADMIN DESIGN SYSTEM - MODERN SLATE & BLUE THEME (SYNCED WITH FACILITY MANAGER)
   - Surface: Crisp White cards (#FFFFFF) on Cool Slate (#F8FAFC)
-  - Text: Dark Slate (#0F172A)
-  - Primary Accent: Royal Blue (#2563EB / #1D4ED8)
+  - Text: Dark Slate (#1b3554)
+  - Primary Accent: Royal Blue (#3f6593 / #1b3554)
   - Border Radius: Strict 8px (buttons/inputs) - 12px (cards/containers)
   ===================================================================================
 */
 
 .admin-reference {
   background: #ffffff;
-  color: #0f172a;
+  color: #1b3554;
   min-height: 100vh;
 }
 
@@ -49,10 +49,10 @@
   font-size: 19px;
   font-weight: 700;
   letter-spacing: -0.5px;
-  color: #0f172a;
+  color: #1b3554;
 }
 .reference-brand svg {
-  color: #2563eb;
+  color: #3f6593;
 }
 
 .reference-nav {
@@ -77,7 +77,7 @@
 }
 
 .reference-nav a:hover {
-  color: #0f172a;
+  color: #1b3554;
 }
 
 .reference-nav a::after {
@@ -92,11 +92,11 @@
 }
 
 .reference-nav a[aria-current="page"]::after {
-  background: #2563eb;
+  background: #3f6593;
 }
 
 .reference-nav a[aria-current="page"] {
-  color: #2563eb;
+  color: #3f6593;
   font-weight: 600;
 }
 
@@ -105,10 +105,10 @@
 }
 
 .admin-reference .admin-avatar {
-  border: 1px solid #dbeafe;
+  border: 1px solid #c0e6fd;
   border-radius: 8px;
-  color: #1d4ed8;
-  background: #eff6ff;
+  color: #1b3554;
+  background: #eaf4fc;
   font-weight: 700;
 }
 
@@ -120,7 +120,7 @@
   font-weight: 600;
   max-width: 140px;
   font-size: 12px;
-  color: #0f172a;
+  color: #1b3554;
 }
 
 .admin-reference .admin-profile-trigger small {
@@ -137,7 +137,7 @@
 }
 
 .admin-reference :is(a, button, input, select):focus-visible {
-  outline: 2px solid #2563eb;
+  outline: 2px solid #3f6593;
   outline-offset: 2px;
 }
 
@@ -155,7 +155,7 @@
   font-size: 22px;
   font-weight: 700;
   letter-spacing: -0.5px;
-  color: #0f172a;
+  color: #1b3554;
 }
 
 .reference-toolbar-actions {
@@ -182,7 +182,7 @@
   background: transparent;
   outline: none;
   border: none;
-  color: #0f172a;
+  color: #1b3554;
 }
 
 .reference-outline-button {
@@ -204,7 +204,7 @@
 .reference-outline-button:hover:not(:disabled) {
   background: #ffffff;
   border-color: #94a3b8;
-  color: #0f172a;
+  color: #1b3554;
 }
 
 .reference-refresh {
@@ -221,7 +221,7 @@
 
 .reference-refresh:hover:not(:disabled) {
   background: #f1f5f9;
-  color: #0f172a;
+  color: #1b3554;
 }
 
 /* Dashboard Grids & Cards */
@@ -275,7 +275,7 @@
   line-height: 1.15;
   font-weight: 700;
   letter-spacing: -1px;
-  color: #0f172a;
+  color: #1b3554;
 }
 
 .reference-summary-icon {
@@ -287,9 +287,9 @@
   width: 44px;
   height: 44px;
   border-radius: 10px;
-  background: #eff6ff;
-  color: #2563eb;
-  border: 1px solid #dbeafe;
+  background: #eaf4fc;
+  color: #3f6593;
+  border: 1px solid #c0e6fd;
 }
 
 .reference-muted {
@@ -329,11 +329,11 @@
   border-top: 1px solid #f1f5f9;
   font-size: 12px;
   font-weight: 600;
-  color: #2563eb;
+  color: #3f6593;
 }
 
 .reference-card-link:hover {
-  color: #1d4ed8;
+  color: #1b3554;
 }
 
 .reference-card-link span {
@@ -351,7 +351,7 @@
   font-size: 15px;
   font-weight: 700;
   letter-spacing: -0.3px;
-  color: #0f172a;
+  color: #1b3554;
 }
 
 .reference-revenue, .reference-occupancy {
@@ -364,9 +364,9 @@
   width: 38px;
   height: 38px;
   border-radius: 8px;
-  background: #eff6ff;
-  color: #2563eb;
-  border: 1px solid #dbeafe;
+  background: #eaf4fc;
+  color: #3f6593;
+  border: 1px solid #c0e6fd;
   flex-shrink: 0;
 }
 
@@ -376,7 +376,7 @@
   font-weight: 700;
   letter-spacing: -1px;
   line-height: 1.25;
-  color: #0f172a;
+  color: #1b3554;
   margin-top: 6px;
 }
 
@@ -412,7 +412,7 @@
 }
 
 .reference-solid-key {
-  background: #2563eb;
+  background: #3f6593;
 }
 
 .reference-stripe-key {
@@ -470,7 +470,7 @@
 }
 
 .reference-vertical-bar.solid {
-  background: #2563eb;
+  background: #3f6593;
 }
 
 .reference-vertical-bar.striped {
@@ -513,7 +513,7 @@
 }
 
 .reference-revenue-foot strong {
-  color: #0f172a;
+  color: #1b3554;
   font-weight: 700;
 }
 
@@ -557,7 +557,7 @@
   font-size: 24px;
   font-weight: 700;
   letter-spacing: -0.5px;
-  color: #0f172a;
+  color: #1b3554;
 }
 
 .reference-ring-legend {
@@ -583,7 +583,7 @@
 }
 
 .reference-ring-legend strong {
-  color: #0f172a;
+  color: #1b3554;
   font-size: 11px;
   font-weight: 600;
 }
@@ -599,7 +599,7 @@
   display: block;
   font-size: 22px;
   font-weight: 700;
-  color: #0f172a;
+  color: #1b3554;
   margin-top: 2px;
 }
 
@@ -656,7 +656,7 @@
 
 .reference-table td strong {
   font-weight: 600;
-  color: #0f172a;
+  color: #1b3554;
 }
 
 .reference-table tbody tr:hover {
@@ -683,9 +683,9 @@
   width: 32px;
   height: 32px;
   border-radius: 8px;
-  color: #2563eb;
-  background: #eff6ff;
-  border: 1px solid #dbeafe;
+  color: #3f6593;
+  background: #eaf4fc;
+  border: 1px solid #c0e6fd;
 }
 
 /* Status Badges */
@@ -763,17 +763,17 @@
   padding: 7px 14px;
   font-size: 12px;
   font-weight: 600;
-  background: #2563eb;
+  background: #3f6593;
   color: #ffffff;
-  border: 1px solid #2563eb;
+  border: 1px solid #3f6593;
   cursor: pointer;
   box-shadow: 0 1px 2px 0 rgba(37, 99, 235, 0.2);
   transition: all 0.15s ease;
 }
 
 .reference-button-primary:hover:not(:disabled) {
-  background: #1d4ed8;
-  border-color: #1d4ed8;
+  background: #1b3554;
+  border-color: #1b3554;
 }
 
 .reference-button-primary:disabled {
@@ -802,7 +802,7 @@
 .reference-button-secondary:hover:not(:disabled) {
   background: #ffffff;
   border-color: #94a3b8;
-  color: #0f172a;
+  color: #1b3554;
 }
 
 .reference-button-secondary:disabled {
@@ -838,14 +838,14 @@
   border-radius: 8px;
   padding: 7px 12px;
   font-size: 12px;
-  color: #0f172a;
+  color: #1b3554;
   box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.02);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .reference-input:focus, .reference-select:focus {
   outline: none;
-  border-color: #2563eb;
+  border-color: #3f6593;
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
 }
 
@@ -873,9 +873,9 @@
 }
 
 .reference-badge.blue {
-  background: #eff6ff;
-  color: #1d4ed8;
-  border: 1px solid #bfdbfe;
+  background: #eaf4fc;
+  color: #1b3554;
+  border: 1px solid #80aad3;
 }
 
 .reference-badge.red {
@@ -949,15 +949,15 @@
    ========================================================================= */
 .dark .admin-shell,
 .dark .admin-reference {
-  background: #09090b !important;
-  color: #f4f4f5 !important;
+  background: #000f22 !important;
+  color: #eef7ff !important;
 }
 
 .dark .admin-desktop-sidebar,
 .dark .admin-sidebar {
-  background: #09090b !important;
-  border-right: 1px solid #27272a !important;
-  color: #a1a1aa !important;
+  background: #000f22 !important;
+  border-right: 1px solid #1b3554 !important;
+  color: #a9c6e4 !important;
 }
 
 .dark .admin-brand,
@@ -967,9 +967,9 @@
 
 .dark .admin-topbar,
 .dark .admin-reference .admin-topbar {
-  background: #09090b !important;
-  border-bottom: 1px solid #27272a !important;
-  color: #f4f4f5 !important;
+  background: #000f22 !important;
+  border-bottom: 1px solid #1b3554 !important;
+  color: #eef7ff !important;
 }
 
 .dark .admin-topbar h1,
@@ -979,18 +979,18 @@
 }
 
 .dark .admin-profile-trigger {
-  border-color: #27272a !important;
-  background: #18181b !important;
-  color: #f4f4f5 !important;
+  border-color: #1b3554 !important;
+  background: #0b1f3a !important;
+  color: #eef7ff !important;
 }
 
 .dark .admin-profile-trigger strong {
-  color: #f4f4f5 !important;
+  color: #eef7ff !important;
 }
 
 .dark .admin-profile-menu {
-  background: #18181b !important;
-  border: 1px solid #27272a !important;
+  background: #0b1f3a !important;
+  border: 1px solid #1b3554 !important;
   box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.6) !important;
 }
 
@@ -999,7 +999,7 @@
 }
 
 .dark .admin-profile-menu span {
-  color: #a1a1aa !important;
+  color: #a9c6e4 !important;
 }
 
 .dark .admin-profile-menu button {
@@ -1007,7 +1007,7 @@
 }
 
 .dark .admin-profile-menu button:hover {
-  background: #27272a !important;
+  background: #1b3554 !important;
 }
 
 .dark .reference-card,
@@ -1018,9 +1018,9 @@
 .dark .reference-table-card,
 .dark .reference-occupancy,
 .dark .reference-card-link {
-  background: #121215 !important;
-  border-color: #27272a !important;
-  color: #f4f4f5 !important;
+  background: #06182e !important;
+  border-color: #1b3554 !important;
+  color: #eef7ff !important;
 }
 
 .dark .reference-card h2,
@@ -1036,15 +1036,15 @@
 .dark .admin-muted,
 .dark .reference-meta,
 .dark .reference-subhead {
-  color: #a1a1aa !important;
+  color: #a9c6e4 !important;
 }
 
 .dark .reference-search,
 .dark .admin-search,
 .dark .reference-input,
 .dark .admin-input {
-  background: #18181b !important;
-  border-color: #27272a !important;
+  background: #0b1f3a !important;
+  border-color: #1b3554 !important;
   color: #ffffff !important;
 }
 
@@ -1057,16 +1057,16 @@
 .dark .reference-refresh,
 .dark .admin-btn-secondary,
 .dark .admin-button-secondary {
-  background: #18181b !important;
-  border-color: #27272a !important;
+  background: #0b1f3a !important;
+  border-color: #1b3554 !important;
   color: #e4e4e7 !important;
 }
 
 .dark .reference-outline-button:hover:not(:disabled),
 .dark .reference-refresh:hover:not(:disabled),
 .dark .admin-btn-secondary:hover:not(:disabled) {
-  background: #27272a !important;
-  border-color: #3f3f46 !important;
+  background: #1b3554 !important;
+  border-color: #3f6593 !important;
   color: #ffffff !important;
 }
 
@@ -1074,46 +1074,46 @@
 .dark .reference-table-wrap,
 .dark .admin-table,
 .dark .reference-table {
-  background: #121215 !important;
-  border-color: #27272a !important;
-  color: #f4f4f5 !important;
+  background: #06182e !important;
+  border-color: #1b3554 !important;
+  color: #eef7ff !important;
 }
 
 .dark .admin-table th,
 .dark .reference-table th {
-  background: #18181b !important;
-  border-color: #27272a !important;
-  color: #a1a1aa !important;
+  background: #0b1f3a !important;
+  border-color: #1b3554 !important;
+  color: #a9c6e4 !important;
 }
 
 .dark .admin-table td,
 .dark .reference-table td {
-  border-color: #27272a !important;
-  color: #f4f4f5 !important;
+  border-color: #1b3554 !important;
+  color: #eef7ff !important;
 }
 
 .dark .admin-table tbody tr:hover,
 .dark .reference-table tbody tr:hover {
-  background: #18181b !important;
+  background: #0b1f3a !important;
 }
 
 .dark .reference-ring circle:first-child {
-  stroke: #27272a !important;
+  stroke: #1b3554 !important;
 }
 
 .dark .reference-pill,
 .dark .admin-pill {
-  background: #27272a !important;
-  border-color: #3f3f46 !important;
+  background: #1b3554 !important;
+  border-color: #3f6593 !important;
   color: #e4e4e7 !important;
 }
 
 .dark .reference-card-link {
-  border-top-color: #27272a !important;
+  border-top-color: #1b3554 !important;
   color: #60a5fa !important;
 }
 
 .dark .reference-card-link:hover {
-  background: #18181b !important;
+  background: #0b1f3a !important;
   color: #93c5fd !important;
 }

@@ -54,7 +54,11 @@ apiClient.interceptors.response.use(
         errorMessage = apiResponse?.title || error.message || "An unexpected error occurred.";
       }
 
-      if (status === 401) {
+      // A 401 from login/register/OTP means "wrong credentials", not "session expired":
+      // let the caller show the message instead of clearing the session and redirecting.
+      const isAuthEndpoint = /\/v1\/auth\/(login|register|verify-otp|resend-otp|google-login)/.test(error.config?.url || "");
+
+      if (status === 401 && !isAuthEndpoint) {
         // Hết phiên hoặc token không hợp lệ
         sessionStorage.removeItem(STORAGE_KEYS.ACCESS_TOKEN);
         sessionStorage.removeItem(STORAGE_KEYS.CURRENT_USER);

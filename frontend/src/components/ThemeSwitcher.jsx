@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useLanguage } from "../context/LanguageContext";
 
 export default function ThemeSwitcher({ className = "" }) {
   const [theme, setTheme] = useState(() => {
@@ -25,14 +26,19 @@ export default function ThemeSwitcher({ className = "" }) {
   };
 
   const isDark = theme === "dark";
+  const { lang } = useLanguage();
+  const vi = lang === "vi";
+  const themeLabel = isDark
+    ? (vi ? "Chuyển sang chế độ sáng" : "Switch to light mode")
+    : (vi ? "Chuyển sang chế độ tối" : "Switch to dark mode");
 
   return (
     <button
       id="theme-switcher-btn"
       type="button"
       onClick={toggleTheme}
-      aria-label={isDark ? "Switch to Light Mode" : "Switch to Night Shift Mode"}
-      title={isDark ? "Chuyển sang Chế độ Sáng" : "Chế độ Trực Đêm (Night Shift Mode)"}
+      aria-label={themeLabel}
+      title={themeLabel}
       className={`relative inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 shadow-xs transition-all hover:bg-slate-100 hover:text-slate-900 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 ${className}`}
     >
       {isDark ? (

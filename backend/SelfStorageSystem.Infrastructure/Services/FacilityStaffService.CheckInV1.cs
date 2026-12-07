@@ -94,7 +94,7 @@ public partial class FacilityStaffService
                 r.DepositSnapshot,
                 r.CreatedAt,
                 MaskIdentityNumber(r.Customer.IdentityNumber),
-                backupUnits);
+                backupUnits) { GoodsCategories = r.GoodsCategories, GoodsDescription = r.GoodsDescription };
         }).ToList();
     }
 
@@ -167,7 +167,7 @@ public partial class FacilityStaffService
                 reservation.ReservationCode,
                 reservation.StartDate,
                 reservation.EndDate,
-                reservation.Status),
+                reservation.Status) { GoodsCategories = reservation.GoodsCategories, GoodsDescription = reservation.GoodsDescription },
             Agreement: agreement == null
                 ? null
                 : new StaffAgreementSummaryDto(
