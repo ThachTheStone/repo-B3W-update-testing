@@ -37,8 +37,10 @@ async function chooseGoods(page, ...categories) {
 async function chooseMoveInToday(page) {
   // Start date = check-in date (D9). Today is always selectable and always in the visible month.
   await page.getByRole("button", { name: /^Hôm nay/ }).click();
-  // The UI still requires a time slot even though D9 removed appointment slots.
-  await page.getByLabel(/^Ca 1:/).check();
+  // D9 removed appointment slots (#51, PR #67). Older builds still require one, so pick it only if shown.
+  // The details step is already rendered here, so count() does not race the page.
+  const slot = page.getByLabel(/^Ca 1:/);
+  if (await slot.count()) await slot.check();
 }
 
 test.describe("Flow 1: khách đặt kho và thanh toán SePay", () => {
@@ -70,7 +72,7 @@ test.describe("Flow 1: khách đặt kho và thanh toán SePay", () => {
     await page.getByRole("button", { name: "Tôi đã chuyển khoản" }).click();
 
     await expect(page.getByRole("heading", { name: "Đã ghi nhận thanh toán" })).toBeVisible();
-    await expect(page.getByRole("main")).toContainText("chờ nhân viên làm thủ tục nhận kho");
+    await expect(page.getByText("chờ nhân viên làm thủ tục nhận kho", { exact: false })).toBeVisible();
 
     // Backend is the source of truth: the reservation must now be confirmed.
     const token = await page.evaluate(() => localStorage.getItem("accessToken"));
