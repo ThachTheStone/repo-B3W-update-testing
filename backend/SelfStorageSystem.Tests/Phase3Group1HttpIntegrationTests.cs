@@ -532,4 +532,30 @@ public class Phase3Group1HttpIntegrationTests
         Assert.True(cancelData.TotalRefundAmount > 0);
         Assert.Equal("cancelled", cancelData.AgreementStatus);
     }
+
+    [Fact]
+    public async Task Flow1_CreateReservationWithoutStorageUnitId_AutoSelectsAvailableUnit()
+    {
+        await using var factory = new Phase3Group1WebFactory();
+        await factory.SeedBaselineAsync();
+
+        var client = factory.CreateClient();
+        var custToken = await LoginAndGetTokenAsync(client, "cust1@test.local", "Pass@123");
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", custToken);
+
+        var startDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(2);
+        var resp = await client.PostAsJsonAsync("/api/v1/reservations", new CreateReservationRequest
+        {
+            FacilityId = 1,
+            UnitTypeId = 1,
+            StartDate = startDate,
+            DurationMonths = 1,
+            IdempotencyKey = "http-e68-autoselect-1"
+        });
+
+        Assert.Equal(HttpStatusCode.Created, resp.StatusCode);
+        var rsv = (await resp.Content.ReadFromJsonAsync<ApiResponse<CreateReservationResponse>>(JsonOpts))!.Data!;
+        Assert.NotNull(rsv.UnitId);
+        Assert.False(string.IsNullOrWhiteSpace(rsv.UnitCode));
+    }
 }
