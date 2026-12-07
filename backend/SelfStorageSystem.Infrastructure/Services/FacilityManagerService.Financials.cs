@@ -360,6 +360,8 @@ public partial class FacilityManagerService : IFacilityManagerService
             .Include(r => r.Agreement)
                 .ThenInclude(a => a!.Inspections)
                     .ThenInclude(i => i.InspectionItems)
+            .Include(r => r.Agreement)
+                .ThenInclude(a => a!.MoveOutRequest)
             .Include(r => r.RefundApproval)
             .Where(r => r.Agreement != null && r.Agreement.FacilityId == facilityId)
             .OrderByDescending(r => r.CreatedAt)
@@ -395,7 +397,7 @@ public partial class FacilityManagerService : IFacilityManagerService
                 ? r.Amount
                 : Math.Max(0m, deposit - estimatedDeductions);
 
-            var (bankName, accNumber, holder, _) = ExtractBankInfo(r.Reason);
+            var (bankName, accNumber, holder, _) = RefundBankInfo(r);
 
             return new ManagerRefundApprovalDto
 

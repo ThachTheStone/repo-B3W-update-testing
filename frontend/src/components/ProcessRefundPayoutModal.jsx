@@ -1,3 +1,4 @@
+import { refundBank, hasRefundBank, requireRefundPayout, uploadRefundProof } from "../domain/usecases/refundPayout";
 import { useLanguage } from "../context/LanguageContext";
 import { useState, useEffect } from "react";
 import {
@@ -47,13 +48,13 @@ const BANK_CODE_MAP = {
 };
 
 function resolveBankCode(bankName) {
-  if (!bankName) return "MB";
+  if (!bankName) return "";
   if (BANK_CODE_MAP[bankName]) return BANK_CODE_MAP[bankName];
   const upper = bankName.toUpperCase();
   for (const [key, code] of Object.entries(BANK_CODE_MAP)) {
-    if (upper.includes(key.toUpperCase()) || upper.includes(code)) return code;
+    if (upper === key.toUpperCase() || upper === code) return code;
   }
-  return "MB";
+  return "";
 }
 
 export default function ProcessRefundPayoutModal({
@@ -75,12 +76,12 @@ export default function ProcessRefundPayoutModal({
 
   useEffect(() => {
     if (isOpen) {
-      if (initialFile) setSelectedFile(initialFile);
-      if (initialPreviewUrl) setFilePreview(initialPreviewUrl);
-      if (initialTxRef) setTransactionRef(initialTxRef);
-      if (initialNotes) setNotes(initialNotes);
+      setSelectedFile(initialFile || null);
+      setFilePreview(initialPreviewUrl || "");
+      setTransactionRef(initialTxRef || "");
+      setNotes(initialNotes || "");
     }
-  }, [isOpen, initialFile, initialPreviewUrl, initialTxRef, initialNotes]);
+  }, [isOpen, refund?.refundId, initialFile, initialPreviewUrl, initialTxRef, initialNotes]);
   const [isUploading, setIsUploading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -88,53 +89,9 @@ export default function ProcessRefundPayoutModal({
 
   if (!isOpen || !refund) return null;
 
-  // Extract bank details with resilient fallbacks (including customer submitted bank info)
-  let savedBankInfo = null;
-  try {
-    const key = refund.agreementId || refund.agreementNo;
-    if (key) {
-      const raw = localStorage.getItem(`refund_bank_info_${key}`);
-      if (raw) savedBankInfo = JSON.parse(raw);
-    }
-  } catch {
-    savedBankInfo = null;
-  }
-
-  // Parse if reason is JSON
-  let reasonBank = null;
-  if (refund.reason && typeof refund.reason === 'string' && refund.reason.trim().startsWith('{')) {
-    try {
-      reasonBank = JSON.parse(refund.reason);
-    } catch {}
-  }
-
-  const bankName =
-    reasonBank?.bank ||
-    refund.bankName ||
-    refund.customerBankName ||
-    savedBankInfo?.bankName ||
-    "";
-  const bankCode =
-    reasonBank?.bankCode ||
-    refund.bankCode ||
-    savedBankInfo?.bankCode ||
-    (bankName ? resolveBankCode(bankName) : "") ||
-    "";
-  const accountNumber =
-    reasonBank?.acc ||
-    refund.bankAccountNumber ||
-    refund.accountNo ||
-    refund.customerAccountNumber ||
-    savedBankInfo?.accountNumber ||
-    "";
-  const accountHolder = (
-    reasonBank?.holder ||
-    refund.bankAccountHolder ||
-    refund.accountHolder ||
-    refund.customerName ||
-    savedBankInfo?.accountHolder ||
-    ""
-  ).toUpperCase();
+  const { bankName, accountNumber, accountHolder } = refundBank(refund);
+  const bankReady = hasRefundBank(refund);
+  const bankCode = resolveBankCode(bankName);
 
   const refundAmount =
     refund.recommendedRefundAmount ??
@@ -191,27 +148,12 @@ export default function ProcessRefundPayoutModal({
     setIsSubmitting(true);
 
     try {
-      let uploadedProofUrl = "";
-
-      // 1. Upload proof file if attached
-      if (selectedFile) {
-        setIsUploading(true);
-        try {
-          const uploadRes = await mediaService.upload(selectedFile);
-          uploadedProofUrl = uploadRes?.url || "";
-        } catch (uploadErr) {
-          console.warn("Media upload fallback (offline/demo mode):", uploadErr);
-          // If server upload endpoint is not available, proceed with filename note
-          uploadedProofUrl = `local://${selectedFile.name}`;
-        } finally {
-          setIsUploading(false);
-        }
-      }
-
-      const finalProofUrl = uploadedProofUrl || filePreview || "";
-
-      const ref = transactionRef.trim() || `FT${Date.now()}`;
-      const finalNote = notes.trim() || "Quản lý cơ sở xác nhận đã chuyển khoản hoàn cọc cho khách hàng.";
+      requireRefundPayout(refund, transactionRef);
+      setIsUploading(Boolean(selectedFile));
+      const finalProofUrl = await uploadRefundProof(selectedFile, file => mediaService.upload(file));
+      setIsUploading(false);
+      const ref = transactionRef.trim();
+      const finalNote = notes.trim();
 
       // 2. Submit refund payout / approval
       const payload = {
@@ -274,6 +216,7 @@ export default function ProcessRefundPayoutModal({
       setError(err?.message || "Không thể hoàn tất hoàn cọc. Vui lòng thử lại.");
     } finally {
       setIsSubmitting(false);
+      setIsUploading(false);
     }
   };
 
@@ -328,14 +271,14 @@ export default function ProcessRefundPayoutModal({
                 {/* VietQR Preview */}
                 <div className="md:col-span-5 flex flex-col items-center justify-center p-2 rounded-lg bg-white border border-slate-200/80 shadow-sm text-center">
                   <div className="relative">
-                    <img
+                    {vietQrUrl && <img
                       src={vietQrUrl}
                       alt="VietQR Chuyển khoản hoàn cọc"
                       className="h-44 w-44 object-contain rounded"
                       onError={(e) => {
                         e.currentTarget.style.display = "none";
                       }}
-                    />
+                    />}
                     <div className="hidden mt-2 text-[10px] text-slate-400 items-center justify-center gap-1">
                       <QrCode size={12} /> {t("refunds.scan_qr_payout", "Quét mã để chuyển nhanh")}
                     </div>
@@ -351,7 +294,7 @@ export default function ProcessRefundPayoutModal({
                     <span className="text-slate-500 flex items-center gap-1.5">
                       <Building2 size={13} className="text-slate-400" /> Ngân hàng:
                     </span>
-                    <span className="font-bold text-slate-800">{bankName}</span>
+                    <span className="font-bold text-slate-800">{bankName || "Khách chưa cung cấp tài khoản"}</span>
                   </div>
 
                   <div className="flex justify-between items-center py-1 border-b border-slate-100">
@@ -425,6 +368,7 @@ export default function ProcessRefundPayoutModal({
                 </label>
                 <input
                   type="text"
+                  required
                   value={transactionRef}
                   onChange={(e) => setTransactionRef(e.target.value)}
                   placeholder="VD: FT26010212345678 hoặc MB123456"
@@ -516,7 +460,7 @@ export default function ProcessRefundPayoutModal({
             </button>
             <button
               type="submit"
-              disabled={isSubmitting || isUploading}
+              disabled={!bankReady || !transactionRef.trim() || isSubmitting || isUploading}
               className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-5 py-2 text-xs font-semibold text-white hover:bg-emerald-700 transition disabled:opacity-50 shadow-sm"
             >
               {isSubmitting ? (
