@@ -1,7 +1,8 @@
 import { useSignalR } from "../context/SignalRContext";
 import { subscribePaymentRefresh } from "../domain/usecases/paymentRealtime.js";
 import { useCustomerText } from "../hooks/useCustomerText";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import QRCode from "qrcode";
 import Header from "../components/Header";
@@ -11,6 +12,64 @@ import { SEPAY_ORDER_STORAGE_KEY } from "../constants/sepayConfig";
 // QR payment page opened from the tx("Thuê ô kho") flow when the customer picks
 // tx("Thanh toán QR, MoMo Banking"). The booking summary arrives in router state.
 const HOLD_SECONDS = 15 * 60;
+
+// Payment-confirmed popup, styled like the sign-in popup (components/auth/AuthModal.jsx).
+// D13/D16: check-in has no QR, so the popup tells the customer to bring the email and an ID card.
+function PaidDialog({ code, lang, tx, onClose }) {
+  const dialogRef = useRef(null);
+  const closeRef = useRef(onClose);
+  useEffect(() => { closeRef.current = onClose; }, [onClose]);
+  const L = (vi, en) => (lang === "en" ? en : vi);
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    dialogRef.current?.querySelector("a, button")?.focus();
+    const onKey = (e) => {
+      if (e.key === "Escape") { e.preventDefault(); closeRef.current(); return; }
+      if (e.key !== "Tab" || !dialogRef.current) return;
+      const items = [...dialogRef.current.querySelectorAll("a, button")];
+      const first = items[0], last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = previousOverflow; };
+  }, []);
+  return createPortal(
+    <div className="fixed inset-0 z-[80] flex items-start justify-center overflow-y-auto bg-[rgba(9,30,66,0.54)] px-4 py-6 sm:items-center sm:py-10"
+      onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }} data-lenis-prevent>
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="paid-dialog-title"
+        className="relative w-full max-w-[460px] rounded-[6px] border border-ds-hairline bg-white p-6 text-center text-ds-ink shadow-[0_8px_16px_rgba(9,30,66,0.15)] sm:p-8 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100">
+        <button type="button" onClick={onClose} aria-label={L("Đóng", "Close")}
+          className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-[6px] text-ds-muted transition hover:bg-ds-sunken hover:text-ds-ink dark:text-zinc-400 dark:hover:bg-zinc-800">
+          <span className="material-symbols-outlined text-[22px]" aria-hidden="true">close</span>
+        </button>
+        <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#DCFFF1] text-[#216E4E] dark:bg-[#164B35] dark:text-[#7EE2B8]">
+          <span className="material-symbols-outlined text-[32px]" aria-hidden="true">check_circle</span>
+        </span>
+        <h2 id="paid-dialog-title" className="mt-4 font-display text-[24px] font-semibold">{tx("Đã ghi nhận thanh toán")}</h2>
+        <p className="mt-2 text-[15px] text-ds-muted dark:text-zinc-400">
+          {L("Đã xác nhận thanh toán cho đơn", "Payment confirmed for booking")} <strong className="text-ds-ink dark:text-zinc-100">{code}</strong>. {L("Hợp đồng đã có trong Kho của tôi, chờ nhân viên làm thủ tục nhận kho.", "Your agreement is in My Units, awaiting staff check-in.")}
+        </p>
+        <div className="mt-5 flex items-start gap-3 rounded-[6px] border-l-4 border-ds-primary bg-ds-sunken px-4 py-3 text-left dark:bg-zinc-800">
+          <span className="material-symbols-outlined text-[22px] text-ds-primary" aria-hidden="true">badge</span>
+          <div className="text-[14px]">
+            <p className="font-semibold">{L("Khi đến nhận kho", "When you come to collect your unit")}</p>
+            <p className="mt-1 text-ds-muted dark:text-zinc-400">{L(
+              "Mang theo email xác nhận đặt kho và CCCD. Nhân viên sẽ kiểm tra CCCD và bàn giao ô kho cho bạn.",
+              "Bring your booking confirmation email and your ID card. Staff will check your ID and hand over the unit."
+            )}</p>
+          </div>
+        </div>
+        <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+          <Link to="/customer/my-units" className="inline-flex h-12 flex-1 items-center justify-center rounded-[6px] border border-ds-primary bg-ds-primary px-4 text-[16px] font-semibold text-white transition hover:bg-ds-primary-hover">{tx("Kho của tôi")}</Link>
+          <Link to="/customer/dashboard" className="inline-flex h-12 flex-1 items-center justify-center rounded-[6px] border border-ds-line bg-white px-4 text-[16px] font-semibold text-ds-ink transition hover:bg-ds-sunken dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800">{tx("Về trang chủ")}</Link>
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
 
 export default function CustomerQrPayment() {
   const { tx, lang, money: localizedMoney } = useCustomerText();
@@ -25,13 +84,11 @@ export default function CustomerQrPayment() {
   const [left, setLeft] = useState(() => order?.expiresAt ? Math.max(0, Math.floor((order.expiresAt - Date.now()) / 1000)) : HOLD_SECONDS);
   const [copied, setCopied] = useState(false);
   const [paid, setPaid] = useState(false);
-  const [checkInToken, setCheckInToken] = useState("");
-  const [checkInImage, setCheckInImage] = useState("");
   const [checking, setChecking] = useState(false);
   const [statusError, setStatusError] = useState("");
   const acceptStatus = (result) => {
     const status = String(result?.paymentStatus || result?.status || "").toLowerCase();
-    if (["succeeded", "paid"].includes(status)) { setPaid(true); setCheckInToken(result?.checkInQrToken || ""); return true; }
+    if (["succeeded", "paid"].includes(status)) { setPaid(true); return true; }
     return false;
   };
   useEffect(() => {
@@ -42,11 +99,6 @@ export default function CustomerQrPayment() {
     check(); const timer = setInterval(check, 5000);
     return () => { active = false; unsubscribe(); clearInterval(timer); };
   }, [order, paid, subscribe]);
-  useEffect(() => {
-    let active = true;
-    if (checkInToken) QRCode.toDataURL(checkInToken, { width: 240, margin: 1 }).then(url => { if (active) setCheckInImage(url); }).catch(() => {});
-    return () => { active = false; };
-  }, [checkInToken]);
   const confirmPayment = async () => {
     if (checking || !order?.paymentId) return;
     setChecking(true); setStatusError("");
@@ -91,14 +143,7 @@ export default function CustomerQrPayment() {
       <p className="mt-2 text-[14px] text-[#58657a]">{tx("Vui lòng chọn ô kho và phương thức thanh toán QR trước.")}</p>
       <Link to="/customer/booking" className={`${primary} mt-5`}>{tx("Thuê ô kho")}</Link>
     </div>;
-  } else if (paid) {
-    body = <div className={card}>
-      <span className="material-symbols-outlined text-[56px] text-emerald-600" aria-hidden="true">check_circle</span>
-      <h1 className="mt-2 text-[20px] font-black text-[#0b1c30]">{tx("Đã ghi nhận thanh toán")}</h1>
-      <p className="mt-2 text-[14px] text-[#58657a]">{lang === "en" ? "Payment confirmed for booking" : "Đã xác nhận thanh toán cho đơn"} <strong>{order.code}</strong>. {lang === "en" ? "Your agreement is in My Units, awaiting staff check-in." : "Hợp đồng đã có trong Kho của tôi, chờ nhân viên làm thủ tục nhận kho."}</p>
-      {checkInImage && <div className="mt-4"><p>{lang === "en" ? "Show this QR to staff at check-in" : "Xuất trình mã QR này cho nhân viên khi nhận kho"}</p><img className="mx-auto" src={checkInImage} alt="Check-in QR" /></div>}<div className="mt-5 flex justify-center gap-3"><Link to="/customer/dashboard" className={primary}>{tx("Về trang chủ")}</Link><Link to="/customer/my-units" className={secondary}>{tx("Kho của tôi")}</Link></div>
-    </div>;
-  } else if (left <= 0) {
+  } else if (left <= 0 && !paid) {
     body = <div className={card}>
       <span className="material-symbols-outlined text-[56px] text-[#d92d20]" aria-hidden="true">timer_off</span>
       <h1 className="mt-2 text-[20px] font-black text-[#b42318]">{tx("Hết thời gian giữ chỗ")}</h1>
@@ -112,6 +157,7 @@ export default function CustomerQrPayment() {
       [tx("Kho"), order.facility], [tx("Kích thước"), order.size], [tx("Thời gian thuê"), order.duration], [tx("Ngày gửi"), order.date],
     ].filter(([, v]) => v);
     body = <>
+      {paid && <PaidDialog code={order.code} lang={lang} tx={tx} onClose={() => navigate("/customer/my-units")} />}
       <div className="mx-auto max-w-[490px] overflow-hidden rounded-[20px] border border-[#fedf89] bg-[#fffcf5] p-4 shadow-sm">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-[14px] font-bold text-[#b54708]"><span className="material-symbols-outlined animate-pulse text-[20px] text-[#f79009]" aria-hidden="true">timer</span>{tx("Hạn thanh toán:")}</div>
