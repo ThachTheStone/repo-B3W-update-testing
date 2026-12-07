@@ -61,6 +61,17 @@ function Divider({ children }) {
   );
 }
 
+// The backend sends auth errors in English with a stable errorCode (see AuthErrors.cs).
+// Show them in the language the customer picked; unknown codes fall back to the server message.
+const AUTH_ERROR_TEXT = {
+  "Auth.InvalidCredentials": ["Email hoặc mật khẩu không đúng.", "Incorrect email or password."],
+  "Auth.AccountLocked": ["Tài khoản đã bị khóa. Vui lòng liên hệ bộ phận hỗ trợ.", "Your account has been locked. Please contact support."],
+  "Auth.AccountNotActivated": ["Tài khoản chưa được kích hoạt. Vui lòng nhập mã OTP đã gửi qua email.", "Your account is not activated yet. Please enter the code sent to your email."],
+  "Auth.EmailAlreadyInUse": ["Email này đã được sử dụng. Vui lòng đăng nhập hoặc dùng email khác.", "This email is already in use. Please sign in or use another email."],
+  "Auth.IdentityNumberAlreadyInUse": ["Số CCCD này đã được đăng ký cho một tài khoản khác.", "This ID number is already registered to another account."],
+  "Auth.AccountAlreadyActivated": ["Tài khoản đã được kích hoạt. Vui lòng đăng nhập.", "Your account is already activated. Please sign in."],
+};
+
 export default function AuthModal({ mode, onModeChange, onClose, lang = "vi", next }) {
   const L = (vi, en) => (lang === "vi" ? vi : en);
   const dialogRef = useRef(null);
@@ -84,9 +95,13 @@ export default function AuthModal({ mode, onModeChange, onClose, lang = "vi", ne
   const [cooldown, setCooldown] = useState(0);
 
   // Server/network failures get a plain message; validation errors keep the server's wording.
-  const errText = (err, fallback) => (!err?.status || err.status >= 500
-    ? L("Máy chủ GoBox đang không phản hồi. Vui lòng thử lại sau ít phút.", "GoBox is not responding right now. Please try again in a few minutes.")
-    : err?.message || fallback);
+  const errText = (err, fallback) => {
+    if (!err?.status || err.status >= 500) {
+      return L("Máy chủ GoBox đang không phản hồi. Vui lòng thử lại sau ít phút.", "GoBox is not responding right now. Please try again in a few minutes.");
+    }
+    const known = AUTH_ERROR_TEXT[err?.raw?.errorCode];
+    return known ? L(known[0], known[1]) : err?.message || fallback;
+  };
 
   const switchMode = (next) => { setError(""); setInfo(""); onModeChange(next); };
 
@@ -155,7 +170,7 @@ export default function AuthModal({ mode, onModeChange, onClose, lang = "vi", ne
     } catch (err) {
       const msg = errText(err, L("Đăng nhập thất bại.", "Sign-in failed."));
       setError(msg);
-      if (/chưa (được )?kích hoạt|not activated|otp/i.test(msg)) setUnverified(true);
+      if (err?.raw?.errorCode === "Auth.AccountNotActivated" || /chưa (được )?kích hoạt|not activated|otp/i.test(msg)) setUnverified(true);
     } finally { setBusy(false); }
   };
 
