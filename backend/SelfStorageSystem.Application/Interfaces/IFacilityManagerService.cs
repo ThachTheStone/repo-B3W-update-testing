@@ -226,6 +226,28 @@ public interface IFacilityManagerService
         bool isSystemAdmin,
         CancellationToken cancellationToken = default);
 
+    Task<IReadOnlyList<ManagerCheckInReservationDto>> GetFacilityCheckInsAsync(
+        long facilityId,
+        string? status,
+        DateOnly? date,
+        long currentUserId,
+        bool isSystemAdmin,
+        CancellationToken cancellationToken = default);
+
+    Task<ManagerAssignCheckInStaffResponse> AssignCheckInStaffAsync(
+        long reservationId,
+        ManagerAssignCheckInStaffRequest request,
+        long currentUserId,
+        bool isSystemAdmin,
+        CancellationToken cancellationToken = default);
+
+    Task<ManagerAssignReservationUnitResponse> AssignReservationUnitAsync(
+        long reservationId,
+        ManagerAssignReservationUnitRequest request,
+        long currentUserId,
+        bool isSystemAdmin,
+        CancellationToken cancellationToken = default);
+
     Task<ManagerEmergencyCancelRefundResponseDto> EmergencyCancelAndRefundAgreementAsync(
         long agreementId,
         ManagerEmergencyCancelRefundRequest request,

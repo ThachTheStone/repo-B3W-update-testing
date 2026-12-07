@@ -158,6 +158,7 @@ public class Phase3Group1SkepticVerificationTests
             var verifyResp = await client.PostAsJsonAsync("/api/v1/staff/check-ins/verify-qr", new VerifyCheckInQrRequest(qrToken, 1));
             verifyResp.EnsureSuccessStatusCode();
 
+            await CheckInAssignmentTestHelper.AssignStaffAsync(factory.Services, rsv.ReservationId, "staff1@test.local");
             var confirmResp = await client.PostAsJsonAsync("/api/v1/staff/check-ins/confirm", new ConfirmCheckInRequest
             {
                 ReservationId = rsv.ReservationId,
@@ -738,10 +739,13 @@ public class Phase3Group1SqlServerEndToEndTests : IClassFixture<SqlServerCleanIn
             new VerifyCheckInQrRequest(payStatus.CheckInQrToken!, 1));
         verifyQr.EnsureSuccessStatusCode();
 
-        // Swap to unitId=1 (now available after cancel) -> confirm check-in
-        var assignResp = await staffClient.PostAsJsonAsync($"/api/v1/staff/reservations/{idemRsv1.ReservationId}/assign-unit",
-            new AssignReservationUnitRequest(1, "Swap back to A-101"));
+        // Issue #56 (D7/D13): FM swaps to unitId=1 (now available after cancel) and assigns the handover to Staff -> confirm check-in
+        var fmSwapClient = factory.CreateClient();
+        fmSwapClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", mgrToken);
+        var assignResp = await fmSwapClient.PostAsJsonAsync($"/api/v1/manager/reservations/{idemRsv1.ReservationId}/assign-unit",
+            new ManagerAssignReservationUnitRequest(1, "Swap back to A-101"));
         assignResp.EnsureSuccessStatusCode();
+        await CheckInAssignmentTestHelper.AssignStaffAsync(factory.Services, idemRsv1.ReservationId, "staff.hcm@example.test");
 
         var confirmResp = await staffClient.PostAsJsonAsync("/api/v1/staff/check-ins/confirm", new ConfirmCheckInRequest
         {
