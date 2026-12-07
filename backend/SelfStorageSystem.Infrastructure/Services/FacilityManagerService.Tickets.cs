@@ -1501,9 +1501,11 @@ public partial class FacilityManagerService : IFacilityManagerService
 
                 var bank = root.TryGetProperty("bank", out var b) ? b.GetString() : null;
 
-                var acc = root.TryGetProperty("acc", out var a) ? a.GetString() : null;
+                var acc = root.TryGetProperty("acc", out var a) ? a.GetString()
+                    : (root.TryGetProperty("account", out var a2) ? a2.GetString() : null);
 
-                var holder = root.TryGetProperty("holder", out var h) ? h.GetString() : null;
+                var holder = root.TryGetProperty("holder", out var h) ? h.GetString()
+                    : (root.TryGetProperty("name", out var h2) ? h2.GetString() : null);
 
                 var note = root.TryGetProperty("note", out var n) ? n.GetString() : null;
 
@@ -1581,6 +1583,10 @@ public partial class FacilityManagerService : IFacilityManagerService
 
             .Include(r => r.Agreement)
 
+                .ThenInclude(a => a!.MoveOutRequest)
+
+            .Include(r => r.Agreement)
+
                 .ThenInclude(a => a!.Inspections)
 
                     .ThenInclude(i => i.InspectionItems)
@@ -1636,6 +1642,14 @@ public partial class FacilityManagerService : IFacilityManagerService
 
 
             var (bankName, accNumber, holder, note) = ExtractBankInfo(r.Reason);
+            if (string.IsNullOrWhiteSpace(accNumber) && agreement?.MoveOutRequest != null)
+            {
+                var (moBank, moAcc, moHolder, moNote) = ExtractBankInfo(agreement.MoveOutRequest.Reason);
+                bankName ??= moBank;
+                accNumber ??= moAcc;
+                holder ??= moHolder;
+                note ??= moNote;
+            }
 
 
 
@@ -1863,19 +1877,15 @@ public partial class FacilityManagerService : IFacilityManagerService
 
 
 
-        var approvalReason = System.Text.Json.JsonSerializer.Serialize(new
+        var approvalReason = BuildBoundedApprovalReason(
 
-        {
+            RefundPayoutMethodConstants.BankTransfer,
 
-            payoutMethod = RefundPayoutMethodConstants.BankTransfer,
+            txRef,
 
-            transactionRef = txRef,
+            proofImg,
 
-            proofImageUrl = proofImg,
-
-            note = noteText
-
-        });
+            noteText);
 
 
 
@@ -1889,7 +1899,7 @@ public partial class FacilityManagerService : IFacilityManagerService
 
                 RefundId = refund.Id,
 
-                Decision = "completed",
+                Decision = ApprovalDecisionConstants.Approved,
 
                 DecidedBy = currentUserId,
 
@@ -1907,7 +1917,7 @@ public partial class FacilityManagerService : IFacilityManagerService
 
         {
 
-            refund.RefundApproval.Decision = "completed";
+            refund.RefundApproval.Decision = ApprovalDecisionConstants.Approved;
 
             refund.RefundApproval.DecidedBy = currentUserId;
 
@@ -1952,6 +1962,12 @@ public partial class FacilityManagerService : IFacilityManagerService
         {
 
             var (bankName, accNumber, _, _) = ExtractBankInfo(refund.Reason);
+            if (string.IsNullOrWhiteSpace(accNumber) && refund.Agreement.MoveOutRequest != null)
+            {
+                var (moBank, moAcc, _, _) = ExtractBankInfo(refund.Agreement.MoveOutRequest.Reason);
+                bankName ??= moBank;
+                accNumber ??= moAcc;
+            }
 
             var bankTarget = !string.IsNullOrEmpty(accNumber) ? $"{bankName} ({accNumber})" : "tài khoản ngân hàng của bạn";
 
@@ -2004,5 +2020,35 @@ public partial class FacilityManagerService : IFacilityManagerService
 
         };
 
+    }
+
+    private static string BuildBoundedApprovalReason(string payoutMethod, string transactionRef, string? proofImageUrl, string? note)
+    {
+        const int maxLen = 255;
+        string Serialize(string? pImg, string? n) => System.Text.Json.JsonSerializer.Serialize(new
+        {
+            payoutMethod,
+            transactionRef,
+            proofImageUrl = pImg,
+            note = n
+        });
+
+        var json = Serialize(proofImageUrl, note);
+        if (json.Length <= maxLen) return json;
+
+        if (!string.IsNullOrEmpty(note))
+        {
+            var baseLen = Serialize(proofImageUrl, string.Empty).Length;
+            var remaining = maxLen - baseLen;
+            var trimmedNote = remaining > 0 ? note[..Math.Min(note.Length, remaining)] : null;
+            json = Serialize(proofImageUrl, trimmedNote);
+            if (json.Length <= maxLen) return json;
+        }
+
+        json = Serialize(proofImageUrl, null);
+        if (json.Length <= maxLen) return json;
+
+        json = Serialize(null, null);
+        return json.Length <= maxLen ? json : json[..maxLen];
     }
 }

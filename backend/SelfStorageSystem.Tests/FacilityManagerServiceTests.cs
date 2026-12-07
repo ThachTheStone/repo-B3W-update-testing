@@ -1956,6 +1956,94 @@ public class FacilityManagerServiceTests
     }
 
     [Fact]
+    public async Task ProcessRefundPayout_SetsApprovedDecision_BoundsReasonTo255_AndReadsMoveOutBankInfo()
+    {
+        using var db = CreateInMemoryDbContext();
+        await SeedFacilityAndManagerAsync(db, 1L, 10L);
+
+        db.Users.Add(new User { Id = 2L, Email = "cust3@test.com", PasswordHash = "hash", Status = "active" });
+        db.CustomerProfiles.Add(new CustomerProfile { UserId = 2L, FullName = "Customer Three" });
+
+        var agreement = new RentalAgreement
+        {
+            Id = 2L,
+            AgreementNo = "AGR-102",
+            CustomerId = 2L,
+            FacilityId = 1L,
+            Status = RentalAgreementStatusConstants.MoveOutScheduled,
+            StartDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-30)),
+            EndDate = DateOnly.FromDateTime(DateTime.UtcNow),
+            MonthlyRateSnapshot = 900000m,
+            DepositSnapshot = 900000m
+        };
+        db.RentalAgreements.Add(agreement);
+        db.MoveOutRequests.Add(new MoveOutRequest
+        {
+            Id = 2L,
+            AgreementId = 2L,
+            RequestedBy = 2L,
+            RequestedMoveOutDate = DateOnly.FromDateTime(DateTime.UtcNow),
+            Status = MoveOutStatusConstants.InspectionPending,
+            Reason = "{\"bank\":\"Vietcombank (VCB)\",\"acc\":\"0123456789\",\"holder\":\"NGUYEN MINH ANH\",\"note\":\"Tra kho\"}"
+        });
+        db.Payments.Add(new Payment
+        {
+            Id = 2L,
+            CustomerId = 2L,
+            Amount = 900000m,
+            Currency = "VND",
+            Method = "bank_transfer",
+            Provider = "sepay",
+            Metadata = "{}",
+            Status = "succeeded",
+            IdempotencyKey = "pmt-2"
+        });
+        db.Refunds.Add(new Refund
+        {
+            Id = 100L,
+            PaymentId = 2L,
+            AgreementId = 2L,
+            Amount = 900000m,
+            Currency = "VND",
+            Reason = "Hoàn trả 100% tiền cọc cho hợp đồng #AGR-102.",
+            Provider = "pending_choice",
+            IdempotencyKey = "key-100",
+            Status = "pending",
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow
+        });
+        await db.SaveChangesAsync();
+
+        var service = new FacilityManagerService(db, NullLogger<FacilityManagerService>.Instance);
+
+        // 1. Bank info fallback from MoveOutRequest.Reason when Refund.Reason has prose only
+        var approvals = await service.GetRefundApprovalsAsync(1L, currentUserId: 10L, isSystemAdmin: false);
+        var item = Assert.Single(approvals, a => a.RefundId == 100L);
+        Assert.Equal("Vietcombank (VCB)", item.BankName);
+        Assert.Equal("0123456789", item.BankAccountNumber);
+        Assert.Equal("NGUYEN MINH ANH", item.BankAccountHolder);
+
+        // 2. Payout writes ApprovalDecisionConstants.Approved (valid CHECK constraint) & keeps Reason <= 255
+        var longNote = new string('A', 400);
+        var longProof = "https://cdn.example.com/uploads/very-long-folder-name/receipt-proof-image-0123456789abcdef.png";
+        var payout = await service.ProcessRefundPayoutAsync(100L, new ManagerProcessRefundPayoutRequest
+        {
+            TransactionReference = "TX-BOUND-255",
+            ProofImageUrl = longProof,
+            Notes = longNote
+        }, currentUserId: 10L, isSystemAdmin: false);
+
+        Assert.Equal(RefundStatusConstants.Completed, payout.Status);
+        var approval = await db.RefundApprovals.FirstOrDefaultAsync(ra => ra.RefundId == 100L);
+        Assert.NotNull(approval);
+        Assert.Equal(ApprovalDecisionConstants.Approved, approval!.Decision);
+        Assert.NotNull(approval.Reason);
+        Assert.True(approval.Reason!.Length <= 255);
+        using var parsed = System.Text.Json.JsonDocument.Parse(approval.Reason);
+        Assert.Equal("TX-BOUND-255", parsed.RootElement.GetProperty("transactionRef").GetString());
+    }
+
+    [Fact]
     public async Task GetExpiringOrMoveOutAgreements_WhenInspectionStatusIsDraft_MapsToAssignedAndInspecting()
     {
         // Arrange

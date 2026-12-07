@@ -1297,6 +1297,93 @@ public class FacilityStaffServiceTests
     }
 
     [Fact]
+    public async Task GetAssignedInspections_AndSubmit_IgnoreCheckInInspections()
+    {
+        await using var db = CreateInMemoryDbContext();
+        var staffUser = new User { Id = 3, Email = "staff@system.local", PasswordHash = "hash", Status = "active" };
+        var customerUser = new User { Id = 10, Email = "cust@system.local", PasswordHash = "hash", Status = "active" };
+        var customer = new CustomerProfile { UserId = 10, FullName = "Customer Test" };
+        var facility = new Facility { Id = 1, Code = "FAC-01", Name = "Facility 1", AddressLine = "Addr 1", City = "HCM", Timezone = "Asia/Ho_Chi_Minh", Status = "active" };
+        var unit = new StorageUnit { Id = 902, FacilityId = 1, UnitTypeId = 1, UnitCode = "U-902", PhysicalStatus = StorageUnitStatusConstants.Occupied, IsListed = false };
+
+        var agreement = new RentalAgreement
+        {
+            Id = 905,
+            AgreementNo = "AGR-905",
+            CustomerId = 10,
+            FacilityId = 1,
+            PolicyVersionId = 1,
+            StartDate = DateOnly.FromDateTime(DateTime.UtcNow.AddMonths(-1)),
+            EndDate = DateOnly.FromDateTime(DateTime.UtcNow),
+            MonthlyRateSnapshot = 900000m,
+            DepositSnapshot = 900000m,
+            DepositBalance = 900000m,
+            Status = RentalAgreementStatusConstants.MoveOutScheduled,
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow
+        };
+        var alloc = new UnitAllocation
+        {
+            Id = 902,
+            AgreementId = 905,
+            StorageUnitId = 902,
+            AllocationKind = AllocationKindConstants.Rental,
+            AllocationStartDate = agreement.StartDate,
+            AllocationEndDate = agreement.EndDate,
+            Status = AllocationStatusConstants.Active,
+            CreatedAt = DateTimeOffset.UtcNow
+        };
+        // Pre-existing completed check-in inspection with Id = 920 colliding with MoveOutRequest.Id = 920
+        db.Inspections.Add(new Inspection
+        {
+            Id = 920,
+            AgreementId = 905,
+            FacilityId = 1,
+            StorageUnitId = 902,
+            InspectedBy = 3,
+            InspectionType = InspectionTypeConstants.CheckIn,
+            OverallCondition = OverallConditionConstants.Good,
+            Status = InspectionStatusConstants.Completed,
+            CreatedAt = DateTimeOffset.UtcNow.AddDays(-5)
+        });
+        db.MoveOutRequests.Add(new MoveOutRequest
+        {
+            Id = 920,
+            AgreementId = 905,
+            RequestedBy = 10,
+            RequestedMoveOutDate = DateOnly.FromDateTime(DateTime.UtcNow),
+            Status = MoveOutStatusConstants.InspectionPending,
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow
+        });
+        db.Users.AddRange(staffUser, customerUser);
+        db.EmployeeProfiles.Add(new EmployeeProfile { UserId = 3, EmployeeCode = "EMP-003", FullName = "Staff A", EmploymentStatus = "active" });
+        db.CustomerProfiles.Add(customer);
+        db.Facilities.Add(facility);
+        db.StorageUnits.Add(unit);
+        db.RentalAgreements.Add(agreement);
+        db.UnitAllocations.Add(alloc);
+        db.StaffFacilityAssignments.Add(new StaffFacilityAssignment { Id = 307, EmployeeId = 3, FacilityId = 1, AssignmentRole = "staff", StartsAt = DateTimeOffset.UtcNow.AddDays(-5) });
+        await db.SaveChangesAsync();
+
+        var service = new FacilityStaffService(db);
+
+        var list = await service.GetAssignedInspectionsAsync(employeeUserId: 3, facilityId: 1);
+        var item = Assert.Single(list);
+        Assert.Equal("pending", item.Status);
+        Assert.Equal(InspectionTypeConstants.CheckOut, item.InspectionType);
+        Assert.Equal(920L, item.Id);
+
+        var submitted = await service.SubmitInspectionReportAsync(3, item.Id, new StaffSubmitInspectionReportRequest
+        {
+            OverallCondition = OverallConditionConstants.Good,
+            Summary = "Clean move-out",
+            DamageCost = 0m
+        });
+        Assert.Equal(900000m, submitted.RefundAmount);
+    }
+
+    [Fact]
     public async Task ConfirmQrAction_TransferMoveIn_CrossFacility_UpdatesAgreementAndTicketsFacilityId_WithoutKeyException()
     {
         // Arrange

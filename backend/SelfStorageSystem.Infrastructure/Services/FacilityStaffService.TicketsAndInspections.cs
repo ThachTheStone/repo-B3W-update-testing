@@ -636,7 +636,8 @@ public partial class FacilityStaffService : IFacilityStaffService
             .Include(i => i.Agreement).ThenInclude(a => a!.Customer).ThenInclude(c => c.User)
             .Include(i => i.Agreement).ThenInclude(a => a!.UnitAllocations).ThenInclude(ua => ua.StorageUnit)
             .Include(i => i.InspectionItems)
-            .Where(i => i.FacilityId == targetFacilityId);
+            .Where(i => i.FacilityId == targetFacilityId &&
+                (i.InspectionType == InspectionTypeConstants.CheckOut || i.InspectionType == "move_out"));
 
         var inspections = await inspectionQuery.OrderByDescending(i => i.CreatedAt).ToListAsync(cancellationToken);
         var inspectionByAgreement = inspections.Where(i => i.AgreementId.HasValue).GroupBy(i => i.AgreementId!.Value).ToDictionary(g => g.Key, g => g.First());
@@ -772,7 +773,10 @@ public partial class FacilityStaffService : IFacilityStaffService
                     .ThenInclude(ua => ua.StorageUnit)
             .Include(i => i.Agreement)
                 .ThenInclude(a => a!.MoveOutRequest)
-            .FirstOrDefaultAsync(i => i.Id == inspectionId, cancellationToken);
+            .FirstOrDefaultAsync(i =>
+                i.Id == inspectionId &&
+                (i.InspectionType == InspectionTypeConstants.CheckOut || i.InspectionType == "move_out"),
+                cancellationToken);
 
         if (inspection == null)
         {
@@ -781,8 +785,11 @@ public partial class FacilityStaffService : IFacilityStaffService
                 .Include(i => i.Agreement).ThenInclude(a => a!.Customer)
                 .Include(i => i.Agreement).ThenInclude(a => a!.UnitAllocations).ThenInclude(ua => ua.StorageUnit)
                 .Include(i => i.Agreement).ThenInclude(a => a!.MoveOutRequest)
-                .FirstOrDefaultAsync(i => i.AgreementId == inspectionId || 
-                    (i.Agreement != null && i.Agreement.MoveOutRequest != null && i.Agreement.MoveOutRequest.Id == inspectionId), cancellationToken);
+                .FirstOrDefaultAsync(i =>
+                    (i.InspectionType == InspectionTypeConstants.CheckOut || i.InspectionType == "move_out") &&
+                    (i.AgreementId == inspectionId ||
+                     (i.Agreement != null && i.Agreement.MoveOutRequest != null && i.Agreement.MoveOutRequest.Id == inspectionId)),
+                    cancellationToken);
         }
 
         if (inspection == null)
@@ -808,6 +815,7 @@ public partial class FacilityStaffService : IFacilityStaffService
                     StorageUnitId = storageUnitId,
                     InspectedBy = employeeUserId,
                     InspectionType = InspectionTypeConstants.CheckOut,
+                    Status = InspectionStatusConstants.Draft,
                     OverallCondition = OverallConditionConstants.Good,
                     Summary = "Tự động khởi tạo từ yêu cầu trả kho",
                     CreatedAt = DateTimeOffset.UtcNow,

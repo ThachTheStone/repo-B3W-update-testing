@@ -400,9 +400,9 @@ export default function ManagerRefundApprovals() {
 
             const cleanCustomerName = fixMojibake(refund.customerName);
             displayReason = fixMojibake(displayReason);
-            bankName = fixMojibake(bankName) || "MBBank (Napas 247)";
-            accountNumber = accountNumber || "0987654321";
-            accountHolder = (fixMojibake(accountHolder) || cleanCustomerName || "KHACH HANG").toUpperCase();
+            bankName = fixMojibake(bankName) || "Chưa cung cấp";
+            accountNumber = accountNumber || "";
+            accountHolder = (fixMojibake(accountHolder) || cleanCustomerName || "—").toUpperCase();
 
             const cleanOriginalDeposit = Number(refund.originalDeposit || 0);
             const cleanRecommendedRefund = (refund.recommendedRefundAmount != null && Number(refund.recommendedRefundAmount) > 0)
@@ -514,8 +514,9 @@ export default function ManagerRefundApprovals() {
                       <span className="text-[11px] text-slate-500 block mb-0.5">{t("common.account_number", "Số tài khoản")}:</span>
                       <div className="flex items-center gap-1.5">
                         <span className="font-mono font-extrabold text-slate-900 text-sm">
-                          {accountNumber}
+                          {accountNumber || "—"}
                         </span>
+                        {accountNumber && (
                         <button
                           type="button"
                           onClick={() => handleCopyAccount(accountNumber, refund.refundId)}
@@ -528,6 +529,7 @@ export default function ManagerRefundApprovals() {
                             <Copy size={13} />
                           )}
                         </button>
+                        )}
                       </div>
                     </div>
 
