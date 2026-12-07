@@ -30,5 +30,3 @@ try { for(const mode of ['missing','direct-upload-failure','modal-upload-failure
  assert.equal(payouts,mode==='valid'?1:0);if(mode.includes('upload-failure'))assert.equal(uploads,1);console.log('PASS refund payout browser fixture: '+mode);await ctx.close();
  }}finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
-
-

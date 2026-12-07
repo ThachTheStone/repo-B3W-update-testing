@@ -144,4 +144,3 @@ public class RefundPayoutLiveSqlTests : IClassFixture<SqlServerCleanInstallFixtu
         Assert.Equal(HttpStatusCode.Conflict,(await manager.PostAsJsonAsync(endpoint,new {transactionReference="SQL-TX-58"})).StatusCode);
     }
 }
-
