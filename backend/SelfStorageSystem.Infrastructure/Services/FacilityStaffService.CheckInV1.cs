@@ -23,13 +23,24 @@ public partial class FacilityStaffService
         var targetFacilityId = await EnsureStrictFacilityAccessAsync(employeeUserId, facilityId, cancellationToken);
         var normalizedStatus = string.IsNullOrWhiteSpace(status) ? ReservationStatusConstants.Confirmed : status.Trim().ToLowerInvariant();
 
+        var isManagerOrAdmin = await _dbContext.UserRoles
+            .AsNoTracking()
+            .AnyAsync(ur => ur.UserId == employeeUserId &&
+                (ur.Role.Code == RoleConstants.FacilityManager ||
+                 ur.Role.Code == RoleConstants.SystemAdministrator ||
+                 ur.Role.Code == RoleConstants.Admin), cancellationToken);
+
         var q = _dbContext.Reservations
             .AsNoTracking()
             .Include(r => r.Customer).ThenInclude(c => c.User)
             .Include(r => r.Facility)
             .Include(r => r.UnitType)
+            .Include(r => r.AssignedStaff)
             .Include(r => r.UnitAllocation).ThenInclude(a => a!.StorageUnit)
             .Where(r => r.FacilityId == targetFacilityId);
+
+        if (!isManagerOrAdmin)
+            q = q.Where(r => r.AssignedStaffId == employeeUserId);
 
         if (normalizedStatus != "all")
             q = q.Where(r => r.Status.ToLower() == normalizedStatus);
@@ -94,7 +105,14 @@ public partial class FacilityStaffService
                 r.DepositSnapshot,
                 r.CreatedAt,
                 MaskIdentityNumber(r.Customer.IdentityNumber),
-                backupUnits) { GoodsCategories = r.GoodsCategories, GoodsDescription = r.GoodsDescription };
+                backupUnits)
+            {
+                GoodsCategories = r.GoodsCategories,
+                GoodsDescription = r.GoodsDescription,
+                AssignedStaffId = r.AssignedStaffId,
+                AssignedStaffName = r.AssignedStaff?.FullName,
+                AssignedAt = r.AssignedAt
+            };
         }).ToList();
     }
 
@@ -189,7 +207,7 @@ public partial class FacilityStaffService
                     reservation.Facility.Name,
                     reservation.UnitType.Name,
                     unit.PhysicalStatus),
-            AllowedActions: ["reassign_unit", "confirm_checkin", "report_issue"],
+            AllowedActions: ["confirm_checkin", "report_issue"],
             IdentityVerified: identityVerified,
             AvailableBackupUnits: backupUnits);
     }
@@ -577,28 +595,46 @@ public partial class FacilityStaffService
             };
             _dbContext.HandoverRecords.Add(handover);
 
-            // 8. One-time 6-digit AccessCredential PIN
-            var stalePins = await _dbContext.AccessCredentials
-                .Where(c => c.AgreementId == agreement.Id && c.CredentialType == CredentialTypeConstants.Pin && c.Status == CredentialStatusConstants.Active)
+            // 8. Activate pending PIN issued at payment (D13 / BR-RSV-04); never expose plaintext PIN to Staff.
+            var existingPins = await _dbContext.AccessCredentials
+                .Where(c => c.AgreementId == agreement.Id &&
+                            c.CredentialType == CredentialTypeConstants.Pin &&
+                            (c.Status == CredentialStatusConstants.Pending || c.Status == CredentialStatusConstants.Active))
+                .OrderByDescending(c => c.CreatedAt)
                 .ToListAsync(cancellationToken);
-            foreach (var stale in stalePins)
+
+            var pendingPin = existingPins.FirstOrDefault(c => c.Status == CredentialStatusConstants.Pending);
+            if (pendingPin != null)
             {
-                stale.Status = CredentialStatusConstants.Revoked;
-                stale.RevokedAt = now;
+                foreach (var other in existingPins.Where(c => c.Id != pendingPin.Id))
+                {
+                    other.Status = CredentialStatusConstants.Revoked;
+                    other.RevokedAt = now;
+                }
+                pendingPin.Status = CredentialStatusConstants.Active;
+                pendingPin.IssuedAt = now;
+                pendingPin.IssuedBy = employeeUserId;
+                pendingPin.ExpiresAt = agreement.EndDate.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc);
+            }
+            else if (!existingPins.Any(c => c.Status == CredentialStatusConstants.Active))
+            {
+                var fallbackPin = RandomNumberGenerator.GetInt32(100000, 1000000).ToString("D6");
+                _dbContext.AccessCredentials.Add(new AccessCredential
+                {
+                    AgreementId = agreement.Id,
+                    CredentialType = CredentialTypeConstants.Pin,
+                    SecretDigest = BCrypt.Net.BCrypt.HashPassword(fallbackPin),
+                    DisplayHint = PinProtectionHelper.Encrypt(fallbackPin),
+                    IssuedAt = now,
+                    IssuedBy = employeeUserId,
+                    ExpiresAt = agreement.EndDate.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc),
+                    Status = CredentialStatusConstants.Active,
+                    CreatedAt = now
+                });
             }
 
-            var issuedPin = RandomNumberGenerator.GetInt32(100000, 1000000).ToString("D6");
-            _dbContext.AccessCredentials.Add(new AccessCredential
-            {
-                AgreementId = agreement.Id,
-                CredentialType = CredentialTypeConstants.Pin,
-                SecretDigest = BCrypt.Net.BCrypt.HashPassword(issuedPin),
-                DisplayHint = PinProtectionHelper.Encrypt(issuedPin),
-                IssuedAt = now,
-                ExpiresAt = agreement.EndDate.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc),
-                Status = CredentialStatusConstants.Active,
-                CreatedAt = now
-            });
+            // Plaintext PIN is sent only to the customer via email / customer portal, never returned to Staff.
+            var issuedPin = string.Empty;
 
             await _dbContext.SaveChangesAsync(cancellationToken);
 

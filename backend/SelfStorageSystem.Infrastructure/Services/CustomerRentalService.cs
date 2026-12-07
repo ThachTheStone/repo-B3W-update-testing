@@ -1,4 +1,4 @@
-﻿using SelfStorageSystem.Infrastructure.Common;
+using SelfStorageSystem.Infrastructure.Common;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using SelfStorageSystem.Contracts.Customer;
@@ -820,7 +820,7 @@ public partial class CustomerRentalService : ICustomerRentalService
 
         var pinCred = agreement.AccessCredentials.FirstOrDefault(c => c.CredentialType == CredentialTypeConstants.Pin);
 
-        if (pinCred == null || pinCred.Status == CredentialStatusConstants.Suspended)
+        if (pinCred == null || pinCred.Status != CredentialStatusConstants.Active)
 
         {
 

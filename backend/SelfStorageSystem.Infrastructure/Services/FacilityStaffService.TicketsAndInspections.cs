@@ -636,28 +636,41 @@ public partial class FacilityStaffService : IFacilityStaffService
             .Include(i => i.Agreement).ThenInclude(a => a!.Customer).ThenInclude(c => c.User)
             .Include(i => i.Agreement).ThenInclude(a => a!.UnitAllocations).ThenInclude(ua => ua.StorageUnit)
             .Include(i => i.InspectionItems)
-            .Where(i => i.FacilityId == targetFacilityId);
+            .Where(i => i.FacilityId == targetFacilityId &&
+                        (i.InspectionType.ToLower() == InspectionTypeConstants.CheckOut ||
+                         i.InspectionType.ToLower() == InspectionTypeConstants.MoveOut));
 
         var inspections = await inspectionQuery.OrderByDescending(i => i.CreatedAt).ToListAsync(cancellationToken);
-        var inspectionByAgreement = inspections.Where(i => i.AgreementId.HasValue).GroupBy(i => i.AgreementId!.Value).ToDictionary(g => g.Key, g => g.First());
+        var inspectionsByAgreement = inspections
+            .Where(i => i.AgreementId.HasValue)
+            .GroupBy(i => i.AgreementId!.Value)
+            .ToDictionary(g => g.Key, g => g.ToList());
 
         var result = new List<StaffAssignedInspectionDto>();
 
         foreach (var m in moveOuts)
         {
-            inspectionByAgreement.TryGetValue(m.AgreementId, out var insp);
+            Inspection? insp = null;
+            if (inspectionsByAgreement.TryGetValue(m.AgreementId, out var agrInspections))
+            {
+                insp = agrInspections.FirstOrDefault(i =>
+                    i.CreatedAt >= m.CreatedAt ||
+                    string.Equals(i.Status, InspectionStatusConstants.Draft, StringComparison.OrdinalIgnoreCase));
+            }
 
             var alloc = m.Agreement.UnitAllocations.FirstOrDefault(ua => ua.Status == AllocationStatusConstants.Active)
                         ?? m.Agreement.UnitAllocations.FirstOrDefault();
             var unit = alloc?.StorageUnit;
             var deposit = m.Agreement.DepositBalance;
             var totalDamage = insp?.InspectionItems?.Sum(item => item.ChargeAmount) ?? 0m;
-            var penalty = totalDamage > deposit ? totalDamage - deposit : 0m;
-            var refund = totalDamage < deposit ? deposit - totalDamage : 0m;
 
-            var itemStatus = insp != null 
+            var itemStatus = insp != null
                 ? (insp.Status.Equals("completed", StringComparison.OrdinalIgnoreCase) || insp.Status.Equals("resolved", StringComparison.OrdinalIgnoreCase) ? "completed" : "pending")
                 : (m.Status.Equals("completed", StringComparison.OrdinalIgnoreCase) ? "completed" : "pending");
+
+            var isInspected = itemStatus == "completed";
+            var penalty = isInspected && totalDamage > deposit ? totalDamage - deposit : 0m;
+            var refund = isInspected && totalDamage < deposit ? deposit - totalDamage : 0m;
 
             if (!string.IsNullOrWhiteSpace(status) && !string.Equals(itemStatus, status.Trim(), StringComparison.OrdinalIgnoreCase))
             {
@@ -772,7 +785,9 @@ public partial class FacilityStaffService : IFacilityStaffService
                     .ThenInclude(ua => ua.StorageUnit)
             .Include(i => i.Agreement)
                 .ThenInclude(a => a!.MoveOutRequest)
-            .FirstOrDefaultAsync(i => i.Id == inspectionId, cancellationToken);
+            .FirstOrDefaultAsync(i => i.Id == inspectionId &&
+                (i.InspectionType.ToLower() == InspectionTypeConstants.CheckOut ||
+                 i.InspectionType.ToLower() == InspectionTypeConstants.MoveOut), cancellationToken);
 
         if (inspection == null)
         {
@@ -781,8 +796,12 @@ public partial class FacilityStaffService : IFacilityStaffService
                 .Include(i => i.Agreement).ThenInclude(a => a!.Customer)
                 .Include(i => i.Agreement).ThenInclude(a => a!.UnitAllocations).ThenInclude(ua => ua.StorageUnit)
                 .Include(i => i.Agreement).ThenInclude(a => a!.MoveOutRequest)
-                .FirstOrDefaultAsync(i => i.AgreementId == inspectionId || 
-                    (i.Agreement != null && i.Agreement.MoveOutRequest != null && i.Agreement.MoveOutRequest.Id == inspectionId), cancellationToken);
+                .Where(i => (i.InspectionType.ToLower() == InspectionTypeConstants.CheckOut ||
+                             i.InspectionType.ToLower() == InspectionTypeConstants.MoveOut) &&
+                            (i.AgreementId == inspectionId ||
+                             (i.Agreement != null && i.Agreement.MoveOutRequest != null && i.Agreement.MoveOutRequest.Id == inspectionId)))
+                .OrderByDescending(i => i.CreatedAt)
+                .FirstOrDefaultAsync(cancellationToken);
         }
 
         if (inspection == null)
@@ -808,6 +827,7 @@ public partial class FacilityStaffService : IFacilityStaffService
                     StorageUnitId = storageUnitId,
                     InspectedBy = employeeUserId,
                     InspectionType = InspectionTypeConstants.CheckOut,
+                    Status = InspectionStatusConstants.Draft,
                     OverallCondition = OverallConditionConstants.Good,
                     Summary = "Tự động khởi tạo từ yêu cầu trả kho",
                     CreatedAt = DateTimeOffset.UtcNow,
