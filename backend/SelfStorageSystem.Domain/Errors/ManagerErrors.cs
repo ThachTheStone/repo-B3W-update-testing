@@ -4,6 +4,13 @@ namespace SelfStorageSystem.Domain.Errors;
 
 public static class ManagerErrors
 {
+    public static readonly Error RefundTransactionRequired =
+        Error.Validation("Manager.RefundTransactionRequired", "Nhập mã giao dịch ngân hàng thực tế (tối đa 100 ký tự).");
+    public static readonly Error RefundProofInvalid =
+        Error.Validation("Manager.RefundProofInvalid", "Chứng từ phải được tải lên máy chủ thành công.");
+    public static readonly Error RefundEvidenceTooLong =
+        Error.Validation("Manager.RefundEvidenceTooLong", "Thông tin chứng từ vượt giới hạn lưu trữ. Rút gọn ghi chú hoặc đường dẫn chứng từ.");
+
     public static readonly Error NotAssignedToFacility =
         Error.Forbidden("Manager.NotAssignedToFacility", "You do not have manager authority for this facility.");
 

@@ -1955,6 +1955,123 @@ public class FacilityManagerServiceTests
         Assert.Contains("TX-REF-999", notif.Payload);
     }
 
+    [Theory]
+    [InlineData("missing-bank")]
+    [InlineData("missing-reference")]
+    [InlineData("local-proof")]
+    [InlineData("data-proof")]
+    [InlineData("oversized-evidence")]
+    [InlineData("structured-bank")]
+    [InlineData("partial-bank")]
+    [InlineData("legacy-bank")]
+    public async Task ProcessRefundPayout_ValidatesEvidenceAndUsesStoredBank(string scenario)
+    {
+        // Arrange
+        using var db = CreateInMemoryDbContext();
+        await SeedFacilityAndManagerAsync(db, 1L, 10L);
+
+        var custUser = new User { Id = 2L, Email = "cust2@test.com", PasswordHash = "hash", Status = "active" };
+        var custProfile = new CustomerProfile { UserId = 2L, FullName = "Customer Two" };
+        db.Users.Add(custUser);
+        db.CustomerProfiles.Add(custProfile);
+
+        var agreement = new RentalAgreement
+        {
+            Id = 1L,
+            AgreementNo = "AGR-101",
+            CustomerId = 2L,
+            FacilityId = 1L,
+            Status = RentalAgreementStatusConstants.Active,
+            StartDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-30)),
+            EndDate = DateOnly.FromDateTime(DateTime.UtcNow),
+            MonthlyRateSnapshot = 1000m,
+            DepositSnapshot = 1000m
+        };
+        db.RentalAgreements.Add(agreement);
+
+        var payment = new Payment
+        {
+            Id = 1L,
+            CustomerId = 2L,
+            Amount = 1000m,
+            Currency = "VND",
+            Method = "vnpay", Provider = "vnpay", Metadata = "{}",
+            Status = "completed",
+            IdempotencyKey = "pmt-1"
+        };
+        db.Payments.Add(payment);
+
+        var refund = new Refund
+        {
+            Id = 99L,
+            PaymentId = 1L,
+            AgreementId = 1L,
+            Amount = 500000m,
+            Currency = "VND",
+            Reason = "{\"bank\":\"VCB\",\"account\":\"123456\",\"name\":\"Nguyen Van A\"}",
+            Provider = "manual_bank_transfer",
+            IdempotencyKey = "key-99",
+            Status = "approved",
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow
+        };
+        db.Refunds.Add(refund);
+        await db.SaveChangesAsync();
+
+        var service = new FacilityManagerService(db, NullLogger<FacilityManagerService>.Instance);
+        var req = new ManagerProcessRefundPayoutRequest
+        {
+            TransactionReference = "  TX-REF-999  ",
+            ProofImageUrl = "  https://cdn.example.com/proof.jpg  ",
+            Notes = "Chuyen khoan thanh cong"
+        };
+
+        var moveOut = new MoveOutRequest {
+            Id = 1, AgreementId = 1, RequestedBy = 2, Status = "pending_manager_payout",
+            RequestedMoveOutDate = DateOnly.FromDateTime(DateTime.UtcNow),
+            BankName = "Vietcombank", BankAccountNo = "0123456789", BankAccountHolder = "CUSTOMER TEST"
+        };
+        db.MoveOutRequests.Add(moveOut);
+        refund.Reason = "Refund requested";
+        if (scenario == "missing-bank") {
+            moveOut.BankName = null; moveOut.BankAccountNo = null; moveOut.BankAccountHolder = null;
+        }
+        if (scenario == "partial-bank") {
+            moveOut.BankAccountNo = null;
+            refund.Reason = "{\"bank\":\"OLD BANK\",\"acc\":\"OLD ACCOUNT\",\"holder\":\"OLD HOLDER\"}";
+        }
+        if (scenario == "legacy-bank") {
+            moveOut.BankName = null; moveOut.BankAccountNo = null; moveOut.BankAccountHolder = null;
+            moveOut.Reason = "{\"bank\":\"Vietcombank\",\"acc\":\"0123456789\",\"holder\":\"CUSTOMER TEST\"}";
+        }
+        if (scenario == "missing-reference") req.TransactionReference = "  ";
+        if (scenario == "local-proof") req.ProofImageUrl = "local://proof.png";
+        if (scenario == "data-proof") req.ProofImageUrl = "data:image/png;base64,abc";
+        if (scenario == "oversized-evidence") req.Note = new string('x', 300);
+        await db.SaveChangesAsync();
+
+        var listing = await service.GetRefundApprovalsAsync(1, 10, false);
+        var item = Assert.Single(listing);
+        if (scenario is "structured-bank" or "legacy-bank") {
+            Assert.Equal("0123456789", item.BankAccountNumber);
+            Assert.Equal("Vietcombank", item.BankName);
+            Assert.Equal("CUSTOMER TEST", item.BankAccountHolder);
+            var result = await service.ProcessRefundPayoutAsync(99, req, 10, false);
+            Assert.Equal("TX-REF-999", result.TransactionReference);
+            Assert.Equal(ApprovalDecisionConstants.Approved, refund.RefundApproval!.Decision);
+            Assert.True(refund.RefundApproval.Reason!.Length <= 255);
+            Assert.Equal(RefundStatusConstants.Completed, refund.Status);
+        } else {
+            await Assert.ThrowsAsync<AppValidationException>(() => service.ProcessRefundPayoutAsync(99, req, 10, false));
+            Assert.Equal("approved", refund.Status);
+            Assert.Equal(RentalAgreementStatusConstants.Active, agreement.Status);
+            Assert.Equal("pending_manager_payout", moveOut.Status);
+            Assert.Null(refund.ProviderRefundId);
+            Assert.Empty(db.RefundApprovals);
+            Assert.Empty(db.Notifications);
+        }
+    }
+
     [Fact]
     public async Task GetExpiringOrMoveOutAgreements_WhenInspectionStatusIsDraft_MapsToAssignedAndInspecting()
     {

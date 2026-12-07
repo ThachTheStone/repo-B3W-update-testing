@@ -1,3 +1,4 @@
+import { refundBank, hasRefundBank, requireRefundPayout, uploadRefundProof } from "../domain/usecases/refundPayout";
 import { useEffect, useState } from "react";
 import {
   Building2,
@@ -193,25 +194,11 @@ export default function ManagerRefundApprovals() {
     setError("");
 
     try {
-      let uploadedProofUrl = "";
-
-      if (attached?.file) {
-        try {
-          const uploadRes = await mediaService.upload(attached.file);
-          uploadedProofUrl = uploadRes?.url || "";
-        } catch (uploadErr) {
-          console.warn("Media upload fallback (offline / local preview mode):", uploadErr);
-          uploadedProofUrl = attached.previewUrl || `local://${attached.file.name}`;
-        }
-      }
-
-      const finalProofUrl = uploadedProofUrl || attached?.previewUrl || "";
-      const txRef = (draft.txRef || "").trim() || `FT${Date.now()}`;
-      const finalNote = (draft.reason || "").trim() || "Quản lý cơ sở xác nhận đã chuyển khoản hoàn cọc cho khách hàng.";
-
-      let bankName = refund.bankName || refund.customerBankName || "MBBank (Napas 247)";
-      let accountNumber = refund.bankAccountNumber || refund.accountNo || refund.customerAccountNumber || "0987654321";
-      let accountHolder = (refund.bankAccountHolder || refund.accountHolder || refund.customerName || "KHACH HANG").toUpperCase();
+      requireRefundPayout(refund, draft.txRef);
+      const finalProofUrl = await uploadRefundProof(attached?.file, file => mediaService.upload(file));
+      const txRef = draft.txRef.trim();
+      const finalNote = (draft.reason || "").trim();
+      const { bankName, accountNumber, accountHolder } = refundBank(refund);
 
       const payload = {
         amount: refundAmount,
@@ -228,35 +215,6 @@ export default function ManagerRefundApprovals() {
 
       await managerService.processRefundPayout(refund.refundId, payload);
 
-      // Persist completed payout status for Customer UI sync
-      const completedData = {
-        refundId: refund.refundId,
-        agreementId: refund.agreementId,
-        agreementNo: refund.agreementNo,
-        customerName: refund.customerName,
-        amount: refundAmount,
-        transactionRef: txRef,
-        proofUrl: finalProofUrl,
-        notes: finalNote,
-        bankName,
-        accountNumber,
-        accountHolder,
-        completedAt: new Date().toISOString(),
-        status: "completed",
-      };
-
-      try {
-        if (refund.agreementId) {
-          localStorage.setItem(`refund_payout_completed_${refund.agreementId}`, JSON.stringify(completedData));
-        }
-        if (refund.agreementNo) {
-          localStorage.setItem(`refund_payout_completed_${refund.agreementNo}`, JSON.stringify(completedData));
-        }
-        localStorage.setItem(`refund_payout_completed_ref_${refund.refundId}`, JSON.stringify(completedData));
-        window.dispatchEvent(new Event("storage"));
-      } catch (storageErr) {
-        console.warn("Storage sync error:", storageErr);
-      }
 
       setNotice(t("refunds.payout_success", `Đã xác nhận hoàn cọc thành công cho hợp đồng ${refund.agreementNo || ""}.`));
       await load();
@@ -374,35 +332,17 @@ export default function ManagerRefundApprovals() {
             ].includes(normalizedStatus);
             const isCompleted = normalizedStatus === "completed" || normalizedStatus === "paid";
 
-            // Bank details for customer payout
-            let bankName = refund.bankName || refund.customerBankName;
-            let accountNumber = refund.bankAccountNumber || refund.accountNo || refund.customerAccountNumber;
-            let accountHolder = refund.bankAccountHolder || refund.accountHolder;
-            let displayReason = refund.reason;
-
-            if (displayReason && typeof displayReason === "string") {
-              let trimmed = displayReason.trim();
-              if (trimmed.startsWith('"') && trimmed.endsWith('"')) {
-                trimmed = trimmed.slice(1, -1).trim();
-              }
-              if (trimmed.startsWith("{")) {
-                try {
-                  const parsed = JSON.parse(trimmed.replace(/\\"/g, '"'));
-                  if (!bankName && parsed.bank) bankName = parsed.bank;
-                  if (!accountNumber && parsed.acc) accountNumber = parsed.acc;
-                  if (!accountHolder && parsed.holder) accountHolder = parsed.holder;
-                  displayReason = parsed.note || "Khách yêu cầu hoàn cọc qua chuyển khoản ngân hàng.";
-                } catch {
-                  displayReason = "Khách yêu cầu hoàn cọc qua chuyển khoản ngân hàng.";
-                }
-              }
-            }
-
+            const bank = refundBank(refund);
+            const bankReady = hasRefundBank(refund);
+            const bankName = bank.bankName || "Khách chưa cung cấp tài khoản";
+            const accountNumber = bank.accountNumber || "—";
+            const accountHolder = bank.accountHolder || "—";
             const cleanCustomerName = fixMojibake(refund.customerName);
-            displayReason = fixMojibake(displayReason);
-            bankName = fixMojibake(bankName) || "MBBank (Napas 247)";
-            accountNumber = accountNumber || "0987654321";
-            accountHolder = (fixMojibake(accountHolder) || cleanCustomerName || "KHACH HANG").toUpperCase();
+            let displayReason = fixMojibake(refund.reason);
+            try {
+              const reason = JSON.parse(refund.reason);
+              if (reason && typeof reason === "object") displayReason = reason.note || "Khách yêu cầu hoàn cọc qua chuyển khoản ngân hàng.";
+            } catch { /* Legacy free-text reason. */ }
 
             const cleanOriginalDeposit = Number(refund.originalDeposit || 0);
             const cleanRecommendedRefund = (refund.recommendedRefundAmount != null && Number(refund.recommendedRefundAmount) > 0)
@@ -680,6 +620,7 @@ export default function ManagerRefundApprovals() {
                         {/* VietQR modal button */}
                         <button
                           type="button"
+                          disabled={!bankReady}
                           onClick={() => handleOpenPayoutModal(refund)}
                           className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition shadow-xs cursor-pointer"
                         >
@@ -690,7 +631,7 @@ export default function ManagerRefundApprovals() {
                         {/* Direct Confirm Payout Button */}
                         <button
                           type="button"
-                          disabled={submittingPayoutId === refund.refundId}
+                          disabled={!bankReady || !(draft.txRef || "").trim() || submittingPayoutId === refund.refundId}
                           onClick={() => handleConfirmPayout(refund)}
                           className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-700 transition shadow-sm cursor-pointer disabled:opacity-50"
                         >

@@ -98,13 +98,15 @@ public static class InspectionTypeConstants
 {
     public const string CheckIn = "check_in";
     public const string CheckOut = "check_out";
+    public const string MoveOut = "move_out";
     public const string Transfer = "transfer";
     public const string Security = "security";
     public const string FireSafety = "fire_safety";
     public const string Routine = "routine";
     public const string Incident = "incident";
 
-    public static readonly string[] All = { CheckIn, CheckOut, Transfer, Security, FireSafety, Routine, Incident };
+    public static readonly string[] All = { CheckIn, CheckOut, MoveOut, Transfer, Security, FireSafety, Routine, Incident };
+    public static readonly string[] MoveOutTypes = { CheckOut, MoveOut };
 }
 
 public static class OverallConditionConstants

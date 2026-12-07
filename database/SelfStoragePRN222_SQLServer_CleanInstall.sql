@@ -410,6 +410,8 @@ CREATE INDEX promotion_rules_promotion_id_idx ON [core].promotion_rules (promoti
 CREATE TABLE [core].reservations (
     goods_categories_json nvarchar(1000) NULL,
     goods_description nvarchar(1000) NULL,
+    assigned_staff_id bigint NULL REFERENCES [core].employee_profiles(user_id) ON DELETE NO ACTION,
+    assigned_at datetimeoffset(7) NULL,
     id bigint IDENTITY(1,1) PRIMARY KEY,
     reservation_code nvarchar(255) NOT NULL UNIQUE,
     customer_id bigint NOT NULL REFERENCES [core].customer_profiles(user_id) ON DELETE NO ACTION,

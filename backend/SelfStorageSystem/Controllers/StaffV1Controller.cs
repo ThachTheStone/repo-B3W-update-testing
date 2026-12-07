@@ -56,6 +56,7 @@ public sealed class StaffV1Controller(IFacilityStaffService staffService) : Cont
     }
 
     [HttpPost("reservations/{reservationId:long}/assign-unit")]
+    [Authorize(Roles = "Manager")]
     [ProducesResponseType(typeof(ApiResponse<AssignReservationUnitResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]

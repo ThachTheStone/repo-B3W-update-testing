@@ -103,6 +103,7 @@ public class FacilityStaffServiceTests
         {
             Id = 50,
             ReservationCode = "RSV-9999",
+            AssignedStaffId = 3, // Issue #56: FM assigned this handover to staff 3
             CustomerId = 10,
             FacilityId = 1,
             UnitTypeId = 1,
@@ -171,6 +172,7 @@ public class FacilityStaffServiceTests
         {
             Id = 50,
             ReservationCode = "RSV-9999",
+            AssignedStaffId = 3, // Issue #56: FM assigned this handover to staff 3
             CustomerId = 10,
             FacilityId = 1,
             UnitTypeId = 1,
@@ -1091,6 +1093,7 @@ public class FacilityStaffServiceTests
         {
             Id = 710,
             ReservationCode = "RSV-710",
+            AssignedStaffId = 3, // Issue #56: FM assigned this handover to staff 3
             CustomerId = 10,
             FacilityId = 1,
             UnitTypeId = 1,
@@ -1463,6 +1466,7 @@ public class FacilityStaffServiceTests
         {
             Id = 700,
             ReservationCode = "RSV-700",
+            AssignedStaffId = 3, // Issue #56: FM assigned this handover to staff 3
             CustomerId = 10,
             FacilityId = 1,
             UnitTypeId = 1,
@@ -1626,5 +1630,147 @@ public class FacilityStaffServiceTests
         Assert.NotNull(updatedRefund);
         Assert.Equal(RefundStatusConstants.Completed, updatedRefund.Status);
         Assert.Equal(RefundPayoutMethodConstants.Cash, updatedRefund.Provider);
+    }
+
+    [Fact]
+    public async Task GetAssignedInspections_AndSubmit_IgnoreCheckInInspections()
+    {
+        using var db = CreateInMemoryDbContext();
+        var now = DateTimeOffset.UtcNow;
+
+        var staffUser = new User { Id = 3, Email = "staff@test.com", PasswordHash = "hash", Status = "active" };
+        var customerUser = new User { Id = 10, Email = "cust@test.com", PasswordHash = "hash", Status = "active", PhoneNumber = "0909123456" };
+        var customer = new CustomerProfile { UserId = 10, FullName = "Customer Issue 59" };
+        var fac = new Facility { Id = 1, Code = "FAC-1", Name = "Thu Duc", AddressLine = "Addr", City = "HCM", Status = "active", Timezone = "Asia/Ho_Chi_Minh" };
+        var unitType = new UnitType { Id = 1, Code = "SM", Name = "Kho Nhỏ", WidthM = 2, LengthM = 2, HeightM = 2, VolumeM3 = 8, IsActive = true };
+        var unit = new StorageUnit { Id = 101, FacilityId = 1, UnitTypeId = 1, UnitCode = "A-101", PhysicalStatus = StorageUnitStatusConstants.Occupied, IsListed = true };
+
+        var agr = new RentalAgreement
+        {
+            Id = 14,
+            AgreementNo = "AGR-HCM-20261207-0014",
+            CustomerId = 10,
+            FacilityId = 1,
+            PolicyVersionId = 1,
+            StartDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(-5)),
+            EndDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(25)),
+            MonthlyRateSnapshot = 100000m,
+            DepositSnapshot = 100000m,
+            DepositBalance = 100000m,
+            Status = RentalAgreementStatusConstants.Active,
+            CreatedAt = now.AddDays(-5),
+            UpdatedAt = now.AddDays(-5)
+        };
+        var alloc = new UnitAllocation
+        {
+            Id = 201,
+            AgreementId = 14,
+            StorageUnitId = 101,
+            AllocationKind = AllocationKindConstants.Rental,
+            AllocationStartDate = agr.StartDate,
+            AllocationEndDate = agr.EndDate,
+            Status = AllocationStatusConstants.Active,
+            CreatedAt = now.AddDays(-5)
+        };
+        // Check-in inspection with Id = 1 (same Id as MoveOutRequest below)
+        var checkInInsp = new Inspection
+        {
+            Id = 1,
+            FacilityId = 1,
+            StorageUnitId = 101,
+            AgreementId = 14,
+            InspectedBy = 3,
+            InspectionType = InspectionTypeConstants.CheckIn,
+            Status = InspectionStatusConstants.Completed,
+            OverallCondition = OverallConditionConstants.Good,
+            Summary = "Counter check-in inspection completed.",
+            InspectedAt = now.AddDays(-5),
+            CreatedAt = now.AddDays(-5)
+        };
+        var moveOut = new MoveOutRequest
+        {
+            Id = 1,
+            AgreementId = 14,
+            RequestedBy = 10,
+            RequestedMoveOutDate = DateOnly.FromDateTime(DateTime.UtcNow),
+            Status = MoveOutStatusConstants.Requested,
+            CreatedAt = now,
+            UpdatedAt = now
+        };
+        var payment = new Payment
+        {
+            Id = 500,
+            CustomerId = 10,
+            Amount = 200000m,
+            Currency = "VND",
+            Method = "bank_transfer",
+            Provider = "SePay",
+            Status = PaymentConstants.StatusSucceeded,
+            IdempotencyKey = "pay-500",
+            Metadata = "{}",
+            CreatedAt = now.AddDays(-5),
+            UpdatedAt = now.AddDays(-5)
+        };
+        var inv = new Invoice
+        {
+            Id = 600,
+            AgreementId = 14,
+            CustomerId = 10,
+            InvoiceNo = "INV-600",
+            IssueDate = agr.StartDate,
+            DueDate = agr.StartDate,
+            Currency = "VND",
+            SubtotalAmount = 200000m,
+            TotalAmount = 200000m,
+            PaidAmount = 200000m,
+            Status = InvoiceStatusConstants.Paid,
+            CreatedAt = now.AddDays(-5),
+            UpdatedAt = now.AddDays(-5)
+        };
+        payment.TargetInvoiceId = 600;
+
+        db.Users.AddRange(staffUser, customerUser);
+        db.EmployeeProfiles.Add(new EmployeeProfile { UserId = 3, EmployeeCode = "EMP-003", FullName = "Staff A", EmploymentStatus = "active" });
+        db.CustomerProfiles.Add(customer);
+        db.Facilities.Add(fac);
+        db.UnitTypes.Add(unitType);
+        db.StorageUnits.Add(unit);
+        db.RentalAgreements.Add(agr);
+        db.UnitAllocations.Add(alloc);
+        db.Inspections.Add(checkInInsp);
+        db.MoveOutRequests.Add(moveOut);
+        db.Invoices.Add(inv);
+        db.Payments.Add(payment);
+        db.StaffFacilityAssignments.Add(new StaffFacilityAssignment { Id = 301, EmployeeId = 3, FacilityId = 1, AssignmentRole = RoleConstants.FacilityStaff, StartsAt = now.AddDays(-10) });
+        await db.SaveChangesAsync();
+
+        var service = new FacilityStaffService(db);
+
+        // Act 1: Staff opens /staff/inspections -> must ignore check_in inspection and show pending
+        var assigned = await service.GetAssignedInspectionsAsync(employeeUserId: 3, facilityId: 1);
+        var item = Assert.Single(assigned);
+        Assert.Equal("pending", item.Status);
+        Assert.Equal(InspectionTypeConstants.CheckOut, item.InspectionType);
+        Assert.Equal(0m, item.RefundAmount);
+        Assert.Null(item.Summary);
+
+        // Act 2: Staff submits move-out inspection using item.Id (= 1, colliding with check_in inspection Id = 1)
+        var submitResult = await service.SubmitInspectionReportAsync(
+            employeeUserId: 3,
+            inspectionId: item.Id,
+            new StaffSubmitInspectionReportRequest
+            {
+                OverallCondition = OverallConditionConstants.Good,
+                Summary = "Move-out unit clean",
+                DamageCost = 0m
+            });
+
+        Assert.NotEqual(1L, submitResult.InspectionId);
+        Assert.Equal(100000m, submitResult.RefundAmount);
+        Assert.Equal(2, await db.Inspections.CountAsync(i => i.AgreementId == 14));
+        var createdMoveOutInsp = await db.Inspections.FindAsync(submitResult.InspectionId);
+        Assert.NotNull(createdMoveOutInsp);
+        Assert.Equal(InspectionTypeConstants.CheckOut, createdMoveOutInsp.InspectionType);
+        Assert.Equal(InspectionStatusConstants.Completed, createdMoveOutInsp.Status);
     }
 }
