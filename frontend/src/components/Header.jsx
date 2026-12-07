@@ -8,7 +8,7 @@ import BrandLogo from "./BrandLogo";
 import LanguageSwitcher from "./LanguageSwitcher";
 import ThemeSwitcher from "./ThemeSwitcher";
 import AuthMenu from "./auth/AuthMenu";
-import { ADMIN_ROLES, CUSTOMER_ROLES, MANAGER_ROLES, STAFF_ROLES, hasAnyRole } from "../constants/roles";
+import { ADMIN_ROLES, BUSINESS_OPERATIONS_ROLES, CUSTOMER_ROLES, MANAGER_ROLES, STAFF_ROLES, hasAnyRole } from "../constants/roles";
 
 const NAV_DEFINITIONS = [
   { key: "dashboard", labelKey: "nav.customer_home", fallback: "Home", vi: "Trang chủ", to: "/customer/dashboard", style: "soft" },
@@ -154,10 +154,10 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
 
   // The storage catalog is the customer "Home": highlight that menu item there.
   const activeKey = active || activeKeyForPath(location.pathname);
-  const isStaffRole = hasAnyRole(user?.roles || [], [...ADMIN_ROLES, ...MANAGER_ROLES, ...STAFF_ROLES]);
+  const isStaffRole = hasAnyRole(user?.roles || [], [...ADMIN_ROLES, ...BUSINESS_OPERATIONS_ROLES, ...MANAGER_ROLES, ...STAFF_ROLES]);
   const isCustomerOnly = Boolean(user) &&
     hasAnyRole(user?.roles || [], CUSTOMER_ROLES) &&
-    !hasAnyRole(user?.roles || [], [...ADMIN_ROLES, ...MANAGER_ROLES, ...STAFF_ROLES]);
+    !hasAnyRole(user?.roles || [], [...ADMIN_ROLES, ...BUSINESS_OPERATIONS_ROLES, ...MANAGER_ROLES, ...STAFF_ROLES]);
   // The shared header is not told by the page, so read the same rules from the path:
   // staff screens and an employee's own profile hide the customer menu.
   const hideForPath = location.pathname.startsWith("/staff/") ||
@@ -297,6 +297,12 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
                       >
                         <span className="material-symbols-outlined text-[18px]" aria-hidden="true">dashboard</span>
                         {t("nav.admin_dashboard", "Admin Dashboard")}
+                      </Link>
+                    )}
+                    {hasAnyRole(user?.roles || [], BUSINESS_OPERATIONS_ROLES) && (
+                      <Link to="/ops/dashboard" onClick={() => setMenuOpen(false)} role="menuitem" className="flex w-full items-center gap-2.5 rounded-[6px] px-3 py-2 text-left text-[14px] font-medium text-ds-ink hover:bg-ds-sunken hover:text-ds-primary dark:text-zinc-100 dark:hover:bg-zinc-800">
+                        <span className="material-symbols-outlined text-[18px]" aria-hidden="true">dashboard</span>
+                        {t("nav.business_ops_group", "Business Operations Manager")}
                       </Link>
                     )}
                     {!hasAnyRole(user?.roles || [], ADMIN_ROLES) && hasAnyRole(user?.roles || [], MANAGER_ROLES) && (

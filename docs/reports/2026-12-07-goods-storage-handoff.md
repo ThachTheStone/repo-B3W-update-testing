@@ -73,3 +73,8 @@ Nhóm đã chốt 3 size, thay cho đề xuất 5 size ban đầu trong issue #3
 ## Kiểm tra cuối theo phạm vi CI
 
 Sau đồng bộ origin/dev (054a82e), `dotnet test --filter "Category!=Quarantine&Category!=LiveSql"` đạt **368/368**. Nhóm kiểm thử SQL/hàng hóa/size riêng đạt **61/61**, FE đạt **40/40**, lint không có error, build đạt. Kết quả này không bao gồm các bài đã gắn Quarantine và không xóa kết quả baseline lịch sử ở báo cáo trước.
+
+
+## Bổ sung sau rà soát vai trò/SignalR
+
+Xem [khôi phục 5 vai trò và SignalR](2026-12-07-five-roles-signalr-restoration.md): BOM đã tách khỏi FM, QR nhận lại sự kiện thanh toán. DB cũ cần migration tách BOM; kiểm thử mới 42 FE, 5 role API thật và 48 trường hợp portal. Phần khôi phục này không kết luận toàn bộ #26 đã xong.

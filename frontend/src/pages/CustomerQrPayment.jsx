@@ -1,3 +1,5 @@
+import { useSignalR } from "../context/SignalRContext";
+import { subscribePaymentRefresh } from "../domain/usecases/paymentRealtime.js";
 import { useCustomerText } from "../hooks/useCustomerText";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -14,6 +16,7 @@ export default function CustomerQrPayment() {
   const { tx, lang, money: localizedMoney } = useCustomerText();
   const { state } = useLocation();
   const navigate = useNavigate();
+  const { subscribe } = useSignalR();
   const [order] = useState(() => {
     if (state?.order?.isLiveOrder) return state.order;
     try { return JSON.parse(sessionStorage.getItem(SEPAY_ORDER_STORAGE_KEY) || "null"); } catch { return null; }
@@ -35,9 +38,10 @@ export default function CustomerQrPayment() {
     if (!order?.paymentId || paid) return;
     let active = true;
     const check = () => paymentApi.getPaymentStatus(order.paymentId).then(result => { if (active) acceptStatus(result); }).catch(() => {});
+    const unsubscribe = subscribePaymentRefresh(subscribe, order, check);
     check(); const timer = setInterval(check, 5000);
-    return () => { active = false; clearInterval(timer); };
-  }, [order?.paymentId, paid]);
+    return () => { active = false; unsubscribe(); clearInterval(timer); };
+  }, [order, paid, subscribe]);
   useEffect(() => {
     let active = true;
     if (checkInToken) QRCode.toDataURL(checkInToken, { width: 240, margin: 1 }).then(url => { if (active) setCheckInImage(url); }).catch(() => {});

@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 
 export default function AdminSidebar({
- navGroups = [], activeId, isOpen = false, onClose, isAdmin = false }) {
+ navGroups = [], activeId, isOpen = false, onClose, isAdmin = false, homePath }) {
   const { t } = useLanguage();
   const drawerRef = useRef(null);
   useEffect(() => {
@@ -31,7 +31,7 @@ export default function AdminSidebar({
       {/* Brand Header */}
       <div className="shrink-0 px-4 py-4 border-b border-zinc-900">
         <Link
-          to={isAdmin ? "/admin/dashboard" : "/manager/dashboard"}
+          to={homePath || (isAdmin ? "/admin/dashboard" : "/manager/dashboard")}
           onClick={onClose}
           className="block text-base font-bold text-white no-underline tracking-tight"
         >

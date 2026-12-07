@@ -7,7 +7,7 @@ import CustomerLayouts from "../layouts/CustomerLayouts";
 import StaffLayouts from "../layouts/StaffLayouts";
 import AdminLayouts from "../layouts/AdminLayouts";
 import RequireAuth from "../components/RequireAuth";
-import { STAFF_ROLES, MANAGER_ROLES, ADMIN_ROLES, CUSTOMER_ROLES } from "../constants/roles";
+import { STAFF_ROLES, MANAGER_ROLES, BUSINESS_OPERATIONS_ROLES, ADMIN_ROLES, CUSTOMER_ROLES } from "../constants/roles";
 import { useLanguage } from "../context/LanguageContext";
 import { useAuth } from "../hooks/useAuth";
 import { getDefaultRouteForUser } from "../constants/roles";
@@ -198,7 +198,7 @@ function AppRoutes() {
           </Route>
 
           {/* Protected management portal: shared layout chrome for Manager & Admin */}
-          <Route element={<RequireAuth allowedRoles={[...MANAGER_ROLES, ...ADMIN_ROLES]} />}>
+          <Route element={<RequireAuth allowedRoles={[...MANAGER_ROLES, ...BUSINESS_OPERATIONS_ROLES, ...ADMIN_ROLES]} />}>
           <Route element={<AdminLayouts />}>
             {/* Manager operations console: accessible to Facility Managers & System Administrators */}
             <Route element={<RequireAuth allowedRoles={[...MANAGER_ROLES, ...ADMIN_ROLES]} />}>
@@ -216,6 +216,16 @@ function AppRoutes() {
               <Route path="/manager/delinquent-cases" element={<ManagerDelinquentCases />} />
               <Route path="/manager/users" element={<ManagerFacilityUsersPage />} />
               <Route path="/manager/facility-users" element={<ManagerFacilityUsersPage />} />
+            </Route>
+
+            <Route element={<RequireAuth allowedRoles={BUSINESS_OPERATIONS_ROLES} />}>
+              <Route path="/ops/dashboard" element={<AdminDashboard />} />
+              <Route path="/ops/revenue" element={<AdminDashboard section="revenue" />} />
+              <Route path="/ops/capacity" element={<AdminDashboard section="capacity" />} />
+              <Route path="/ops/facility-report" element={<AdminDashboard section="facilities" />} />
+              <Route path="/ops/facilities" element={<AdminCrudPage resource="facilities" />} />
+              <Route path="/ops/facilities/:id" element={<AdminCrudPage resource="facilities" />} />
+              <Route path="/ops/pricing" element={<ManagerPricing />} />
             </Route>
 
             {/* Admin governance portal: strictly restricted to System Administrators */}

@@ -1,5 +1,5 @@
 import { canonicalPath } from "../../constants/routePaths.js";
-import { ADMIN_ROLES, MANAGER_ROLES, STAFF_ROLES, CUSTOMER_ROLES, hasAnyRole, getDefaultRouteForUser } from "../../constants/roles.js";
+import { ADMIN_ROLES, BUSINESS_OPERATIONS_ROLES, MANAGER_ROLES, STAFF_ROLES, CUSTOMER_ROLES, hasAnyRole, getDefaultRouteForUser } from "../../constants/roles.js";
 
 export function loginReturnPath(path = "") {
   if (!path.startsWith("/") || path.startsWith("//") || /[\\\s]/.test(path)) return "";
@@ -16,6 +16,7 @@ export function resolveLoginDestination(user, path = "") {
     ["/staff/", [...STAFF_ROLES, ...MANAGER_ROLES]],
     ["/manager/", [...MANAGER_ROLES, ...ADMIN_ROLES]],
     ["/admin/", ADMIN_ROLES],
+    ["/ops/", BUSINESS_OPERATIONS_ROLES],
   ];
   if (route === "/account/profile" && getDefaultRouteForUser(user) !== "/access-denied") return next;
   if (groups.some(([prefix, allowed]) => route.startsWith(prefix) && hasAnyRole(roles, allowed))) return next;

@@ -15,7 +15,7 @@ servers.push(await serve(5188,path.join(stage,'shared')),await serve(5189,path.j
 browser=await chromium.launch({channel:'msedge',headless:true});
 for(const split of [false,true]){
  const site='http://localhost:'+(split?5189:5188),app=split?'http://app.localhost:5189':site;
- for(const [role,group] of [[null,null],['Customer','customer'],['Staff','staff'],['Manager','manager'],['business_operations_manager','manager'],['Admin','admin']]){
+ for(const [role,group] of [[null,null],['Customer','customer'],['Staff','staff'],['Manager','manager'],['business_operations_manager','ops'],['Admin','admin']]){
  const ctx=await browser.newContext();
  if(role)await ctx.addInitScript(({app,role})=>{if(location.origin===app && !sessionStorage.getItem('e62-seeded')){sessionStorage.setItem('accessToken','e62-fixture');sessionStorage.setItem('currentUser',JSON.stringify({id:1,fullName:'E62',roles:[role]}));sessionStorage.setItem('e62-seeded','yes');}},{app,role});
  await ctx.route('**/api/v1/**',route=>route.fulfill({json:{success:true,data:route.request().url().includes('/auth/me')?{id:1,fullName:'E62',roles:role?[role]:[]}:[]}}));

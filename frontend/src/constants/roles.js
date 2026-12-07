@@ -20,6 +20,7 @@ export const ROLE_OPTIONS = Object.freeze([
   [USER_ROLES.CUSTOMER, "Customer"],
   [USER_ROLES.FACILITY_STAFF, "Facility Staff"],
   [USER_ROLES.FACILITY_MANAGER, "Facility Manager"],
+  [USER_ROLES.BUSINESS_OPERATIONS_MANAGER, "Business Operations Manager"],
   [USER_ROLES.SYSTEM_ADMINISTRATOR, "System Administrator"],
 ]);
 
@@ -41,10 +42,10 @@ export const ADMIN_ROLES = Object.freeze([
   USER_ROLES.SYSTEM_ADMIN,
 ]);
 
+export const BUSINESS_OPERATIONS_ROLES = Object.freeze([USER_ROLES.BUSINESS_OPERATIONS_MANAGER, "businessoperationsmanager", "operations"]);
+
 export const MANAGER_ROLES = Object.freeze([
   USER_ROLES.FACILITY_MANAGER,
-  USER_ROLES.BUSINESS_OPERATIONS_MANAGER,
-  "businessoperationsmanager", // BE also emits this legacy display role.
   USER_ROLES.MANAGER,
 ]);
 
@@ -65,6 +66,7 @@ export function hasAnyRole(userRoles = [], targetRoles = []) {
 export function getDefaultRouteForUser(user) {
   const roles = (user?.roles || []).map((r) => r.toLowerCase());
   if (hasAnyRole(roles, ADMIN_ROLES)) return "/admin/dashboard";
+  if (hasAnyRole(roles, BUSINESS_OPERATIONS_ROLES)) return "/ops/dashboard";
   if (hasAnyRole(roles, MANAGER_ROLES)) return "/manager/dashboard";
   if (hasAnyRole(roles, STAFF_ROLES)) return "/staff/dashboard";
   if (hasAnyRole(roles, CUSTOMER_ROLES)) return "/customer/dashboard";

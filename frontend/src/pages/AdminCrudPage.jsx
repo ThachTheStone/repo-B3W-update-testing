@@ -1,7 +1,7 @@
 import SelectDropdown from "@/components/ui/select-dropdown";
 import { useLanguage } from "../context/LanguageContext";
 import { useEffect, useState, useCallback } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useLocation } from "react-router-dom";
 import {
   Building2,
   Search,
@@ -108,6 +108,7 @@ export default function AdminCrudPage() {
   const { t } = useLanguage();
   const { id: paramFacilityId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [filters, setFilters] = useState(initialFilters);
   const [query, setQuery] = useState({ ...initialFilters, PageNumber: 1 });
@@ -172,7 +173,7 @@ export default function AdminCrudPage() {
     setFacilityDetail(null);
     setDetailError("");
     if (paramFacilityId) {
-      navigate("/admin/facilities", { replace: true });
+      navigate(location.pathname.startsWith("/ops/") ? "/ops/facilities" : "/admin/facilities", { replace: true });
     }
   }
 
