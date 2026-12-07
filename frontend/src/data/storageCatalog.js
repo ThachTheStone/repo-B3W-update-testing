@@ -6,6 +6,12 @@ import catalogApi from "../services/api/catalogApi";
 
 // Vietnamese labels and usage hints per unit-type code (the API names are English).
 export const TYPE_INFO = {
+  "STD-S": { vi: "Kho thường Nhỏ", group: "S", fits: "Thùng đồ cá nhân, tài liệu và nội thất nhỏ" },
+  "STD-M": { vi: "Kho thường Vừa", group: "M", fits: "Đồ gia đình, thiết bị và hàng kinh doanh" },
+  "STD-L": { vi: "Kho thường Lớn", group: "L", fits: "Lô hàng thương mại và hàng xếp pallet" },
+  "FRZ-S": { vi: "Kho đông lạnh Nhỏ", group: "S", fits: "Hàng cần bảo quản đông lạnh" },
+  "FRZ-M": { vi: "Kho đông lạnh Vừa", group: "M", fits: "Lô hàng cần bảo quản đông lạnh" },
+  "FRZ-L": { vi: "Kho đông lạnh Lớn", group: "L", fits: "Lô hàng đông lạnh lớn; cần xác nhận tải trọng" },
   "MINI-DRY": { vi: "Tủ khô mini", group: "MINI", fits: "Vali, hồ sơ, đồ theo mùa" },
   "S-DRY": { vi: "Kho khô S", group: "S", fits: "Đồ một phòng ngủ nhỏ, xe máy, thùng đồ" },
   "S-SEAFOOD": { vi: "Kho lạnh S", group: "S", fits: "Hàng thủy hải sản, thực phẩm cần giữ lạnh" },
@@ -16,14 +22,9 @@ export const TYPE_INFO = {
   "XL-CLIMATE": { vi: "Kho điều hòa XL", group: "XL", fits: "Kho doanh nghiệp, hàng cần ổn định nhiệt độ" },
 };
 
-export const SIZE_GROUPS = [
-  ["MINI", "1 m²"], ["S", "3 m²"], ["M", "6 m²"], ["L", "10 m²"], ["XL", "16 m²"],
-];
-
-// Unit types with air conditioning ("máy lạnh"): the climate-controlled ones such as XL-CLIMATE.
-export function hasAirCon(t) {
-  return /climate|air.?con/i.test(`${t?.code || ""} ${t?.name || ""}`);
-}
+export const SIZE_GROUPS = [["S", "Nhỏ · 4 m²"], ["M", "Vừa · 20 m²"], ["L", "Lớn · 120 m²"]];
+export function isFrozen(t) { return t?.storageMode === "frozen" || t?.code?.startsWith("FRZ-"); }
+export const hasAirCon = isFrozen; // Compatibility export for older callers; new UI uses preservation mode.
 
 export const money = (v) => (v == null ? "—" : `${new Intl.NumberFormat("vi-VN").format(Math.round(v))} đ`);
 export const num = (v) => new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 }).format(v);
@@ -38,7 +39,7 @@ export function typeDims(t) {
 }
 
 export function useStorageCatalog() {
-  const [state, setState] = useState({ loading: true, error: "", facilities: [], types: [], unitsByFacility: {} });
+  const [state, setState] = useState({ loading: true, error: "", facilities: [], types: [], unitsByFacility: {}, detailsByFacility: {} });
   const [reload, setReload] = useState(0);
 
   useEffect(() => {
@@ -47,9 +48,13 @@ export function useStorageCatalog() {
     (async () => {
       try {
         const [facilities, types] = await Promise.all([catalogApi.getFacilities(), catalogApi.getUnitTypes()]);
-        const lists = await Promise.all(facilities.map((f) => catalogApi.getAvailableUnits(f.id).catch(() => [])));
+        const [lists, details] = await Promise.all([
+          Promise.all(facilities.map(f => catalogApi.getAvailableUnits(f.id))),
+          Promise.all(facilities.map(f => catalogApi.getFacilityDetail(f.id))),
+        ]);
+        const detailsByFacility = Object.fromEntries(facilities.map((f, i) => [f.id, details[i]]));
         const unitsByFacility = Object.fromEntries(facilities.map((f, i) => [f.id, lists[i]]));
-        if (active) setState({ loading: false, error: "", facilities, types, unitsByFacility });
+        if (active) setState({ loading: false, error: "", facilities, types, unitsByFacility, detailsByFacility });
       } catch (err) {
         if (active) setState((s) => ({ ...s, loading: false, error: err?.message || "Không tải được danh sách kho." }));
       }
@@ -63,21 +68,26 @@ export function useStorageCatalog() {
     for (const f of state.facilities) {
       const units = state.unitsByFacility[f.id] || [];
       for (const t of state.types) {
+        const availability = state.detailsByFacility[f.id]?.unitTypes?.find(item => item.unitTypeId === t.id);
+        if (!availability || !availability.totalUnitCount) continue;
         const free = units.filter((u) => u.unitTypeId === t.id);
-        const rates = free.map((u) => u.customMonthlyRate ?? u.monthlyRate).filter((r) => r > 0);
+        const rate = availability.monthlyRate;
         out.push({
           key: `${f.id}-${t.id}`,
           facility: f,
           type: t,
           group: TYPE_INFO[t.code]?.group || "M",
-          count: free.length,
-          fromRate: rates.length ? Math.min(...rates) : null,
+          count: rate != null ? free.length : 0,
+          availableCount: free.length,
+          totalCount: availability.totalUnitCount,
+          fromRate: rate,
+          status: rate == null ? "unpriced" : free.length ? "available" : "full",
           units: free,
         });
       }
     }
     return out;
-  }, [state.facilities, state.types, state.unitsByFacility]);
+  }, [state.facilities, state.types, state.unitsByFacility, state.detailsByFacility]);
 
   return { ...state, offers, retry: () => setReload((n) => n + 1) };
 }

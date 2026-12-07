@@ -208,6 +208,10 @@ CREATE INDEX facility_areas_parent_area_id_idx ON [core].facility_areas (parent_
     WHERE parent_area_id IS NOT NULL;
 
 CREATE TABLE [core].unit_types (
+    storage_mode nvarchar(16) NULL,
+    size_code nvarchar(16) NULL,
+    is_bookable bit NOT NULL DEFAULT 1,
+
     id bigint IDENTITY(1,1) PRIMARY KEY,
     code nvarchar(255) NOT NULL UNIQUE,
     name nvarchar(255) NOT NULL,
@@ -404,6 +408,8 @@ CREATE TABLE [core].promotion_rules (
 CREATE INDEX promotion_rules_promotion_id_idx ON [core].promotion_rules (promotion_id);
 
 CREATE TABLE [core].reservations (
+    goods_categories_json nvarchar(1000) NULL,
+    goods_description nvarchar(1000) NULL,
     id bigint IDENTITY(1,1) PRIMARY KEY,
     reservation_code nvarchar(255) NOT NULL UNIQUE,
     customer_id bigint NOT NULL REFERENCES [core].customer_profiles(user_id) ON DELETE NO ACTION,

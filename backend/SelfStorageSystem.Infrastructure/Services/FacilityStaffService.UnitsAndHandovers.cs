@@ -312,7 +312,7 @@ public partial class FacilityStaffService : IFacilityStaffService
                     reservation.StartDate,
                     reservation.EndDate,
                     reservation.Status
-                );
+                ) { GoodsCategories = reservation.GoodsCategories, GoodsDescription = reservation.GoodsDescription };
 
                 StaffUnitSummaryDto? unitSummary = null;
                 var allocatedUnit = reservation.UnitAllocation?.StorageUnit;

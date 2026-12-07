@@ -8,12 +8,17 @@ export function groupCatalogOffers(offers) {
       groups.set(key, { ...offer, key, facilities: [offer.facility] });
       continue;
     }
+    const hadAvailable = current.count > 0;
+    const prefer = offer.count > 0
+      ? !hadAvailable || offer.fromRate < current.fromRate
+      : !hadAvailable && offer.fromRate != null && (current.fromRate == null || offer.fromRate < current.fromRate);
     current.count += offer.count;
     current.facilities.push(offer.facility);
-    if (offer.fromRate != null && (current.fromRate == null || offer.fromRate < current.fromRate)) {
+    if (prefer) {
       current.fromRate = offer.fromRate;
       current.facility = offer.facility;
-    } else if (!current.units.length && offer.count > 0) current.facility = offer.facility;
+      current.status = offer.status;
+    }
     current.units = [...current.units, ...offer.units];
   }
   return [...groups.values()];

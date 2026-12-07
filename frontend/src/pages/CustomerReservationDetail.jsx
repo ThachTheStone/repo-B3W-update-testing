@@ -1,3 +1,4 @@
+import { GoodsSummary } from "../components/BookingGoods";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import QRCode from "qrcode";
@@ -129,6 +130,7 @@ export default function CustomerReservationDetail() {
                 </div>
               ))}
             </dl>
+            <GoodsSummary categories={detail.goodsCategories} description={detail.goodsDescription} />
             {detail.checkInInstructions && (
               <section>
                 <h2 className="font-bold">{t("access.keypad_instructions", "Check-in instructions")}</h2>

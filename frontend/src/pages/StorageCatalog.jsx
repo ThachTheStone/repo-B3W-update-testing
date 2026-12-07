@@ -6,7 +6,7 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Search, X } from "lucide-react";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
-import { SIZE_GROUPS, TYPE_INFO, hasAirCon, num, typeDims, useStorageCatalog } from "../data/storageCatalog";
+import { SIZE_GROUPS, TYPE_INFO, isFrozen, num, typeDims, useStorageCatalog } from "../data/storageCatalog";
 
 // tx("Xem kho"): compare every unit type at every facility, filter, then book or open the detail page.
 
@@ -88,7 +88,7 @@ function StorageDetailModal({ typeOffers, onClose }) {
           <div className="flex flex-wrap items-center gap-6">
             <UnitTypeVisual area={type.areaM2} className="h-[240px] min-w-[240px] flex-1" />
             <div className="min-w-[260px] flex-1">
-              <p className="m-0 text-[12px] font-medium uppercase text-ds-primary-active dark:text-[#85B8FF]">{type.climateControlled ? tx("Kho kiểm soát nhiệt độ") : tx("Kho tiêu chuẩn")}</p>
+              <p className="m-0 text-[12px] font-medium uppercase text-ds-primary-active dark:text-[#85B8FF]">{isFrozen(type) ? tx("Kho đông lạnh") : tx("Kho thường")}</p>
               <h2 id="storage-detail-title" className="mb-3 mt-2 font-display text-[34px] font-medium leading-[1.12] lg:text-[40px]">{title}</h2>
               <p className="mb-5 mt-0 text-[18px] leading-[1.6] text-[#44546F] dark:text-zinc-300">{tx(info?.fits || type.description)}{tx(". Ra vào bằng mã PIN cá nhân.")}</p>
               <dl className="m-0 grid grid-cols-3 gap-2.5">
@@ -114,7 +114,7 @@ function StorageDetailModal({ typeOffers, onClose }) {
                   <span className="text-[13px] text-ds-muted dark:text-zinc-400">{[o.facility.address, o.facility.city].filter(Boolean).join(", ")}{o.facility.openingTime ? ` · ${o.facility.openingTime.slice(0, 5)} – ${(o.facility.closingTime || "").slice(0, 5)}` : ""}</span>
                 </span>
                 <span className={`text-[14px] font-semibold ${o.count ? "text-ds-primary-active dark:text-[#85B8FF]" : "text-[#626F86]"}`}>
-                  {o.count ? (lang === "en" ? `${o.count} available · from ${localizedMoney(o.fromRate)}/month` : `Còn ${o.count} ô · từ ${localizedMoney(o.fromRate)}/tháng`) : tx("Hết chỗ")}
+                  {o.count ? (lang === "en" ? `${o.count} available · from ${localizedMoney(o.fromRate)}/month` : `Còn ${o.count} ô · từ ${localizedMoney(o.fromRate)}/tháng`) : tx(o.fromRate == null ? "Chưa có giá" : "Hết chỗ")}
                 </span>
               </li>
             ))}
@@ -129,7 +129,7 @@ function StorageDetailModal({ typeOffers, onClose }) {
           <button type="button" disabled={!best}
             onClick={() => navigate(`/customer/booking?step=details&facilityId=${best.facility.id}&unitTypeId=${type.id}`)}
             className={`flex h-12 items-center justify-center rounded-[6px] bg-ds-primary px-6 text-[16px] font-medium text-white hover:bg-ds-primary-hover disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}>
-            {best ? tx("Đặt kho này") : tx("Hết chỗ")}
+            {best ? tx("Đặt kho này") : tx("Chưa thể đặt kho")}
           </button>
         </div>
       </div>
@@ -171,7 +171,7 @@ export default function StorageCatalog() {
   };
 
   const list = useMemo(() => groupCatalogOffers(offers
-    .filter((o) => (fac === "all" || String(o.facility.id) === fac) && (size === "all" || o.group === size) && (ac === "all" || hasAirCon(o.type) === (ac === "yes")) && (!onlyFree || o.count > 0) && matches(o)))
+    .filter((o) => (fac === "all" || String(o.facility.id) === fac) && (size === "all" || o.group === size) && (ac === "all" || isFrozen(o.type) === (ac === "yes")) && (!onlyFree || o.count > 0) && matches(o)))
     .sort((a, b) => (b.count > 0) - (a.count > 0) || (a.fromRate ?? Infinity) - (b.fromRate ?? Infinity) || a.type.areaM2 - b.type.areaM2),
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [offers, fac, size, ac, onlyFree, query, lang]);
@@ -201,15 +201,15 @@ export default function StorageCatalog() {
             <span className="mb-2">{tx("Kích thước")}</span>
             <select value={size} onChange={(e) => setSize(e.target.value)} className={`h-11 w-[240px] max-w-full rounded-[6px] border border-ds-line bg-white px-3 text-[15px] font-normal text-ds-ink dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 ${focusRing}`}>
               <option value="all">{tx("Tất cả kích thước")}</option>
-              {SIZE_GROUPS.map(([g, label]) => <option key={g} value={g}>{label}</option>)}
+              {SIZE_GROUPS.map(([g, label]) => <option key={g} value={g}>{tx(label)}</option>)}
             </select>
           </label>
           <fieldset className="m-0 border-0 p-0">
-            <legend className={legendClass}>{tx("Máy lạnh")}</legend>
+            <legend className={legendClass}>{tx("Loại bảo quản")}</legend>
             <div className="flex flex-wrap gap-2">
               <Chip on={ac === "all"} onClick={() => setAc("all")}>{tx("Tất cả")}</Chip>
-              <Chip on={ac === "yes"} onClick={() => setAc("yes")}>{tx("Có")}</Chip>
-              <Chip on={ac === "no"} onClick={() => setAc("no")}>{tx("Không")}</Chip>
+              <Chip on={ac === "yes"} onClick={() => setAc("yes")}>{tx("Kho đông lạnh")}</Chip>
+              <Chip on={ac === "no"} onClick={() => setAc("no")}>{tx("Kho thường")}</Chip>
             </div>
           </fieldset>
           <label className="flex h-11 cursor-pointer items-center gap-2.5 text-[14px] font-semibold">
@@ -246,14 +246,14 @@ export default function StorageCatalog() {
                     <div className="relative">
                       <UnitTypeVisual area={o.type.areaM2} />
                       <span className={`absolute right-2.5 top-2.5 rounded-[4px] px-2 py-1 text-[12px] font-bold ${free ? "bg-ds-primary-soft text-ds-primary-active" : "border border-ds-line bg-white text-[#44546F]"}`}>
-                        {free ? (lang === "en" ? `${o.count} available` : `Còn ${o.count} ô`) : tx("Hết chỗ")}
+                        {free ? (lang === "en" ? `${o.count} available` : `Còn ${o.count} ô`) : tx(o.fromRate == null ? "Chưa có giá" : "Hết chỗ")}
                       </span>
                     </div>
                     <h2 className="mb-1 mt-4 text-[21px] font-medium leading-snug">{tx(TYPE_INFO[o.type.code]?.vi || o.type.name)} · {num(o.type.areaM2)} m²</h2>
                     <p className="m-0 text-[14px] text-ds-muted dark:text-zinc-400">{o.facilities.length === 1 ? o.facility.name : `${o.facilities.length} ${lang === "en" ? "locations" : "cơ sở"}`} · {typeDims(o.type)}</p>
                     <p className="mb-0 mt-2.5 flex-1 text-[16px] leading-relaxed text-[#44546F] dark:text-zinc-300">{tx(TYPE_INFO[o.type.code]?.fits || o.type.description)}</p>
                     <p className="mb-0 mt-3 text-[14px]">
-                      {free ? <>{tx("Từ")} <strong className="font-display text-[20px] text-ds-primary-active dark:text-[#85B8FF]">{localizedMoney(o.fromRate)}</strong>{tx("/tháng")}</> : <span className="text-ds-muted">{tx("Tạm hết chỗ")}</span>}
+                      {free ? <>{tx("Từ")} <strong className="font-display text-[20px] text-ds-primary-active dark:text-[#85B8FF]">{localizedMoney(o.fromRate)}</strong>{tx("/tháng")}</> : <span className="text-ds-muted">{tx(o.fromRate == null ? "Chưa có giá" : "Tạm hết chỗ")}</span>}
                     </p>
                     <div className="mt-3.5 flex gap-2">
                       <button type="button" onClick={() => setDetailTypeId(o.type.id)}

@@ -136,7 +136,8 @@ public class Phase3Group1DomainLogicTests
         await db.SaveChangesAsync();
 
         var service = new CustomerReservationService(db, Options.Create(new ReservationSettings()), NullLogger<CustomerReservationService>.Instance);
-        var req = new CreateReservationRequest { FacilityId = 1, UnitTypeId = 1, StorageUnitId = 10, StartDate = today.AddDays(1), DurationMonths = 1 };
+        var req = new CreateReservationRequest {
+            GoodsCategories = new() { "household" }, FacilityId = 1, UnitTypeId = 1, StorageUnitId = 10, StartDate = today.AddDays(1), DurationMonths = 1 };
 
         var first = await service.CreateReservationAsync(1, req);
         Assert.Equal("pending", first.Status);

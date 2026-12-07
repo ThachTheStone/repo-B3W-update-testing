@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const base = process.env.TEST_BASE_URL || 'http://localhost:5174';
 const user = { id: 1, roles: ['Customer'], fullName: 'Review fixture', email: 'review@example.test', phoneNumber: '0900000001' };
 const facility = { id: 2, name: 'Review facility' };
-const type = { id: 1, code: 'S-DRY', name: 'Storage S', areaM2: 3, widthM: 1.5, lengthM: 2, heightM: 2.5, volumeM3: 7.5 };
+const type = { id: 1, code: 'STD-S', storageMode: 'standard', sizeCode: 'small', name: 'Storage S', areaM2: 4, widthM: 2, lengthM: 2, heightM: 2.5, volumeM3: 10 };
 const quote = { rentSubtotal: 1234567, durationMonths: 1, totalTaxAmount: 0, depositAmount: 0, discountAmount: 0, bookingFee: 0, firstPaymentAmount: 1234567, totalContractAmount: 1234567 };
 (async () => {
   const browser = await chromium.launch({ headless: true, channel: 'msedge' });
@@ -31,7 +31,7 @@ const quote = { rentSubtotal: 1234567, durationMonths: 1, totalTaxAmount: 0, dep
             : { json: { success: true, data: quote } });
         }
         if (route.request().method() !== 'GET') mutations++;
-        const data = path.endsWith('/auth/me') ? user : path.endsWith('/facilities') ? [facility] : path.endsWith('/unit-types') ? [type] : [];
+        const data = path.endsWith('/auth/me') ? user : path.endsWith('/facilities') ? [facility] : path.endsWith('/unit-types') ? [type] : path.endsWith('/facilities/2') ? { ...facility, unitTypes: [{unitTypeId:1,totalUnitCount:2,availableUnitCount:2,monthlyRate:100000}] } : path.endsWith('/units/available') ? [{id:1,unitTypeId:1,monthlyRate:100000}] : [];
         return route.fulfill({ json: { success: true, data } });
       });
       await page.goto(`${base}/customer/booking?step=details&facilityId=2&unitTypeId=1`);
@@ -40,6 +40,9 @@ const quote = { rentSubtotal: 1234567, durationMonths: 1, totalTaxAmount: 0, dep
       await page.locator('input[type="tel"]').fill(user.phoneNumber);
       await page.locator('[role="gridcell"] button:not([disabled])').first().click();
       await page.locator('input[name="time"]').first().check();
+      await page.locator('.goods-trigger').click();
+      await page.locator('input[name="goodsCategory"][value="household"]').check();
+      await page.locator('.goods-done').click();
       await page.locator('.booking-next').click();
       await page.getByRole('status').filter({ hasText: lang === 'vi' ? 'Đang tải báo giá' : 'Loading quote' }).waitFor();
       assert.equal(await page.locator('.quote-total').count(), 0);
@@ -52,8 +55,7 @@ const quote = { rentSubtotal: 1234567, durationMonths: 1, totalTaxAmount: 0, dep
       await page.locator('.quote-total').first().waitFor();
       assert.equal(await page.locator('.booking-next').isEnabled(), true);
       assert.match(await page.locator('.quote-total').first().innerText(), /1[.,]234[.,]567/);
-      assert.equal(await page.getByRole('switch').isDisabled(), true);
-      assert.equal(await page.getByRole('switch').getAttribute('aria-checked'), 'false');
+      assert.equal(await page.getByRole('switch').count(), 0);
       // Invalid promotion must remain editable and recover without losing the draft.
       quoteMode = 'error';
       await page.locator('.quote-promo input').fill('INVALID');
@@ -67,12 +69,16 @@ const quote = { rentSubtotal: 1234567, durationMonths: 1, totalTaxAmount: 0, dep
       // Re-enter the same quote and fail: previously successful prices must disappear.
       await page.locator('.booking-bottom > button').first().click();
       quoteMode = 'error';
+      await page.locator('.goods-trigger').click();
+      await page.locator('input[name="goodsCategory"][value="household"]').check();
+      await page.locator('.goods-done').click();
       await page.locator('.booking-next').click();
       await page.getByRole('alert').filter({ hasText: lang === 'vi' ? 'Không tải được báo giá' : 'Unable to load the quote' }).waitFor();
       assert.equal(await page.locator('.quote-total').count(), 0);
       assert.equal(await page.locator('.booking-next').isDisabled(), true);
       assert.equal(quoteCalls, 5);
       assert.equal(mutations, 0);
+      await page.route('**/units/available**', route => route.fulfill({json:{success:true,data:[]}}));
       await page.goto(`${base}/customer/storage-detail`);
       const browse = page.getByRole('link', { name: lang === 'vi' ? 'Xem danh sách kho trống' : 'Browse Available Units', exact: true });
       assert.equal(await browse.getAttribute('href'), '/storage?available=true');

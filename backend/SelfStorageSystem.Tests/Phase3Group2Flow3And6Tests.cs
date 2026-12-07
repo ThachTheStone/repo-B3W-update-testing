@@ -47,6 +47,7 @@ public class Phase3Group2Flow3And6HttpTests
 
         var rsvResp = await custClient.PostAsJsonAsync("/api/v1/reservations", new CreateReservationRequest
         {
+            GoodsCategories = new() { "household" },
             FacilityId = 1,
             UnitTypeId = 1,
             StorageUnitId = storageUnitId,
@@ -617,6 +618,7 @@ public class Phase3Group2SqlServerEndToEndTests : IClassFixture<SqlServerCleanIn
         // 1. Flow 1 + Flow 2 on SQL Server to obtain a real checked-in active agreement
         var rsvResp = await cust.PostAsJsonAsync("/api/v1/reservations", new CreateReservationRequest
         {
+            GoodsCategories = new() { "household" },
             FacilityId = 1,
             UnitTypeId = 1,
             StorageUnitId = 1,
@@ -865,6 +867,7 @@ public class Phase3Group2SqlServerEndToEndTests : IClassFixture<SqlServerCleanIn
         // Create & check in reservation on unit 2
         var rsvResp = await cust.PostAsJsonAsync("/api/v1/reservations", new CreateReservationRequest
         {
+            GoodsCategories = new() { "household" },
             FacilityId = 1,
             UnitTypeId = 1,
             StorageUnitId = 2,

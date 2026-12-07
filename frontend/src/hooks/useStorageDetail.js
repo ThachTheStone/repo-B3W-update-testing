@@ -1,3 +1,4 @@
+import { getGoodsError } from "../domain/usecases/bookingGoods";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import catalogApi from "../services/api/catalogApi";
@@ -224,14 +225,16 @@ export function useStorageDetail() {
     setAppliedVoucher("");
   };
 
+  const [goods, setGoods] = useState({ goodsCategories: [], goodsDescription: "" });
+  const patchGoods = values => setGoods(old => ({ ...old, ...values }));
   const [booking, setBooking] = useState(null);
   const [bookingLoading, setBookingLoading] = useState(false);
   const [bookingError, setBookingError] = useState("");
 
-  const canSubmit = Boolean(unit) && agreeTerms && agreeLock && !pricingLoading && !bookingLoading && !isCustomDateInvalid && !pricingError;
+  const canSubmit = !getGoodsError(goods.goodsCategories, goods.goodsDescription, lang) && Boolean(unit) && agreeTerms && agreeLock && !pricingLoading && !bookingLoading && !isCustomDateInvalid && !pricingError;
 
   const submitBooking = async () => {
-    if (!unit) return null;
+    if (!canSubmit) return null;
     setBookingLoading(true);
     setBookingError("");
     const idempotencyKey = typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `rsv-${Date.now()}`;
@@ -244,6 +247,7 @@ export function useStorageDetail() {
         durationMonths,
         promotionCode: appliedVoucher.trim() || undefined,
         idempotencyKey,
+        ...goods,
       });
       const checkout = await paymentApi.createCheckout({
         reservationId: reservation.reservationId,
@@ -267,6 +271,7 @@ export function useStorageDetail() {
   };
 
   return {
+    goods, patchGoods,
     unit,
     unitLoading,
     unitError,

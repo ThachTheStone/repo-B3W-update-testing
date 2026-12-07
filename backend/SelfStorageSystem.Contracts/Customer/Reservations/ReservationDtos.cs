@@ -27,6 +27,8 @@ public sealed record CancelReservationResponse(long ReservationId, string Status
 
 public class ReservationSummaryDto
 {
+    public string[] GoodsCategories { get; set; } = Array.Empty<string>();
+    public string? GoodsDescription { get; set; }
     public long Id { get; set; }
     public string ReservationCode { get; set; } = string.Empty;
     public long FacilityId { get; set; }

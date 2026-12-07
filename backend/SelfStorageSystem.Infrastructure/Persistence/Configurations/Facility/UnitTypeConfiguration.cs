@@ -23,6 +23,9 @@ public sealed class UnitTypeConfiguration : IEntityTypeConfiguration<UnitType>
             .HasColumnType("numeric(10, 2)")
             .HasColumnName("area_m2");
         entity.Property(e => e.ClimateControlled).HasColumnName("climate_controlled");
+        entity.Property(e => e.StorageMode).HasMaxLength(16).HasColumnName("storage_mode");
+        entity.Property(e => e.SizeCode).HasMaxLength(16).HasColumnName("size_code");
+        entity.Property(e => e.IsBookable).HasColumnName("is_bookable");
         entity.Property(e => e.Code).HasMaxLength(255).HasColumnName("code");
         entity.Property(e => e.CreatedAt).HasDefaultValueSql("(sysutcdatetime())").HasColumnName("created_at");
         entity.Property(e => e.Description).HasMaxLength(255).HasColumnName("description");

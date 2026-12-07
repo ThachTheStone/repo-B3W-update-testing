@@ -19,3 +19,10 @@ test('size step: any chosen unit is enough, whatever volume was typed',()=>{
  assert.equal(canLeaveSpaceStep(15),true);assert.equal(canLeaveSpaceStep(7.5),true);
  assert.equal(canLeaveSpaceStep(undefined),false);assert.equal(canLeaveSpaceStep(0),false);
 });
+
+test('available branch determines bookable price even when a full branch is cheaper',()=>{
+ for(const rows of [[offer(1,1,100,0),offer(2,1,200,2)],[offer(2,1,200,2),offer(1,1,100,0)]]){
+  const [group]=groupCatalogOffers(rows);
+  assert.equal(group.fromRate,200); assert.equal(group.facility.id,2); assert.equal(group.count,2);
+ }
+});

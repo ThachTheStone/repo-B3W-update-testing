@@ -63,6 +63,41 @@ public class CustomerStoredItemServiceTests
         Assert.Equal(2, result.Items.Count);
     }
 
+    [Theory]
+    [InlineData("Burgundy sofa", false)]
+    [InlineData("Drugstore display shelf", false)]
+    [InlineData("Ma túy", true)]
+    [InlineData("Ma tuý", true)]
+    [InlineData("ma tuy", true)]
+    public async Task DeclareStoredItems_KeywordRegression(string itemName, bool prohibited)
+    {
+        await using var db = CreateInMemoryDbContext();
+        db.RentalAgreements.Add(new RentalAgreement
+        {
+            Id = 100, AgreementNo = "AGR-GOODS", CustomerId = 7, FacilityId = 1,
+            ReservationId = 10, PolicyVersionId = 1, Status = "active",
+            StartDate = DateOnly.FromDateTime(DateTime.UtcNow),
+            EndDate = DateOnly.FromDateTime(DateTime.UtcNow.AddMonths(1)),
+            CreatedAt = DateTimeOffset.UtcNow, UpdatedAt = DateTimeOffset.UtcNow
+        });
+        await db.SaveChangesAsync();
+        var service = new CustomerStoredItemService(db);
+        var request = new DeclareStoredItemsRequest(new List<CreateStoredItemDto>
+        {
+            new(itemName, StoredItemCategoryConstants.Furniture, null, 1, 100000m, null, null)
+        });
+        if (prohibited)
+        {
+            await Assert.ThrowsAsync<AppValidationException>(() => service.DeclareStoredItemsAsync(7, 100, request));
+            Assert.Empty(db.StoredItems);
+        }
+        else
+        {
+            var result = await service.DeclareStoredItemsAsync(7, 100, request);
+            Assert.Single(result.Items);
+        }
+    }
+
     [Fact]
     public async Task DeclareStoredItems_AgreementNotFound_ThrowsAppNotFoundException()
     {

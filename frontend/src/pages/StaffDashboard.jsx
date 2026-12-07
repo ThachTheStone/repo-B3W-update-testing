@@ -937,6 +937,8 @@ export default function StaffDashboard({ initialTab = "checkin" }) {
                 {activeTab === "checkin" && (
 
                   <StaffReservationLookup
+                    key={selectedFacilityId}
+                    reservations={reservations}
                     facilityId={selectedFacilityId ? Number(selectedFacilityId) : null}
                     onCheckInComplete={() => selectedFacilityId && loadDashboardData(selectedFacilityId)}
                   />

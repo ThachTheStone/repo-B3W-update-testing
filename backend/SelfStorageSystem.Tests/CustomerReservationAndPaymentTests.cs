@@ -772,6 +772,7 @@ public class CustomerReservationAndPaymentTests
 
         var request = new CreateReservationRequest
         {
+            GoodsCategories = new() { "household" },
             FacilityId = facilityId,
             UnitTypeId = unitTypeId,
             StorageUnitId = null,

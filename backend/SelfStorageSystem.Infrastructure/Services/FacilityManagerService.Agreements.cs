@@ -315,6 +315,8 @@ public partial class FacilityManagerService : IFacilityManagerService
 
         return new ManagerAgreementDetailDto
         {
+            GoodsCategories = agreement.Reservation?.GoodsCategories ?? Array.Empty<string>(),
+            GoodsDescription = agreement.Reservation?.GoodsDescription,
             Id = agreement.Id,
             AgreementNo = agreement.AgreementNo,
             CustomerId = agreement.CustomerId,

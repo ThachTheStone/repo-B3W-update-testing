@@ -1,3 +1,4 @@
+import { GoodsSummary } from "../components/BookingGoods";
 import { useLanguage } from "../context/LanguageContext";
 import { useEffect, useState, useCallback } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
@@ -313,6 +314,8 @@ export default function ManagerAgreementDetailPage() {
             </div>
           </div>
         </section>
+
+        <GoodsSummary categories={agreement.goodsCategories} description={agreement.goodsDescription} />
 
         {/* 2. Điều I: Thông tin các bên ký kết (Hai bên tham gia hợp đồng) */}
         <section className="page-break-inside-avoid space-y-3">

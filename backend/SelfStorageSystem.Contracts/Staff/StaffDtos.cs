@@ -166,7 +166,11 @@ public record StaffReservationSummaryDto(
     DateOnly StartDate,
     DateOnly EndDate,
     string Status
-);
+)
+{
+    public string[] GoodsCategories { get; init; } = Array.Empty<string>();
+    public string? GoodsDescription { get; init; }
+}
 
 public record StaffTransferSummaryDto(
     long TransferRequestId,
@@ -328,7 +332,11 @@ public record StaffReservationLookupDto(
     DateTimeOffset CreatedAt,
     string? CustomerIdentityNumberMasked = null,
     List<BackupStorageUnitDto>? AvailableBackupUnits = null
-);
+)
+{
+    public string[] GoodsCategories { get; init; } = Array.Empty<string>();
+    public string? GoodsDescription { get; init; }
+}
 
 public record AssignUnitToReservationRequest(
     long StorageUnitId

@@ -382,6 +382,7 @@ public class Phase3Group1HttpIntegrationTests
         // 2. Create Reservation with IdempotencyKey + Replay
         var reqBody = new CreateReservationRequest
         {
+            GoodsCategories = new() { "household" },
             FacilityId = 1,
             UnitTypeId = 1,
             StorageUnitId = 101,
@@ -547,6 +548,7 @@ public class Phase3Group1HttpIntegrationTests
         var startDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(2);
         var resp = await client.PostAsJsonAsync("/api/v1/reservations", new CreateReservationRequest
         {
+            GoodsCategories = new() { "household" },
             FacilityId = 1,
             UnitTypeId = 1,
             StartDate = startDate,
@@ -601,6 +603,7 @@ public class Phase3Group1HttpIntegrationTests
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", custToken);
         var createResp = await client.PostAsJsonAsync("/api/v1/reservations", new CreateReservationRequest
         {
+            GoodsCategories = new() { "household" },
             FacilityId = 1,
             UnitTypeId = 1,
             StorageUnitId = 101,
