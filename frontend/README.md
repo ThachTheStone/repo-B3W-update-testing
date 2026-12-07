@@ -27,10 +27,10 @@ Yêu cầu Node.js 22.12+ và npm. Từ thư mục `fe`:
 ```powershell
 Copy-Item .env.example .env.local
 npm ci
-npm run dev -- --host localhost --port 5174 --strictPort
+npm run dev -- --host localhost --port 5173 --strictPort
 ```
 
-Mở `http://localhost:5174/home`. Trong `.env.local` đặt:
+Mở `http://localhost:5173/home`. Trong `.env.local` đặt:
 
 ```dotenv
 VITE_API_URL=http://localhost:51283/api
@@ -38,8 +38,8 @@ VITE_APP_NAME=G5 _StorageFlexible
 ```
 
 Đổi địa chỉ API theo BE thực tế. BE phải cho phép origin FE qua CORS
-(ví dụ `http://localhost:5174`). Nếu cấu hình BE hiện chỉ cho phép cổng 5173,
-chạy FE bằng `npm run dev -- --host localhost --port 5173 --strictPort`.
+(mặc định `http://localhost:5173`). Vite dừng nếu cổng bị chiếm, không tự nhảy cổng.
+Nếu cần cổng khác, dùng `--port <cổng>` và cập nhật CORS/Google origin tương ứng.
 Các biến `VITE_*` được gửi tới trình duyệt: không đặt bí mật backend trong đó.
 Google sign-in cần client ID hợp lệ và origin được đăng ký.
 
@@ -56,7 +56,7 @@ Build/test không thay thế kiểm thử đầy đủ các role với BE.
 Bản nền còn cảnh báo lint từ code cũ; các thay đổi mới cần được rà soát riêng.
 
 Nếu dev server báo `504 Outdated Optimize Dep`, dừng server rồi chạy lại với
-`npm run dev -- --host localhost --port 5174 --strictPort --force`.
+`npm run dev -- --host localhost --port 5173 --strictPort --force`.
 Không chạy một Vite server kiểm thử thứ hai dùng chung cache với dev server.
 
 ## Làm việc tiếp từ bản nền

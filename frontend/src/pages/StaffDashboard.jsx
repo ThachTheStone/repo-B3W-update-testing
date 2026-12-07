@@ -1,3 +1,4 @@
+import { getUnitStatistics } from "../domain/usecases/unitStatistics";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Link } from "react-router-dom";
@@ -37,7 +38,7 @@ import staffMoveOutService from "../api/staffMoveOutService";
 
 import facilityService from "../api/facilityService";
 
-import { STORAGE_UNIT_STATUS, RESERVATION_STATUS } from "../constants/rentalConstants";
+import { RESERVATION_STATUS } from "../constants/rentalConstants";
 
 import { TICKET_STATUS } from "../constants/ticketConstants";
 
@@ -305,43 +306,7 @@ export default function StaffDashboard({ initialTab = "checkin" }) {
 
   // Derived real KPI statistics
 
-  const totalUnits = units.length;
-
-  const vacantUnits = units.filter(
-
-    (u) => u.status === STORAGE_UNIT_STATUS.AVAILABLE || u.status === "vacant"
-
-  ).length;
-
-  const occupiedUnits = units.filter(
-
-    (u) => u.status === STORAGE_UNIT_STATUS.OCCUPIED || u.status === "rented"
-
-  ).length;
-
-  const pendingUnits = units.filter(
-
-    (u) => u.status === STORAGE_UNIT_STATUS.RESERVED || u.status === "pending"
-
-  ).length;
-
-  const cleaningUnits = units.filter(
-
-    (u) => u.status === STORAGE_UNIT_STATUS.CLEANING || u.status === "cleaning"
-
-  ).length;
-
-  const maintenanceUnits = units.filter(
-
-    (u) => u.status === STORAGE_UNIT_STATUS.MAINTENANCE || u.status === "under_maintenance"
-
-  ).length;
-
-  const occupancyRate =
-
-    totalUnits > 0 ? Math.round((occupiedUnits / totalUnits) * 100) : 0;
-
-
+  const { totalUnits, vacantUnits, occupiedUnits, pendingUnits, cleaningUnits, maintenanceUnits, occupancyRate } = getUnitStatistics(units);
 
   // Khử trùng lặp nhiệm vụ: Mỗi TicketId / TicketNo chỉ hiển thị DUY NHẤT 1 bản ghi nhiệm vụ
 

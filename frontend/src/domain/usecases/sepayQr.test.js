@@ -82,6 +82,8 @@ test("buildBookingQrOrder preserves live BE reservation, checkout, unitCode, and
     },
   });
 
+  assert.equal(order.date, "10/12/2026");
+  assert.equal(order.storage.date, "10/12/2026");
   assert.equal(order.isLiveOrder, true);
   assert.equal(order.code, "RSV-20261206-00042");
   assert.equal(order.transferContent, "DH77");

@@ -1,6 +1,6 @@
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
-const base = process.env.TEST_BASE_URL || 'http://localhost:5174';
+const base = process.env.TEST_BASE_URL || 'http://localhost:5173';
 const user = { id: 1, roles: ['Customer'], fullName: 'Review fixture', email: 'review@example.test', phoneNumber: '0900000001' };
 const facility = { id: 2, name: 'Review facility' };
 const type = { id: 1, code: 'STD-S', storageMode: 'standard', sizeCode: 'small', name: 'Storage S', areaM2: 4, widthM: 2, lengthM: 2, heightM: 2.5, volumeM3: 10 };
@@ -78,7 +78,7 @@ const quote = { rentSubtotal: 1234567, durationMonths: 1, totalTaxAmount: 0, dep
       await page.locator('input[type="email"]').fill(user.email);
       await page.locator('input[type="tel"]').fill(user.phoneNumber);
       await page.locator('[role="gridcell"] button:not([disabled])').first().click();
-      await page.locator('input[name="time"]').first().check();
+      assert.equal(await page.locator('input[name="time"]').count(), 0);
       for (const text of ['Ma túy', 'Ma tuý', 'ma tuy', 'MA   TUY', 'ma-tuý', 'ma tu\u0301y']) {
         await panel.locator('textarea').fill(text);
         assert.equal(await page.locator('.booking-next').isDisabled(), true, text);
