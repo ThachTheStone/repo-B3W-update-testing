@@ -69,3 +69,7 @@ Nguồn duy nhất là `core.unit_types.size_code` (small/medium/large). BE Staf
 Migration legacy ánh xạ MINI-DRY/S-DRY/S-SEAFOOD → small; M-DRY/M-SEAFOOD/M-WARM → medium; L-WARM/XL-CLIMATE → large. Chỉ cập nhật size_code còn NULL; không ghi đè phân loại đã thiết lập. Loại tự tạo không có trong bảng giữ NULL và không được tự đoán: xuất hiện trong danh sách tất cả, giữ tên gốc trên Staff, cần quản trị phân loại rõ ràng. Không thay FK, mã ô, trạng thái đơn hay tiền của hợp đồng cũ.
 
 Nhóm đã chốt 3 size, thay cho đề xuất 5 size ban đầu trong issue #39. Cột chuẩn tên `size_code`, API `sizeCode`; query Staff vẫn tên `sizeCategory` để tương thích URL hiện có. Kiểm thử SQL riêng áp dụng hai migration V2 + legacy, tạo sáu ô ở database tạm và kiểm tra bộ lọc Staff trả đúng nhóm/cả hai mode, đặc biệt medium 20 m². FE test xác nhận tên gây nhiễu không ảnh hưởng phân loại.
+
+## Kiểm tra cuối theo phạm vi CI
+
+Sau đồng bộ origin/dev (054a82e), `dotnet test --filter "Category!=Quarantine&Category!=LiveSql"` đạt **368/368**. Nhóm kiểm thử SQL/hàng hóa/size riêng đạt **61/61**, FE đạt **40/40**, lint không có error, build đạt. Kết quả này không bao gồm các bài đã gắn Quarantine và không xóa kết quả baseline lịch sử ở báo cáo trước.
