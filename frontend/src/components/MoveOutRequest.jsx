@@ -1,8 +1,11 @@
 import DatePicker from "@/components/ui/date-picker";
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import RefundPreview from "./RefundPreview";
 import rentalService from "../api/customerRentalService";
 import { useLanguage } from "../context/LanguageContext";
+import { apiErrorText } from "../domain/usecases/apiErrorText";
+
+const REFUND_DONE = new Set(["completed", "succeeded"]);
 
 // Local calendar date (YYYY-MM-DD).
 function todayIso() {
@@ -44,9 +47,8 @@ export default function MoveOutRequest({ agreementId }) {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
 
-  const [bankSubmitted, setBankSubmitted] = useState(false);
-  const [moveOutQrToken, setMoveOutQrToken] = useState("");
-  const [payoutCompleted, setPayoutCompleted] = useState(null);
+  // Issue #60 (3): move-out, bank details and refund state come from the server (rental detail), never from localStorage.
+  const [moveOut, setMoveOut] = useState(null);
   const [rentalStart, setRentalStart] = useState("");
   const [rentalEnd, setRentalEnd] = useState("");
 
@@ -55,54 +57,38 @@ export default function MoveOutRequest({ agreementId }) {
   const minDate = rentalStart && rentalStart > today ? rentalStart : today;
   const maxDate = rentalEnd || undefined;
 
+  const loadDetail = useCallback(async (isActive = () => true) => {
+    if (!agreementId) return;
+    try {
+      const detail = await rentalService.getRentalDetail(agreementId);
+      if (!isActive()) return;
+      setRentalStart(String(detail?.startDate || "").slice(0, 10));
+      setRentalEnd(String(detail?.endDate || "").slice(0, 10));
+      const pending = detail?.pendingMoveOut || null;
+      setMoveOut(pending);
+      if (pending) {
+        if (pending.bankName) setBankName(pending.bankName);
+        setAccountNumber(pending.bankAccountNo || "");
+        setAccountHolder(pending.bankAccountHolder || "");
+      }
+    } catch {
+      // The form still works without the detail; the server re-checks the date.
+    }
+  }, [agreementId]);
+
   useEffect(() => {
     let active = true;
     setRentalStart("");
     setRentalEnd("");
-    if (agreementId) {
-      rentalService.getRentalDetail(agreementId)
-        .then((detail) => {
-          if (!active) return;
-          setRentalStart(String(detail?.startDate || "").slice(0, 10));
-          setRentalEnd(String(detail?.endDate || "").slice(0, 10));
-        })
-        .catch(() => {});
-    }
+    setMoveOut(null);
+    loadDetail(() => active);
     return () => { active = false; };
-  }, [agreementId]);
+  }, [loadDetail]);
 
-  const syncStateFromStorage = () => {
-    try {
-      if (!agreementId) return;
-      const payoutRaw = localStorage.getItem(`refund_payout_completed_${agreementId}`);
-      if (payoutRaw) {
-        setPayoutCompleted(JSON.parse(payoutRaw));
-      }
-      const bankRaw = localStorage.getItem(`refund_bank_info_${agreementId}`);
-      if (bankRaw) {
-        const parsed = JSON.parse(bankRaw);
-        if (parsed.bankName) setBankName(parsed.bankName);
-        if (parsed.accountNumber) setAccountNumber(parsed.accountNumber);
-        if (parsed.accountHolder) setAccountHolder(parsed.accountHolder);
-        setBankSubmitted(true);
-      }
-    } catch (err) {
-      console.warn("Storage sync error:", err);
-    }
-  };
-
-  useEffect(() => {
-    syncStateFromStorage();
-
-    const handleStorageChange = (e) => {
-      if (!e.key || e.key.includes(String(agreementId))) {
-        syncStateFromStorage();
-      }
-    };
-
-    window.addEventListener("storage", handleStorageChange);
-    return () => window.removeEventListener("storage", handleStorageChange);
-  }, [agreementId]);
+  const refundStatus = String(moveOut?.refundStatus || "").toLowerCase();
+  const payoutCompleted = moveOut && REFUND_DONE.has(refundStatus) ? moveOut : null;
+  const bankSubmitted = Boolean(moveOut);
+  const moveOutQrToken = moveOut?.moveOutQrToken || "";
 
   async function submit(event) {
     event.preventDefault();
@@ -140,37 +126,23 @@ export default function MoveOutRequest({ agreementId }) {
     setSending(true);
 
     try {
-      const bankData = {
-        bankName: bankName.trim(),
-        bankAccountNo: cleanAccount,
-        bankAccountNumber: cleanAccount,
-        accountNumber: cleanAccount,
-        bankAccountHolder: accountHolder.trim().toUpperCase(),
-        accountHolder: accountHolder.trim().toUpperCase(),
-        submittedAt: new Date().toISOString(),
-      };
-
-      // Issue #60 (1): ask the server first. If it rejects, nothing is saved and the error is shown.
+      // Issue #60 (1): ask the server first. If it rejects, nothing is shown as sent and the error is shown.
       const resp = await rentalService.requestMoveOut(agreementId, {
         requestedMoveOutDate: date,
         reason: reason.trim(),
-        ...bankData,
+        bankName: bankName.trim(),
+        bankAccountNumber: cleanAccount,
+        bankAccountHolder: accountHolder.trim().toUpperCase(),
       });
-
-      localStorage.setItem(`refund_bank_info_${agreementId}`, JSON.stringify(bankData));
-      window.dispatchEvent(new Event("storage"));
-
-      setAccountNumber(cleanAccount);
-      if (resp?.moveOutQrToken) {
-        setMoveOutQrToken(resp.moveOutQrToken);
-      }
-      setBankSubmitted(true);
+      setMoveOut(resp || null);
+      await loadDetail();
     } catch (err) {
-      if (err.message && (err.message.includes("already requested") || err.message.includes("409"))) {
-        setBankSubmitted(true);
-      } else {
-        setError(err?.message || L("Không gửi được yêu cầu trả kho. Vui lòng thử lại.", "Could not send the move-out request. Please try again."));
+      const code = err?.raw?.errorCode ?? err?.errorCode;
+      if (err?.status === 409 || code === "Rental.MoveOutAlreadyRequested") {
+        // A request already exists on the server: show that one instead of the form.
+        await loadDetail();
       }
+      setError(apiErrorText(err, lang, err?.message || L("Không gửi được yêu cầu trả kho. Vui lòng thử lại.", "Could not send the move-out request. Please try again.")));
     } finally {
       lock.current = false;
       setSending(false);
@@ -202,44 +174,23 @@ export default function MoveOutRequest({ agreementId }) {
             <div>
               <span className="text-[10px] text-slate-500 block">{t("common.net_refund", "Refund Amount")}:</span>
               <span className="font-bold text-emerald-700 text-xs">
-                {formatCurrency(payoutCompleted.amount)}
+                {formatCurrency(payoutCompleted.refundAmount)}
               </span>
             </div>
-            {payoutCompleted.transactionRef && (
-              <div>
-                <span className="text-[10px] text-slate-500 block">{t("table.code", "Ref")}:</span>
-                <span className="font-mono font-bold text-slate-800 text-xs">{payoutCompleted.transactionRef}</span>
-              </div>
-            )}
             {payoutCompleted.bankName && (
               <div>
                 <span className="text-[10px] text-slate-500 block">{t("common.account_number", "Account")}:</span>
-                <span className="font-semibold text-slate-700 text-xs">{payoutCompleted.bankName} - {payoutCompleted.accountNumber}</span>
+                <span className="font-semibold text-slate-700 text-xs">{payoutCompleted.bankName} - {payoutCompleted.bankAccountNo}</span>
               </div>
             )}
-            {payoutCompleted.completedAt && (
+            {payoutCompleted.refundedAt && (
               <div>
                 <span className="text-[10px] text-slate-500 block">{t("common.date", "Date")}:</span>
-                <span className="text-slate-600 text-xs">{formatDate(payoutCompleted.completedAt)}</span>
+                <span className="text-slate-600 text-xs">{formatDate(payoutCompleted.refundedAt)}</span>
               </div>
             )}
           </div>
 
-          {payoutCompleted.proofUrl && (
-            <div className="space-y-1.5 border-t border-emerald-200 pt-2.5">
-              <span className="font-bold text-emerald-900 flex items-center gap-1.5">
-                <span className="material-symbols-outlined text-[16px]">receipt_long</span>
-                {t("common.upload_proof", "Receipt Proof")}:
-              </span>
-              <div className="overflow-hidden rounded-lg border border-emerald-200 bg-white p-1 max-w-sm">
-                <img
-                  src={payoutCompleted.proofUrl}
-                  alt={t("common.upload_proof", "Proof")}
-                  className="max-h-56 w-full object-contain rounded-md"
-                />
-              </div>
-            </div>
-          )}
         </div>
       ) : bankSubmitted ? (
         <div className="mt-3 rounded-xl border border-blue-200 bg-blue-50/80 p-3.5 text-xs text-blue-950 space-y-2.5">
@@ -273,20 +224,13 @@ export default function MoveOutRequest({ agreementId }) {
           <div className="flex items-center justify-between border-t border-blue-200/60 pt-2 text-[11px]">
             <span className="text-blue-700 font-medium flex items-center gap-1">
               <span className="material-symbols-outlined text-[14px]">schedule</span>
-              {translateStatus("pending_manager_payout")}
+              {translateStatus(refundStatus || moveOut?.status || "requested")}
             </span>
             {moveOutQrToken && (
               <span className="font-mono text-[10px] text-slate-600 bg-white px-2 py-0.5 rounded border border-blue-200 truncate max-w-[180px]" title={moveOutQrToken}>
                 QR: {moveOutQrToken.slice(0, 18)}...
               </span>
             )}
-            <button
-              type="button"
-              onClick={() => setBankSubmitted(false)}
-              className="text-zinc-900 dark:text-zinc-100 font-semibold underline hover:text-blue-800 cursor-pointer"
-            >
-              {t("common.edit", "Edit")}
-            </button>
           </div>
         </div>
       ) : (

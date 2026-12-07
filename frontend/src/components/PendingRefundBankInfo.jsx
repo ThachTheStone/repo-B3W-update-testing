@@ -45,14 +45,8 @@ function RefundBankForm({ refund, onDone }) {
         bankAccountNumber: accountNumber.trim(),
         bankAccountHolder: accountHolder.trim().toUpperCase(),
       };
+      // Issue #60 (3): bank details live on the server only; nothing is kept in the browser.
       await rentalService.submitRefundBankInfo(refund.refundId, bankData);
-      if (refund.agreementId) {
-        localStorage.setItem(
-          `refund_bank_info_${refund.agreementId}`,
-          JSON.stringify({ ...bankData, accountNumber: bankData.bankAccountNumber, accountHolder: bankData.bankAccountHolder, submittedAt: new Date().toISOString() })
-        );
-        window.dispatchEvent(new Event("storage"));
-      }
       onDone(refund.refundId);
     } catch (err) {
       setError(err?.message || t("refunds.send_failed", "Không thể gửi thông tin ngân hàng."));

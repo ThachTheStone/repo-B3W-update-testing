@@ -171,35 +171,6 @@ export default function ProcessRefundPayoutModal({
 
       await managerService.processRefundPayout(refund.refundId, payload);
 
-      // Persist completed payout status for Customer UI sync
-      const completedData = {
-        refundId: refund.refundId,
-        agreementId: refund.agreementId,
-        agreementNo: refund.agreementNo,
-        customerName: refund.customerName,
-        amount: refundAmount,
-        transactionRef: transactionRef.trim(),
-        proofUrl: finalProofUrl,
-        notes: notes.trim(),
-        bankName,
-        accountNumber,
-        accountHolder,
-        completedAt: new Date().toISOString(),
-        status: "completed",
-      };
-
-      try {
-        if (refund.agreementId) {
-          localStorage.setItem(`refund_payout_completed_${refund.agreementId}`, JSON.stringify(completedData));
-        }
-        if (refund.agreementNo) {
-          localStorage.setItem(`refund_payout_completed_${refund.agreementNo}`, JSON.stringify(completedData));
-        }
-        localStorage.setItem(`refund_payout_completed_ref_${refund.refundId}`, JSON.stringify(completedData));
-        window.dispatchEvent(new Event("storage"));
-      } catch (storageErr) {
-        console.warn("Storage sync error:", storageErr);
-      }
 
       if (onSuccess) {
         onSuccess({
