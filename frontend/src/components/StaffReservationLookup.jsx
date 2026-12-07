@@ -199,7 +199,7 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
         </div>
       )}
 
-      {error && <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+      {error && !checkInTarget && <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
 
       {/* Check-in Completion Banner (D13 / Issue #57: PIN is never exposed to Staff) */}
       {completedCheckIn && (
@@ -312,7 +312,7 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
                 Khách hàng: {checkInTarget.customerName} · Ô kho: {checkInTarget.unitCode || "Chưa gán"}
               </p>
             </div>
-            <button type="button" onClick={() => setCheckInTarget(null)} className="text-xs font-semibold text-slate-500 hover:text-slate-800">
+            <button type="button" onClick={() => { setCheckInTarget(null); setError(""); }} className="text-xs font-semibold text-slate-500 hover:text-slate-800">
               Hủy
             </button>
           </div>
@@ -405,6 +405,12 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
               className="rounded-lg border border-[#dfe7f5] bg-white px-3 py-2 text-xs"
             />
           </div>
+
+          {error && (
+            <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
+              {error}
+            </p>
+          )}
 
           <div className="flex justify-end gap-2">
             <button
