@@ -50,6 +50,11 @@ const TEXT = {
       ? [`Bạn đã nhập sai mã PIN quá nhiều lần. Vui lòng thử lại sau ${minutes} phút.`, `Too many incorrect PIN attempts. Please try again in ${minutes} minutes.`]
       : ["Bạn đã nhập sai mã PIN quá nhiều lần. Vui lòng thử lại sau.", "Too many incorrect PIN attempts. Please try again later."];
   },
+  "Rental.InvalidMoveOutDate": () => ["Ngày trả kho không được trước hôm nay.", "The move-out date cannot be earlier than today."],
+  "Rental.MoveOutAlreadyRequested": () => [
+    "Hợp đồng này đã có yêu cầu trả kho đang chờ xử lý.",
+    "A move-out request is already pending for this rental.",
+  ],
   "Rental.IncorrectPin": () => ["Mã PIN mở khóa không chính xác. Vui lòng kiểm tra lại.", "Incorrect PIN. Please check and try again."],
   "StoredItem.ProhibitedItemDetected": () => [
     "Không được gửi hàng nguy hiểm, dễ cháy, dễ nổ hoặc hàng cấm. Vui lòng kiểm tra lại tên và mô tả món đồ.",

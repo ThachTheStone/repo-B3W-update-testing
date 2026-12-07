@@ -30,3 +30,11 @@ test("unknown codes and network errors fall back", () => {
   assert.equal(apiErrorPair({ status: 0, message: "offline" }), null);
   assert.equal(apiErrorText(apiError("Some.Other", "Server text"), "vi", "Server text"), "Server text");
 });
+
+test("issue #60: move-out date and duplicate move-out errors are translated", () => {
+  const date = apiError("Rental.InvalidMoveOutDate", "Requested move-out date cannot be earlier than today.");
+  assert.equal(apiErrorText(date, "vi"), "Ngày trả kho không được trước hôm nay.");
+  assert.equal(apiErrorText(date, "en"), "The move-out date cannot be earlier than today.");
+  const dup = { status: 409, message: "A move-out request is already pending.", raw: { errorCode: "Rental.MoveOutAlreadyRequested" } };
+  assert.match(apiErrorText(dup, "vi"), /đã có yêu cầu trả kho/);
+});

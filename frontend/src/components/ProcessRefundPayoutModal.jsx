@@ -171,35 +171,6 @@ export default function ProcessRefundPayoutModal({
 
       await managerService.processRefundPayout(refund.refundId, payload);
 
-      // Persist completed payout status for Customer UI sync
-      const completedData = {
-        refundId: refund.refundId,
-        agreementId: refund.agreementId,
-        agreementNo: refund.agreementNo,
-        customerName: refund.customerName,
-        amount: refundAmount,
-        transactionRef: transactionRef.trim(),
-        proofUrl: finalProofUrl,
-        notes: notes.trim(),
-        bankName,
-        accountNumber,
-        accountHolder,
-        completedAt: new Date().toISOString(),
-        status: "completed",
-      };
-
-      try {
-        if (refund.agreementId) {
-          localStorage.setItem(`refund_payout_completed_${refund.agreementId}`, JSON.stringify(completedData));
-        }
-        if (refund.agreementNo) {
-          localStorage.setItem(`refund_payout_completed_${refund.agreementNo}`, JSON.stringify(completedData));
-        }
-        localStorage.setItem(`refund_payout_completed_ref_${refund.refundId}`, JSON.stringify(completedData));
-        window.dispatchEvent(new Event("storage"));
-      } catch (storageErr) {
-        console.warn("Storage sync error:", storageErr);
-      }
 
       if (onSuccess) {
         onSuccess({
@@ -221,7 +192,7 @@ export default function ProcessRefundPayoutModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/60 p-4 backdrop-blur-sm animate-in fade-in duration-200">
+    <div data-lenis-prevent className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/60 p-4 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="relative w-full max-w-2xl rounded-xl border border-slate-200 bg-white shadow-2xl transition-all">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
@@ -248,7 +219,7 @@ export default function ProcessRefundPayoutModal({
         </div>
 
         <form onSubmit={handleSubmit}>
-          <div className="max-h-[75vh] overflow-y-auto px-6 py-5 space-y-5">
+          <div className="max-h-[75vh] overflow-y-auto overscroll-contain px-6 py-5 space-y-5">
             {error && (
               <div className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700">
                 <AlertCircle size={16} className="shrink-0" />
