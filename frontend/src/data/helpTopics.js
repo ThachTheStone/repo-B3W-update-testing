@@ -138,8 +138,8 @@ export const HELP_TOPICS = [
         id: "thu-tuc",
         q: "Thủ tục nhận kho gồm những gì?",
         a: [
-          "Đến cơ sở GoBox theo ngày đã chọn, mang theo CCCD và mở mã QR nhận kho trong tài khoản của bạn.",
-          "Nhân viên cơ sở kiểm tra thông tin đặt kho, phân ô kho cho bạn và bàn giao kho cùng mã truy cập.",
+          "Đến cơ sở GoBox theo ngày đã chọn, mang theo email xác nhận đặt kho và CCCD.",
+          "Nhân viên cơ sở kiểm tra CCCD và bàn giao ô kho. Mã PIN trong email xác nhận có hiệu lực sau khi bàn giao.",
         ],
       },
       {

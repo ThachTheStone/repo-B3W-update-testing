@@ -41,7 +41,6 @@ export default function CustomerStoragePass() {
     setSelectedRentalId,
     currentUnitCode,
     checkInQrValue,
-    matchingReservation,
     currentFacilityCheckIn,
     isUnitUnlocked,
     verifyUnlockPin,
@@ -91,19 +90,13 @@ export default function CustomerStoragePass() {
 
   const [qrImageUrl, setQrImageUrl] = useState("");
 
-  const qrDisplayCode = useMemo(() => {
-    if (checkInQrValue) {
-      return checkInQrValue;
-    }
-    if (!selectedRental?.checkedInAt && matchingReservation?.reservationCode) {
-      return matchingReservation.reservationCode;
-    }
-    return selectedRental?.agreementNo || "";
-  }, [selectedRental?.checkedInAt, selectedRental?.agreementNo, matchingReservation?.reservationCode, checkInQrValue]);
+  // D13/D16 (#52): no check-in QR before handover; the customer brings the confirmation e-mail and ID card.
+  const awaitingHandover = Boolean(selectedRental) && !selectedRental.checkedInAt;
+  const qrDisplayCode = awaitingHandover ? "" : checkInQrValue;
 
   useEffect(() => {
     let active = true;
-    const payload = qrDisplayCode || checkInQrValue;
+    const payload = qrDisplayCode;
     if (!payload) {
       setQrImageUrl("");
       return;
@@ -126,12 +119,12 @@ export default function CustomerStoragePass() {
     return () => {
       active = false;
     };
-  }, [qrDisplayCode, checkInQrValue]);
+  }, [qrDisplayCode]);
 
   const handleCopyQrValue = async () => {
-    if (!checkInQrValue) return;
+    if (!qrDisplayCode) return;
     try {
-      await navigator.clipboard.writeText(checkInQrValue);
+      await navigator.clipboard.writeText(qrDisplayCode);
       setQrCopied(true);
       setTimeout(() => setQrCopied(false), 2500);
     } catch {
@@ -289,7 +282,9 @@ export default function CustomerStoragePass() {
                 ) : (
                   <div className="h-64 w-64 flex flex-col items-center justify-center sm:h-72 sm:w-72 text-zinc-400 text-xs">
                     <span className="material-symbols-outlined text-[48px] mb-2 text-zinc-300">qr_code_2</span>
-                    <span>{isSuspended ? (isVi ? "Mã QR tạm khóa" : "Access pass suspended") : (isVi ? "Đang tải mã truy cập..." : "Loading access pass...")}</span>
+                    <span>{awaitingHandover
+                      ? (isVi ? "Chưa bàn giao. Khi đến nhận kho, mang theo email xác nhận đặt kho và CCCD." : "Not handed over yet. Bring your booking confirmation email and ID card when you collect the unit.")
+                      : isSuspended ? (isVi ? "Mã QR tạm khóa" : "Access pass suspended") : (isVi ? "Đang tải mã truy cập..." : "Loading access pass...")}</span>
                   </div>
                 )}
                 <div className="absolute -bottom-2.5 left-1/2 -translate-x-1/2 rounded-full bg-zinc-900 text-white px-3 py-0.5 text-[10px] font-extrabold uppercase tracking-widest text-white shadow">
@@ -301,7 +296,7 @@ export default function CustomerStoragePass() {
                 <div className="text-[10px] font-bold uppercase tracking-wider text-[#8996a9]">{t("table.code", "Code")}</div>
                 <div className="mt-1 flex items-center justify-between gap-2">
                   <code className="truncate font-mono text-xs font-bold text-[#0b1c30]">
-                    {checkInQrValue || (isSuspended ? (isVi ? "MÃ TẠM KHÓA" : "SUSPENDED") : (isVi ? "Đang tải mã..." : "Loading..."))}
+                    {qrDisplayCode || (awaitingHandover ? (isVi ? "CHƯA BÀN GIAO" : "NOT HANDED OVER") : isSuspended ? (isVi ? "MÃ TẠM KHÓA" : "SUSPENDED") : (isVi ? "Đang tải mã..." : "Loading..."))}
                   </code>
                   <button
                     type="button"

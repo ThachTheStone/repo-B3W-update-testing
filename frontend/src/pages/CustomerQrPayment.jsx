@@ -18,7 +18,7 @@ const HOLD_SECONDS = 15 * 60;
 function PaidDialog({ code, lang, tx, onClose }) {
   const dialogRef = useRef(null);
   const closeRef = useRef(onClose);
-  closeRef.current = onClose;
+  useEffect(() => { closeRef.current = onClose; }, [onClose]);
   const L = (vi, en) => (lang === "en" ? en : vi);
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
