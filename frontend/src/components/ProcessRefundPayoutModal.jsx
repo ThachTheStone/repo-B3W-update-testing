@@ -278,7 +278,7 @@ export default function ProcessRefundPayoutModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/60 p-4 backdrop-blur-sm animate-in fade-in duration-200">
+    <div data-lenis-prevent className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/60 p-4 backdrop-blur-sm animate-in fade-in duration-200">
       <div className="relative w-full max-w-2xl rounded-xl border border-slate-200 bg-white shadow-2xl transition-all">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
@@ -305,7 +305,7 @@ export default function ProcessRefundPayoutModal({
         </div>
 
         <form onSubmit={handleSubmit}>
-          <div className="max-h-[75vh] overflow-y-auto px-6 py-5 space-y-5">
+          <div className="max-h-[75vh] overflow-y-auto overscroll-contain px-6 py-5 space-y-5">
             {error && (
               <div className="flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700">
                 <AlertCircle size={16} className="shrink-0" />
