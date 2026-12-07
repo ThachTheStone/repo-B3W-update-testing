@@ -26,7 +26,10 @@ public record MoveOutResponseDto(
     string? MoveOutQrToken = null,
     string? BankName = null,
     string? BankAccountNo = null,
-    string? BankAccountHolder = null
+    string? BankAccountHolder = null,
+    string? RefundStatus = null,
+    decimal? RefundAmount = null,
+    DateTimeOffset? RefundedAt = null
 )
 {
     public long ResolvedMoveOutRequestId => MoveOutRequestId ?? Id;

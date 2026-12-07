@@ -144,6 +144,13 @@ public partial class CustomerRentalService
         if (agreement.MoveOutRequest != null && agreement.MoveOutRequest.Status != MoveOutStatusConstants.Cancelled)
         {
             var mo = agreement.MoveOutRequest;
+            // Issue #60 (3): the customer UI reads bank details and refund state from here, not from localStorage.
+            var latestRefund = await _dbContext.Refunds
+                .AsNoTracking()
+                .Where(r => r.AgreementId == agreement.Id)
+                .OrderByDescending(r => r.CreatedAt)
+                .Select(r => new { r.Status, r.Amount, r.RefundedAt })
+                .FirstOrDefaultAsync(cancellationToken);
             pendingMoveOutDto = new MoveOutResponseDto(
                 Id: mo.Id,
                 AgreementId: mo.AgreementId,
@@ -152,7 +159,13 @@ public partial class CustomerRentalService
                 Reason: mo.Reason,
                 CreatedAt: mo.CreatedAt,
                 MoveOutRequestId: mo.Id,
-                MoveOutQrToken: _qrTokenService?.IssueToken("move_out", agreement.ReservationId > 0 ? agreement.ReservationId : null, agreement.Id, customerId, agreement.FacilityId, TimeSpan.FromDays(14))
+                MoveOutQrToken: _qrTokenService?.IssueToken("move_out", agreement.ReservationId > 0 ? agreement.ReservationId : null, agreement.Id, customerId, agreement.FacilityId, TimeSpan.FromDays(14)),
+                BankName: mo.BankName,
+                BankAccountNo: mo.BankAccountNo,
+                BankAccountHolder: mo.BankAccountHolder,
+                RefundStatus: latestRefund?.Status,
+                RefundAmount: latestRefund?.Amount,
+                RefundedAt: latestRefund?.RefundedAt
             );
         }
 

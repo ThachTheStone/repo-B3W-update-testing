@@ -18,6 +18,7 @@ using Moq;
 using SelfStorageSystem.Application.Interfaces;
 using SelfStorageSystem.Contracts.Auth;
 using SelfStorageSystem.Contracts.Common;
+using SelfStorageSystem.Contracts.Customer.Rentals;
 using SelfStorageSystem.Contracts.Customer.Facilities;
 using SelfStorageSystem.Contracts.Customer.Payments;
 using SelfStorageSystem.Contracts.Customer.Reservations;
@@ -449,8 +450,51 @@ public class Phase3Group1HttpIntegrationTests
         Assert.Equal("confirmed", statusDto.ReservationStatus);
         Assert.StartsWith("v1.", statusDto.CheckInQrToken);
 
-        // 6. Staff verifies QR (unsigned rejected 422, signed accepted 200), swaps unit 101 -> 102, completes KYC Check-in + PIN!
+        // 6. Issue #56 (D7/D13): Staff cannot swap units (403) and only sees check-ins assigned by FM.
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", staffToken);
+
+        var unassignedLookupResp = await client.GetFromJsonAsync<ApiResponse<List<StaffReservationLookupDto>>>("/api/v1/staff/reservations/lookup?facilityId=1&status=confirmed", JsonOpts);
+        Assert.DoesNotContain(unassignedLookupResp!.Data!, x => x.ReservationId == rsv.ReservationId);
+
+        var staffSwapDenied = await client.PostAsJsonAsync($"/api/v1/staff/reservations/{rsv.ReservationId}/assign-unit",
+            new AssignReservationUnitRequest(102, "Staff should be blocked"));
+        Assert.Equal(HttpStatusCode.Forbidden, staffSwapDenied.StatusCode);
+
+        // Issue #56: a Staff member the FM has not assigned cannot complete the handover either.
+        var unassignedConfirm = await client.PostAsJsonAsync("/api/v1/staff/check-ins/confirm", new ConfirmCheckInRequest
+        {
+            ReservationId = rsv.ReservationId,
+            IdentityVerification = new IdentityVerificationInput { Method = "government_id", DocumentNumber = "079200001234", FullNameMatched = true },
+            Inspection = new CheckInInspectionInput { OverallCondition = "good" }
+        });
+        Assert.Equal(HttpStatusCode.Forbidden, unassignedConfirm.StatusCode);
+
+        // FM views pending check-ins, assigns staff (Id=20), and swaps unit 101 -> 102
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", mgrToken);
+        var fmCheckIns = await client.GetFromJsonAsync<ApiResponse<List<ManagerCheckInReservationDto>>>("/api/v1/manager/facilities/1/check-ins?status=confirmed", JsonOpts);
+        Assert.Contains(fmCheckIns!.Data!, x => x.ReservationId == rsv.ReservationId);
+
+        var assignStaffResp = await client.PostAsJsonAsync($"/api/v1/manager/reservations/{rsv.ReservationId}/assign-staff",
+            new ManagerAssignCheckInStaffRequest(20L, "Prepare unit for customer"));
+        assignStaffResp.EnsureSuccessStatusCode();
+        var assignedStaffData = (await assignStaffResp.Content.ReadFromJsonAsync<ApiResponse<ManagerAssignCheckInStaffResponse>>(JsonOpts))!.Data!;
+        Assert.Equal(20L, assignedStaffData.AssignedStaffId);
+
+        var swapResp = await client.PostAsJsonAsync($"/api/v1/manager/reservations/{rsv.ReservationId}/assign-unit",
+            new ManagerAssignReservationUnitRequest(102, "Door latch sticking on A-101"));
+        swapResp.EnsureSuccessStatusCode();
+        var swapData = (await swapResp.Content.ReadFromJsonAsync<ApiResponse<ManagerAssignReservationUnitResponse>>(JsonOpts))!.Data!;
+        Assert.Equal(101L, swapData.OldUnitId);
+        Assert.Equal(102L, swapData.NewUnitId);
+        Assert.Equal("reserved", swapData.UnitStatus);
+
+        // Staff now sees assigned reservation, verifies QR, and completes KYC Check-in + PIN!
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", staffToken);
+
+        var assignedLookupResp = await client.GetFromJsonAsync<ApiResponse<List<StaffReservationLookupDto>>>("/api/v1/staff/reservations/lookup?facilityId=1&status=confirmed", JsonOpts);
+        var assignedItem = Assert.Single(assignedLookupResp!.Data!, x => x.ReservationId == rsv.ReservationId);
+        Assert.Equal(20L, assignedItem.AssignedStaffId);
+        Assert.Equal(102L, assignedItem.AssignedUnitId);
 
         var forgedQrResp = await client.PostAsJsonAsync("/api/v1/staff/check-ins/verify-qr", new VerifyCheckInQrRequest("CHECKIN:FORGED:10:1", 1));
         Assert.Equal(HttpStatusCode.UnprocessableEntity, forgedQrResp.StatusCode);
@@ -460,14 +504,7 @@ public class Phase3Group1HttpIntegrationTests
         var verified = (await verifyQrResp.Content.ReadFromJsonAsync<ApiResponse<VerifyCheckInQrResponse>>(JsonOpts))!.Data!;
         Assert.True(verified.Valid);
         Assert.Equal(rsv.ReservationId, verified.Reservation.ReservationId);
-
-        var swapResp = await client.PostAsJsonAsync($"/api/v1/staff/reservations/{rsv.ReservationId}/assign-unit",
-            new AssignReservationUnitRequest(102, "Door latch sticking on A-101"));
-        swapResp.EnsureSuccessStatusCode();
-        var swapData = (await swapResp.Content.ReadFromJsonAsync<ApiResponse<AssignReservationUnitResponse>>(JsonOpts))!.Data!;
-        Assert.Equal(101L, swapData.OldUnitId);
-        Assert.Equal(102L, swapData.NewUnitId);
-        Assert.Equal("reserved", swapData.UnitStatus);
+        Assert.DoesNotContain("reassign_unit", verified.AllowedActions);
 
         // KYC fullNameMatched=false rejected 422
         var badKycResp = await client.PostAsJsonAsync("/api/v1/staff/check-ins/confirm", new ConfirmCheckInRequest
@@ -497,7 +534,14 @@ public class Phase3Group1HttpIntegrationTests
         Assert.Equal("converted", confirmData.ReservationStatus);
         Assert.Equal("occupied", confirmData.UnitStatus);
         Assert.Equal(102L, confirmData.UnitId);
-        Assert.Matches(@"^\d{6}$", confirmData.IssuedPin);
+        // Issue #57 (D13 / BR-RSV-04): plaintext PIN is never exposed to Staff at handover; Customer retrieves the active PIN from their own portal.
+        Assert.Equal(string.Empty, confirmData.IssuedPin);
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", custToken);
+        var custCreds = (await client.GetFromJsonAsync<ApiResponse<AccessCredentialDto>>($"/api/v1/rentals/{confirmData.AgreementId}/access-credentials", JsonOpts))!.Data!;
+        Assert.Equal("active", custCreds.Status);
+        Assert.Matches(@"^\d{6}$", custCreds.KeypadPin);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", staffToken);
 
         // Double check-in rejected 409
         var secondCheckIn = await client.PostAsJsonAsync("/api/v1/staff/check-ins/confirm", new ConfirmCheckInRequest

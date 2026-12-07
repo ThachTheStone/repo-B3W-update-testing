@@ -1481,6 +1481,18 @@ public partial class FacilityManagerService : IFacilityManagerService
 
 
 
+    private static (string? BankName, string? AccountNumber, string? AccountHolder, string? Note) RefundBankInfo(Refund refund)
+    {
+        var moveOut = refund.Agreement?.MoveOutRequest;
+        // A structured customer submission is authoritative; never combine different accounts.
+        if (moveOut != null && (!string.IsNullOrWhiteSpace(moveOut.BankName) ||
+            !string.IsNullOrWhiteSpace(moveOut.BankAccountNo) || !string.IsNullOrWhiteSpace(moveOut.BankAccountHolder)))
+            return (moveOut.BankName?.Trim(), moveOut.BankAccountNo?.Trim(), moveOut.BankAccountHolder?.Trim(), moveOut.Reason);
+        var legacy = ExtractBankInfo(refund.Reason);
+        if (!string.IsNullOrWhiteSpace(legacy.AccountNumber)) return legacy;
+        return ExtractBankInfo(moveOut?.Reason);
+    }
+
     private static (string? BankName, string? AccountNumber, string? AccountHolder, string? Note) ExtractBankInfo(string? reason)
 
     {
@@ -1501,9 +1513,9 @@ public partial class FacilityManagerService : IFacilityManagerService
 
                 var bank = root.TryGetProperty("bank", out var b) ? b.GetString() : null;
 
-                var acc = root.TryGetProperty("acc", out var a) ? a.GetString() : null;
+                var acc = root.TryGetProperty("acc", out var a) ? a.GetString() : (root.TryGetProperty("account", out a) ? a.GetString() : null);
 
-                var holder = root.TryGetProperty("holder", out var h) ? h.GetString() : null;
+                var holder = root.TryGetProperty("holder", out var h) ? h.GetString() : (root.TryGetProperty("name", out h) ? h.GetString() : null);
 
                 var note = root.TryGetProperty("note", out var n) ? n.GetString() : null;
 
@@ -1819,47 +1831,24 @@ public partial class FacilityManagerService : IFacilityManagerService
 
 
 
+        var bank = RefundBankInfo(refund);
+        if (string.IsNullOrWhiteSpace(bank.BankName) || string.IsNullOrWhiteSpace(bank.AccountNumber) || string.IsNullOrWhiteSpace(bank.AccountHolder))
+            throw AppException.FromError(ManagerErrors.RefundMissingBankInfo);
+        var txRef = request.TransactionReference?.Trim();
+        if (string.IsNullOrWhiteSpace(txRef) || txRef.Length > 100)
+            throw AppException.FromError(ManagerErrors.RefundTransactionRequired);
+        var proofImg = request.ProofImageUrl?.Trim();
+        if (!string.IsNullOrEmpty(proofImg) &&
+            (!Uri.TryCreate(proofImg, UriKind.Absolute, out var proofUri) ||
+             (proofUri.Scheme != Uri.UriSchemeHttps && proofUri.Scheme != Uri.UriSchemeHttp)))
+            throw AppException.FromError(ManagerErrors.RefundProofInvalid);
         var now = DateTimeOffset.UtcNow;
-
-
-
-        var txRef = !string.IsNullOrWhiteSpace(request.TransactionReference)
-
-            ? request.TransactionReference.Trim()
-
-            : (!string.IsNullOrWhiteSpace(request.TransactionRef)
-
-                ? request.TransactionRef.Trim()
-
-                : $"FT{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}");
-
-
-
-        var proofImg = !string.IsNullOrWhiteSpace(request.ProofImageUrl)
-
-            ? request.ProofImageUrl.Trim()
-
-            : request.ProofUrl?.Trim();
-
-
 
         var noteText = !string.IsNullOrWhiteSpace(request.Note)
 
             ? request.Note.Trim()
 
             : request.Notes?.Trim();
-
-
-
-        refund.Status = RefundStatusConstants.Completed;
-
-        refund.Provider = RefundPayoutMethodConstants.BankTransfer;
-
-        refund.ProviderRefundId = txRef;
-
-        refund.RefundedAt = now;
-
-        refund.UpdatedAt = now;
 
 
 
@@ -1879,6 +1868,21 @@ public partial class FacilityManagerService : IFacilityManagerService
 
 
 
+        if (approvalReason.Length > 255)
+            throw AppException.FromError(ManagerErrors.RefundEvidenceTooLong);
+
+        refund.Status = RefundStatusConstants.Completed;
+
+        refund.Provider = RefundPayoutMethodConstants.BankTransfer;
+
+        refund.ProviderRefundId = txRef;
+
+        refund.RefundedAt = now;
+
+        refund.UpdatedAt = now;
+
+
+
         if (refund.RefundApproval == null)
 
         {
@@ -1889,7 +1893,7 @@ public partial class FacilityManagerService : IFacilityManagerService
 
                 RefundId = refund.Id,
 
-                Decision = "completed",
+                Decision = ApprovalDecisionConstants.Approved,
 
                 DecidedBy = currentUserId,
 
@@ -1907,7 +1911,7 @@ public partial class FacilityManagerService : IFacilityManagerService
 
         {
 
-            refund.RefundApproval.Decision = "completed";
+            refund.RefundApproval.Decision = ApprovalDecisionConstants.Approved;
 
             refund.RefundApproval.DecidedBy = currentUserId;
 
@@ -1951,7 +1955,7 @@ public partial class FacilityManagerService : IFacilityManagerService
 
         {
 
-            var (bankName, accNumber, _, _) = ExtractBankInfo(refund.Reason);
+            var (bankName, accNumber, _, _) = bank;
 
             var bankTarget = !string.IsNullOrEmpty(accNumber) ? $"{bankName} ({accNumber})" : "tài khoản ngân hàng của bạn";
 

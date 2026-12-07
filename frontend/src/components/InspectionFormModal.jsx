@@ -205,9 +205,10 @@ export default function InspectionFormModal({ inspection, isOpen, onClose, onSuc
       role="dialog"
       aria-modal="true"
       aria-labelledby="inspection-modal-title"
+      data-lenis-prevent
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
     >
-      <div className="relative w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl border border-slate-100 max-h-[92vh] overflow-y-auto">
+      <div className="relative w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl border border-slate-100 max-h-[92vh] overflow-y-auto overscroll-contain">
         {/* Header */}
         <div className="flex items-start justify-between border-b border-slate-100 pb-3">
           <div>

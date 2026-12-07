@@ -138,6 +138,58 @@ public sealed class ManagerV1Controller(IFacilityManagerService managerService) 
             ApiResponse<ManagerInspectionDetailDto>.Ok(result, "Move-out inspection assigned successfully."));
     }
 
+    // Flow 2 (Issue #56 / D7 & D13): FM assigns check-in staff and swaps reservation units
+    [HttpGet("facilities/{facilityId:long}/check-ins")]
+    [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<ManagerCheckInReservationDto>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetFacilityCheckIns(
+        long facilityId,
+        [FromQuery] string? status = "confirmed",
+        [FromQuery] DateOnly? date = null,
+        CancellationToken ct = default)
+    {
+        if (!TryGetUserId(out var managerId))
+            return Unauthorized(ApiResponse.Fail("Cannot identify manager identity from token.", "Auth.UserTokenInvalid"));
+
+        var result = await managerService.GetFacilityCheckInsAsync(facilityId, status, date, managerId, isSystemAdmin: false, ct);
+        return Ok(ApiResponse<IReadOnlyList<ManagerCheckInReservationDto>>.Ok(result, "Retrieved check-in reservations successfully."));
+    }
+
+    [HttpPost("reservations/{reservationId:long}/assign-staff")]
+    [ProducesResponseType(typeof(ApiResponse<ManagerAssignCheckInStaffResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> AssignCheckInStaff(
+        long reservationId,
+        [FromBody] ManagerAssignCheckInStaffRequest request,
+        CancellationToken ct)
+    {
+        if (!TryGetUserId(out var managerId))
+            return Unauthorized(ApiResponse.Fail("Cannot identify manager identity from token.", "Auth.UserTokenInvalid"));
+
+        var result = await managerService.AssignCheckInStaffAsync(reservationId, request, managerId, isSystemAdmin: false, ct);
+        return Ok(ApiResponse<ManagerAssignCheckInStaffResponse>.Ok(result, "Check-in staff assignment updated successfully."));
+    }
+
+    [HttpPost("reservations/{reservationId:long}/assign-unit")]
+    [ProducesResponseType(typeof(ApiResponse<ManagerAssignReservationUnitResponse>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status422UnprocessableEntity)]
+    public async Task<IActionResult> AssignReservationUnit(
+        long reservationId,
+        [FromBody] ManagerAssignReservationUnitRequest request,
+        CancellationToken ct)
+    {
+        if (!TryGetUserId(out var managerId))
+            return Unauthorized(ApiResponse.Fail("Cannot identify manager identity from token.", "Auth.UserTokenInvalid"));
+
+        var result = await managerService.AssignReservationUnitAsync(reservationId, request, managerId, isSystemAdmin: false, ct);
+        return Ok(ApiResponse<ManagerAssignReservationUnitResponse>.Ok(result, "Reservation unit reassigned successfully."));
+    }
+
     private bool TryGetUserId(out long userId)
     {
         userId = 0;

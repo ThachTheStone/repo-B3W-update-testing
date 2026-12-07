@@ -255,6 +255,22 @@ export const managerCoreService = {
     return managerDelinquencyApi.liquidateAgreement(agreementId, payload);
   },
 
+  // --- Flow 2: Check-in Staff Assignment & Reservation Unit Swap (Issue #56 / D7 & D13) ---
+  async getFacilityCheckIns(facilityId, params = {}) {
+    const res = await apiClient.get(`/v1/manager/facilities/${encodeURIComponent(facilityId)}/check-ins`, { params });
+    return res?.data ?? [];
+  },
+
+  async assignCheckInStaff(reservationId, payload) {
+    const res = await apiClient.post(`/v1/manager/reservations/${encodeURIComponent(reservationId)}/assign-staff`, payload);
+    return res?.data;
+  },
+
+  async assignReservationUnit(reservationId, payload) {
+    const res = await apiClient.post(`/v1/manager/reservations/${encodeURIComponent(reservationId)}/assign-unit`, payload);
+    return res?.data;
+  },
+
   // --- Assigned Facilities Scope ---
   async getMyFacilities() {
     const res = await apiClient.get("/manager/my-facilities");

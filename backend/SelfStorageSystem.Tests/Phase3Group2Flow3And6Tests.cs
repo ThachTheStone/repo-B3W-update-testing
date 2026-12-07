@@ -40,7 +40,8 @@ public class Phase3Group2Flow3And6HttpTests
         string staffToken,
         long storageUnitId,
         DateOnly startDate,
-        int durationMonths)
+        int durationMonths,
+        string staffEmail = "staff1@test.local")
     {
         var custClient = factory.CreateClient();
         custClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", customerToken);
@@ -78,6 +79,8 @@ public class Phase3Group2Flow3And6HttpTests
         });
         hookResp.EnsureSuccessStatusCode();
 
+        await CheckInAssignmentTestHelper.AssignStaffAsync(factory.Services, rsv.ReservationId, staffEmail);
+
         var staffClient = factory.CreateClient();
         staffClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", staffToken);
         var checkInResp = await staffClient.PostAsJsonAsync("/api/v1/staff/check-ins/confirm", new ConfirmCheckInRequest
@@ -102,7 +105,14 @@ public class Phase3Group2Flow3And6HttpTests
         });
         checkInResp.EnsureSuccessStatusCode();
         var checkedIn = (await checkInResp.Content.ReadFromJsonAsync<ApiResponse<ConfirmCheckInResponse>>(JsonOpts))!.Data!;
-        return (checkedIn.AgreementId, checkedIn.UnitId, checkedIn.IssuedPin);
+        Assert.Equal(string.Empty, checkedIn.IssuedPin);
+
+        // Issue #57 (D13 / BR-RSV-04): Staff never receives plaintext PIN; customer retrieves the activated PIN from their credentials endpoint.
+        var credsResp = await custClient.GetAsync($"/api/v1/rentals/{checkedIn.AgreementId}/access-credentials");
+        credsResp.EnsureSuccessStatusCode();
+        var creds = (await credsResp.Content.ReadFromJsonAsync<ApiResponse<AccessCredentialDto>>(JsonOpts))!.Data!;
+        Assert.Matches(@"^\d{6}$", creds.KeypadPin);
+        return (checkedIn.AgreementId, checkedIn.UnitId, creds.KeypadPin!);
     }
 
     [Fact]
@@ -645,6 +655,7 @@ public class Phase3Group2SqlServerEndToEndTests : IClassFixture<SqlServerCleanIn
         });
         hookRes.EnsureSuccessStatusCode();
 
+        await CheckInAssignmentTestHelper.AssignStaffAsync(factory.Services, rsv.ReservationId, "staff.hcm@example.test");
         var ciResp = await staff.PostAsJsonAsync("/api/v1/staff/check-ins/confirm", new ConfirmCheckInRequest
         {
             ReservationId = rsv.ReservationId,
@@ -893,6 +904,7 @@ public class Phase3Group2SqlServerEndToEndTests : IClassFixture<SqlServerCleanIn
             ReferenceCode = $"FT-SQL-LIQ-{Guid.NewGuid():N}"
         });
 
+        await CheckInAssignmentTestHelper.AssignStaffAsync(factory.Services, rsv.ReservationId, "staff.hcm@example.test");
         var ciResp = await staff.PostAsJsonAsync("/api/v1/staff/check-ins/confirm", new ConfirmCheckInRequest
         {
             ReservationId = rsv.ReservationId,

@@ -264,35 +264,9 @@ export function useAccessControl() {
 
 
 
-  const [fetchedCheckInQr, setFetchedCheckInQr] = useState("");
-
-  useEffect(() => {
-    let active = true;
-    const rsvId = matchingReservation?.id || matchingReservation?.reservationId;
-    if (!rsvId || matchingReservation?.checkInQrToken || credentials?.gateQrToken) {
-      setFetchedCheckInQr("");
-      return;
-    }
-    reservationService.getReservationDetail?.(rsvId)
-      .then((detail) => {
-        if (active && detail?.checkInQrToken) {
-          setFetchedCheckInQr(detail.checkInQrToken);
-        }
-      })
-      .catch(() => {});
-    return () => { active = false; };
-  }, [matchingReservation, credentials?.gateQrToken]);
-
-  const checkInQrValue = useMemo(() => {
-    return (
-      matchingReservation?.checkInQrToken ||
-      fetchedCheckInQr ||
-      credentials?.gateQrToken ||
-      selectedRental?.checkInQrToken ||
-      selectedRental?.qrToken ||
-      ""
-    );
-  }, [matchingReservation, fetchedCheckInQr, credentials, selectedRental]);
+  // D13/D16 (#52): check-in uses the confirmation e-mail + ID card, not a QR code.
+  // Only the access pass issued after handover is shown here; reservation check-in tokens are ignored.
+  const checkInQrValue = useMemo(() => credentials?.gateQrToken || "", [credentials]);
 
   const currentFacilityCheckIn = useMemo(() => {
     if (!selectedRental?.checkedInAt) return null;

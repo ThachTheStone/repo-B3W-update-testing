@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Net;
+using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
@@ -693,6 +695,7 @@ public class CustomerPaymentService : ICustomerPaymentService
         _dbContext.Invoices
             .Include(i => i.Reservation).ThenInclude(r => r!.Facility)
             .Include(i => i.Reservation).ThenInclude(r => r!.UnitType)
+            .Include(i => i.Reservation).ThenInclude(r => r!.UnitAllocation).ThenInclude(ua => ua!.StorageUnit)
             .Include(i => i.Customer).ThenInclude(c => c.User)
             .FirstOrDefaultAsync(predicate, ct);
 
@@ -1316,6 +1319,7 @@ public class CustomerPaymentService : ICustomerPaymentService
             }
 
             RentalAgreement? createdAgreement = null;
+            string? pendingPinForEmail = null;
             if (reservation != null && reservation.Status != ReservationStatusConstants.Confirmed)
             {
                 reservation.Status = ReservationStatusConstants.Confirmed;
@@ -1368,6 +1372,31 @@ public class CustomerPaymentService : ICustomerPaymentService
 
                     if (invoice != null) invoice.AgreementId = createdAgreement.Id;
                 }
+
+                // Issue 6-digit PIN in 'pending' state upon payment (D13 / BR-RSV-04);
+                // Staff handover activates it without ever seeing the plaintext PIN.
+                var existingPin = await _dbContext.AccessCredentials
+                    .FirstOrDefaultAsync(c =>
+                        c.AgreementId == createdAgreement.Id &&
+                        c.CredentialType == CredentialTypeConstants.Pin &&
+                        (c.Status == CredentialStatusConstants.Pending || c.Status == CredentialStatusConstants.Active),
+                        cancellationToken);
+
+                if (existingPin == null)
+                {
+                    pendingPinForEmail = RandomNumberGenerator.GetInt32(100000, 1000000).ToString("D6");
+                    _dbContext.AccessCredentials.Add(new AccessCredential
+                    {
+                        AgreementId = createdAgreement.Id,
+                        CredentialType = CredentialTypeConstants.Pin,
+                        SecretDigest = BCrypt.Net.BCrypt.HashPassword(pendingPinForEmail),
+                        DisplayHint = PinProtectionHelper.Encrypt(pendingPinForEmail),
+                        IssuedAt = now,
+                        ExpiresAt = createdAgreement.EndDate.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc),
+                        Status = CredentialStatusConstants.Pending,
+                        CreatedAt = now
+                    });
+                }
             }
 
             await RecordIntegrationEventAsync("sepay", externalEventId, "payment_settled", invoice?.Id ?? 0, payment.Amount, IntegrationEventStatus.Processed, cancellationToken, save: false);
@@ -1380,7 +1409,7 @@ public class CustomerPaymentService : ICustomerPaymentService
             _logger.LogInformation(PaymentLogMessages.PaymentCompleted,
                 payment.Id, payment.TargetInvoiceId, reservation?.ReservationCode ?? "N/A");
 
-            await DispatchRealtimeAndEmailSuccessAsync(payment, invoice, reservation, customer, createdAgreement, cancellationToken);
+            await DispatchRealtimeAndEmailSuccessAsync(payment, invoice, reservation, customer, createdAgreement, pendingPinForEmail, cancellationToken);
 
             var action = overpaymentAmount > 0
                 ? "overpayment_refund_created"
@@ -1530,6 +1559,7 @@ public class CustomerPaymentService : ICustomerPaymentService
         Reservation? reservation,
         CustomerProfile? customer,
         RentalAgreement? agreement,
+        string? pendingPinForEmail,
         CancellationToken cancellationToken)
     {
         if (_realtimeNotifier != null)
@@ -1572,23 +1602,50 @@ public class CustomerPaymentService : ICustomerPaymentService
         {
             try
             {
-                var customerName = customer?.FullName ?? "Valued Customer";
-                var subject = $"[Self-Storage] Reservation Confirmed - Code: {reservation.ReservationCode}";
+                var unit = reservation.UnitAllocation?.StorageUnit;
+                var customerName = WebUtility.HtmlEncode(customer?.FullName ?? "Quý khách");
+                var reservationCode = WebUtility.HtmlEncode(reservation.ReservationCode);
+                var facilityName = WebUtility.HtmlEncode(reservation.Facility?.Name ?? "—");
+                var facilityAddress = WebUtility.HtmlEncode(reservation.Facility?.AddressLine ?? "—");
+                var openingHours = reservation.Facility != null
+                    ? $"{reservation.Facility.OpeningTime:HH\\:mm} – {reservation.Facility.ClosingTime:HH\\:mm}"
+                    : "07:00 – 21:00";
+                var unitTypeName = WebUtility.HtmlEncode(reservation.UnitType?.Name ?? "—");
+                var unitCode = WebUtility.HtmlEncode(unit?.UnitCode ?? "Đang gán");
+                var floorZoneParts = new List<string>();
+                if (!string.IsNullOrWhiteSpace(unit?.FloorLabel)) floorZoneParts.Add($"Tầng {WebUtility.HtmlEncode(unit.FloorLabel)}");
+                if (!string.IsNullOrWhiteSpace(unit?.ZoneLabel)) floorZoneParts.Add($"Khu {WebUtility.HtmlEncode(unit.ZoneLabel)}");
+                var floorZone = floorZoneParts.Count > 0 ? string.Join(" · ", floorZoneParts) : "—";
+                var unitImageHtml = !string.IsNullOrWhiteSpace(unit?.ImageUrl) &&
+                                    (unit.ImageUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ||
+                                     unit.ImageUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+                    ? $"<p><strong>Ảnh ô kho:</strong><br/><img src=\"{WebUtility.HtmlEncode(unit.ImageUrl)}\" alt=\"Ô kho {unitCode}\" style=\"max-width:360px;border-radius:8px;\" /></p>"
+                    : string.Empty;
+                var pinSectionHtml = !string.IsNullOrWhiteSpace(pendingPinForEmail)
+                    ? $"<li><strong>Mã PIN mở kho (6 số):</strong> <code>{WebUtility.HtmlEncode(pendingPinForEmail)}</code> <em>(chỉ có hiệu lực sau khi nhân viên cơ sở xác nhận bàn giao nhận kho)</em></li>"
+                    : string.Empty;
+                var declaredGoods = WebUtility.HtmlEncode(reservation.GoodsCategories.Length > 0 ? string.Join(", ", reservation.GoodsCategories) : "—");
+                var goodsDesc = WebUtility.HtmlEncode(string.IsNullOrWhiteSpace(reservation.GoodsDescription) ? "—" : reservation.GoodsDescription);
+
+                var subject = $"[Self-Storage] Xác nhận thanh toán & thông tin nhận kho - {reservation.ReservationCode}";
                 var body = $@"
-                    <h3>Dear {customerName},</h3>
-                    <p>Thank you for completing your payment for your storage unit reservation!</p>
+                    <h3>Kính chào {customerName},</h3>
+                    <p>Thanh toán của bạn cho đơn đặt chỗ <strong>{reservationCode}</strong> đã được xác nhận thành công.</p>
                     <ul>
-                        <li><strong>Reservation Code:</strong> {reservation.ReservationCode}</li>
-                        <li><strong>Facility:</strong> {reservation.Facility?.Name}</li>
-                        <li><strong>Address:</strong> {reservation.Facility?.AddressLine}</li>
-                        <li><strong>Unit Type:</strong> {reservation.UnitType?.Name}</li>
-                        <li><strong>Declared goods:</strong> {System.Net.WebUtility.HtmlEncode(string.Join(", ", reservation.GoodsCategories))}</li>
-                        <li><strong>Goods description:</strong> {System.Net.WebUtility.HtmlEncode(reservation.GoodsDescription ?? "—")}</li>
-                        <li><strong>Paid Amount:</strong> {payment.Amount:N0} VND</li>
-                        <li><strong>Start Date:</strong> {reservation.StartDate:yyyy-MM-dd}</li>
+                        <li><strong>Mã đơn đặt chỗ:</strong> {reservationCode}</li>
+                        <li><strong>Số tiền đã thanh toán:</strong> {payment.Amount:N0} VND</li>
+                        <li><strong>Cơ sở kho:</strong> {facilityName}</li>
+                        <li><strong>Địa chỉ:</strong> {facilityAddress}</li>
+                        <li><strong>Giờ mở cửa:</strong> {openingHours}</li>
+                        <li><strong>Loại kho:</strong> {unitTypeName}</li>
+                        <li><strong>Mã ô kho:</strong> {unitCode} ({floorZone})</li>
+                        <li><strong>Ngày nhận kho:</strong> {reservation.StartDate:dd/MM/yyyy}</li>
+                        <li><strong>Loại hàng đã khai báo:</strong> {declaredGoods} ({goodsDesc})</li>
+                        {pinSectionHtml}
                     </ul>
-                    <p><strong>Check-In Instructions:</strong> Please present your national ID/Passport and your Reservation Code on your mobile app when visiting our facility for handover as per BR-RSV-04.</p>
-                    <p>Best regards,<br/>Self Storage System Support Team</p>";
+                    {unitImageHtml}
+                    <p><strong>Hướng dẫn nhận kho:</strong> Vui lòng đến cơ sở vào ngày nhận kho trong giờ mở cửa, xuất trình email này và CCCD/Hộ chiếu để nhân viên kiểm tra và bàn giao ô kho. Mã PIN sẽ được kích hoạt ngay sau khi bàn giao.</p>
+                    <p>Trân trọng,<br/>Đội ngũ hỗ trợ Self Storage</p>";
 
                 await _emailService.SendEmailAsync(customerEmail, subject, body, cancellationToken);
             }

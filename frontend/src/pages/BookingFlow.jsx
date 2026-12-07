@@ -276,7 +276,7 @@ export default function BookingFlow() {
                 <ul className="m-0 space-y-2 pl-5 text-[15px] leading-relaxed">
                   <li>Đơn chưa thanh toán được giữ chỗ trong {BUSINESS_CONFIG.RESERVATION.HOLD_TIMEOUT_MINUTES} phút, quá thời gian sẽ tự hủy.</li>
                   <li>Thanh toán bằng chuyển khoản VietQR ở bước tiếp theo; hệ thống tự xác nhận khi nhận được tiền.</li>
-                  <li>Khi nhận kho, mang theo CCCD và mã QR nhận kho trong “Kho của tôi”.</li>
+                  <li>Khi nhận kho, mang theo email xác nhận đặt kho và CCCD; nhân viên kiểm tra CCCD rồi bàn giao ô kho.</li>
                 </ul>
                 <BookingGoods categories={goods.goodsCategories} description={goods.goodsDescription} onChange={patchGoods} />
                 <label className="mt-5 flex cursor-pointer items-start gap-2.5 text-[15px]">

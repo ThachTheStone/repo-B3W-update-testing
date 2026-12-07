@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAccessControl } from "../hooks/useAccessControl";
 import { useLanguage } from "../context/LanguageContext";
+import { apiErrorText } from "../domain/usecases/apiErrorText";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import PageBackground from "../components/PageBackground";
@@ -103,7 +104,7 @@ export default function CustomerAccessControl() {
       setPinModal((m) => ({
         ...m,
         loading: false,
-        error: err?.message || label("Không thể cập nhật mã PIN", "Failed to update PIN"),
+        error: apiErrorText(err, lang, err?.message || label("Không thể cập nhật mã PIN", "Failed to update PIN")),
       }));
     } finally {
       pinLock.current = false;
