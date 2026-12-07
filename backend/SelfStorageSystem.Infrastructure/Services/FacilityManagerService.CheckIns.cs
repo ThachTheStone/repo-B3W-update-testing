@@ -1,0 +1,424 @@
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.Logging;
+using SelfStorageSystem.Contracts.Manager;
+using SelfStorageSystem.Contracts.Staff;
+using SelfStorageSystem.Domain.Constants;
+using SelfStorageSystem.Domain.Entities;
+using SelfStorageSystem.Domain.Enums;
+using SelfStorageSystem.Domain.Errors;
+using SelfStorageSystem.Domain.Exceptions;
+
+namespace SelfStorageSystem.Infrastructure.Services;
+
+public partial class FacilityManagerService
+{
+    public async Task<IReadOnlyList<ManagerCheckInReservationDto>> GetFacilityCheckInsAsync(
+        long facilityId,
+        string? status,
+        DateOnly? date,
+        long currentUserId,
+        bool isSystemAdmin,
+        CancellationToken cancellationToken = default)
+    {
+        await EnsureFacilityAccessAsync(facilityId, currentUserId, isSystemAdmin, cancellationToken);
+
+        var normalizedStatus = string.IsNullOrWhiteSpace(status)
+            ? ReservationStatusConstants.Confirmed
+            : status.Trim().ToLowerInvariant();
+
+        var q = _dbContext.Reservations
+            .AsNoTracking()
+            .Include(r => r.Customer).ThenInclude(c => c.User)
+            .Include(r => r.Facility)
+            .Include(r => r.UnitType)
+            .Include(r => r.AssignedStaff)
+            .Include(r => r.UnitAllocation).ThenInclude(a => a!.StorageUnit)
+            .Where(r => r.FacilityId == facilityId);
+
+        if (normalizedStatus != "all")
+            q = q.Where(r => r.Status.ToLower() == normalizedStatus);
+
+        if (date.HasValue)
+            q = q.Where(r => r.StartDate == date.Value);
+
+        var list = await q
+            .OrderBy(r => r.StartDate)
+            .ThenByDescending(r => r.CreatedAt)
+            .Take(100)
+            .ToListAsync(cancellationToken);
+
+        var availableUnits = await _dbContext.StorageUnits
+            .AsNoTracking()
+            .Include(u => u.UnitType)
+            .Where(u => u.FacilityId == facilityId &&
+                        u.IsListed &&
+                        u.PhysicalStatus == StorageUnitStatusConstants.Available)
+            .OrderBy(u => u.UnitCode)
+            .ToListAsync(cancellationToken);
+
+        return list.Select(r =>
+        {
+            var backupUnits = availableUnits
+                .Where(u => u.UnitTypeId == r.UnitTypeId && u.Id != r.UnitAllocation?.StorageUnitId)
+                .Select(u => new BackupStorageUnitDto(
+                    u.Id,
+                    u.UnitCode,
+                    u.UnitTypeId,
+                    u.UnitType.Name,
+                    u.UnitType.WidthM,
+                    u.UnitType.LengthM,
+                    u.UnitType.HeightM,
+                    u.UnitType.AreaM2,
+                    u.FloorLabel,
+                    u.ZoneLabel,
+                    u.PhysicalStatus))
+                .ToList();
+
+            return new ManagerCheckInReservationDto(
+                r.Id,
+                r.ReservationCode,
+                r.CustomerId,
+                r.Customer.FullName,
+                r.Customer.User?.PhoneNumber,
+                r.Customer.User?.Email,
+                r.FacilityId,
+                r.Facility.Code,
+                r.UnitTypeId,
+                r.UnitType.Name,
+                r.UnitAllocation?.StorageUnitId,
+                r.UnitAllocation?.StorageUnit?.UnitCode,
+                r.StartDate,
+                r.EndDate,
+                r.Status,
+                r.QuotedTotal,
+                r.DepositSnapshot,
+                r.CreatedAt,
+                r.AssignedStaffId,
+                r.AssignedStaff?.FullName,
+                r.AssignedAt,
+                r.GoodsCategories,
+                r.GoodsDescription,
+                backupUnits);
+        }).ToList();
+    }
+
+    public async Task<ManagerAssignCheckInStaffResponse> AssignCheckInStaffAsync(
+        long reservationId,
+        ManagerAssignCheckInStaffRequest request,
+        long currentUserId,
+        bool isSystemAdmin,
+        CancellationToken cancellationToken = default)
+    {
+        var reservation = await _dbContext.Reservations
+            .Include(r => r.Facility)
+            .Include(r => r.Customer)
+            .Include(r => r.UnitAllocation).ThenInclude(a => a!.StorageUnit)
+            .FirstOrDefaultAsync(r => r.Id == reservationId, cancellationToken)
+            ?? throw AppException.FromError(StaffErrors.ReservationNotFound);
+
+        await EnsureFacilityAccessAsync(reservation.FacilityId, currentUserId, isSystemAdmin, cancellationToken);
+
+        if (!string.Equals(reservation.Status, ReservationStatusConstants.Confirmed, StringComparison.OrdinalIgnoreCase))
+            throw AppException.FromError(StaffErrors.ReservationNotConfirmed);
+
+        var now = DateTimeOffset.UtcNow;
+        string? assignedStaffName = null;
+
+        if (request.StaffUserId.HasValue)
+        {
+            var staffId = request.StaffUserId.Value;
+            var staffProfile = await _dbContext.EmployeeProfiles
+                .AsNoTracking()
+                .Include(e => e.User)
+                .FirstOrDefaultAsync(e => e.UserId == staffId, cancellationToken)
+                ?? throw AppException.FromError(ManagerErrors.StaffNotFound);
+
+            var isAssignedToFacility = await _dbContext.StaffFacilityAssignments
+                .AsNoTracking()
+                .AnyAsync(a => a.EmployeeId == staffId &&
+                               a.FacilityId == reservation.FacilityId &&
+                               a.StartsAt <= now &&
+                               (a.EndsAt == null || a.EndsAt > now), cancellationToken);
+
+            if (!isAssignedToFacility)
+                throw AppException.FromError(ManagerErrors.StaffNotAssignedToFacility);
+
+            reservation.AssignedStaffId = staffId;
+            reservation.AssignedAt = now;
+            assignedStaffName = staffProfile.FullName;
+
+            var unitCode = reservation.UnitAllocation?.StorageUnit?.UnitCode ?? "Chưa gán";
+            _dbContext.Notifications.Add(new Notification
+            {
+                UserId = staffId,
+                Channel = NotificationChannel.InApp.ToDbValue(),
+                TemplateCode = "checkin_assigned_staff",
+                Subject = $"Giao việc nhận kho: {reservation.ReservationCode}",
+                Payload = JsonSerializer.Serialize(new
+                {
+                    reservationId = reservation.Id,
+                    reservationCode = reservation.ReservationCode,
+                    customerName = reservation.Customer.FullName,
+                    unitCode,
+                    startDate = reservation.StartDate,
+                    note = request.Note?.Trim()
+                }),
+                Status = NotificationStatus.Sent.ToDbValue(),
+                ScheduledAt = now,
+                SentAt = now,
+                Attempts = 1,
+                DeduplicationKey = $"checkin-assign-{reservation.Id}-{staffId}-{now.ToUnixTimeSeconds()}",
+                CreatedAt = now
+            });
+        }
+        else
+        {
+            reservation.AssignedStaffId = null;
+            reservation.AssignedAt = null;
+        }
+
+        reservation.UpdatedAt = now;
+        await _dbContext.SaveChangesAsync(cancellationToken);
+
+        if (_realtimeNotifier != null && request.StaffUserId.HasValue)
+        {
+            await _realtimeNotifier.SendNotificationToUserAsync(
+                request.StaffUserId.Value,
+                $"Việc nhận kho mới: {reservation.ReservationCode}",
+                $"Quản lý cơ sở đã giao đơn nhận kho {reservation.ReservationCode} ({reservation.Customer.FullName}, ngày {reservation.StartDate:dd/MM/yyyy}) cho bạn.",
+                new { reservationId = reservation.Id, reservationCode = reservation.ReservationCode, facilityId = reservation.FacilityId });
+        }
+
+        return new ManagerAssignCheckInStaffResponse(
+            reservation.Id,
+            reservation.ReservationCode,
+            reservation.AssignedStaffId,
+            assignedStaffName,
+            reservation.AssignedAt);
+    }
+
+    public async Task<ManagerAssignReservationUnitResponse> AssignReservationUnitAsync(
+        long reservationId,
+        ManagerAssignReservationUnitRequest request,
+        long currentUserId,
+        bool isSystemAdmin,
+        CancellationToken cancellationToken = default)
+    {
+        IDbContextTransaction? transaction = _dbContext.Database.IsRelational() && _dbContext.Database.CurrentTransaction == null
+            ? await _dbContext.Database.BeginTransactionAsync(cancellationToken)
+            : null;
+
+        try
+        {
+            var reservation = await _dbContext.Reservations
+                .Include(r => r.Facility)
+                .Include(r => r.UnitType)
+                .Include(r => r.Customer).ThenInclude(c => c.User)
+                .Include(r => r.UnitAllocation).ThenInclude(a => a!.StorageUnit)
+                .FirstOrDefaultAsync(r => r.Id == reservationId, cancellationToken)
+                ?? throw AppException.FromError(StaffErrors.ReservationNotFound);
+
+            await EnsureFacilityAccessAsync(reservation.FacilityId, currentUserId, isSystemAdmin, cancellationToken);
+
+            if (!string.Equals(reservation.Status, ReservationStatusConstants.Confirmed, StringComparison.OrdinalIgnoreCase))
+                throw AppException.FromError(StaffErrors.ReservationNotConfirmed);
+
+            StorageUnit? newUnit;
+            if (_dbContext.Database.IsSqlServer())
+            {
+                newUnit = await _dbContext.StorageUnits
+                    .FromSqlInterpolated($"SELECT * FROM [core].[storage_units] WITH (UPDLOCK, ROWLOCK) WHERE id = {request.StorageUnitId}")
+                    .FirstOrDefaultAsync(cancellationToken);
+            }
+            else
+            {
+                newUnit = await _dbContext.StorageUnits
+                    .FirstOrDefaultAsync(u => u.Id == request.StorageUnitId, cancellationToken);
+            }
+
+            if (newUnit == null)
+                throw AppException.FromError(StaffErrors.UnitNotFound);
+
+            if (newUnit.FacilityId != reservation.FacilityId)
+                throw AppException.FromError(StaffErrors.FacilityMismatch);
+
+            if (newUnit.UnitTypeId != reservation.UnitTypeId)
+                throw AppException.FromError(StaffErrors.UnitTypeMismatch);
+
+            if (!newUnit.IsListed ||
+                (!string.Equals(newUnit.PhysicalStatus, StorageUnitStatusConstants.Available, StringComparison.OrdinalIgnoreCase) &&
+                 !string.Equals(newUnit.PhysicalStatus, StorageUnitStatusConstants.Reserved, StringComparison.OrdinalIgnoreCase)))
+            {
+                throw AppException.FromError(StaffErrors.UnitNotAvailable);
+            }
+
+            var hasOverlap = await _dbContext.UnitAllocations.AnyAsync(a =>
+                a.StorageUnitId == newUnit.Id &&
+                a.Status == AllocationStatusConstants.Active &&
+                a.ReservationId != reservation.Id &&
+                a.AllocationStartDate < reservation.EndDate &&
+                a.AllocationEndDate > reservation.StartDate, cancellationToken);
+
+            if (hasOverlap)
+                throw AppException.FromError(StaffErrors.UnitNotAvailable);
+
+            var now = DateTimeOffset.UtcNow;
+            var oldUnit = reservation.UnitAllocation?.StorageUnit;
+            long? oldUnitId = oldUnit?.Id;
+            string? oldUnitCode = oldUnit?.UnitCode;
+
+            if (oldUnit != null && oldUnit.Id != newUnit.Id)
+            {
+                var hasOtherActiveAlloc = await _dbContext.UnitAllocations.AnyAsync(a =>
+                    a.StorageUnitId == oldUnit.Id &&
+                    a.Id != reservation.UnitAllocation!.Id &&
+                    a.Status == AllocationStatusConstants.Active, cancellationToken);
+
+                if (!hasOtherActiveAlloc && string.Equals(oldUnit.PhysicalStatus, StorageUnitStatusConstants.Reserved, StringComparison.OrdinalIgnoreCase))
+                {
+                    oldUnit.PhysicalStatus = StorageUnitStatusConstants.Available;
+                    oldUnit.UpdatedAt = now;
+                    _dbContext.UnitStatusHistories.Add(new UnitStatusHistory
+                    {
+                        StorageUnitId = oldUnit.Id,
+                        OldStatus = StorageUnitStatusConstants.Reserved,
+                        NewStatus = StorageUnitStatusConstants.Available,
+                        Reason = request.Reason?.Trim() ?? $"FM swapped away during reservation {reservation.ReservationCode}.",
+                        ChangedBy = currentUserId,
+                        ChangedAt = now
+                    });
+                }
+            }
+
+            if (reservation.UnitAllocation != null)
+            {
+                reservation.UnitAllocation.StorageUnitId = newUnit.Id;
+            }
+            else
+            {
+                _dbContext.UnitAllocations.Add(new UnitAllocation
+                {
+                    StorageUnitId = newUnit.Id,
+                    ReservationId = reservation.Id,
+                    AllocationKind = AllocationKindConstants.Reservation,
+                    AllocationStartDate = reservation.StartDate,
+                    AllocationEndDate = reservation.EndDate,
+                    Status = AllocationStatusConstants.Active,
+                    CreatedAt = now
+                });
+            }
+
+            if (!string.Equals(newUnit.PhysicalStatus, StorageUnitStatusConstants.Reserved, StringComparison.OrdinalIgnoreCase))
+            {
+                var prev = newUnit.PhysicalStatus;
+                newUnit.PhysicalStatus = StorageUnitStatusConstants.Reserved;
+                newUnit.UpdatedAt = now;
+                _dbContext.UnitStatusHistories.Add(new UnitStatusHistory
+                {
+                    StorageUnitId = newUnit.Id,
+                    OldStatus = prev,
+                    NewStatus = StorageUnitStatusConstants.Reserved,
+                    Reason = request.Reason?.Trim() ?? $"FM assigned to reservation {reservation.ReservationCode}.",
+                    ChangedBy = currentUserId,
+                    ChangedAt = now
+                });
+            }
+
+            _dbContext.Notifications.Add(new Notification
+            {
+                UserId = reservation.CustomerId,
+                Channel = NotificationChannel.InApp.ToDbValue(),
+                TemplateCode = "reservation_unit_changed",
+                Subject = $"Cập nhật ô kho cho đơn {reservation.ReservationCode}",
+                Payload = JsonSerializer.Serialize(new
+                {
+                    reservationId = reservation.Id,
+                    reservationCode = reservation.ReservationCode,
+                    oldUnitCode,
+                    newUnitCode = newUnit.UnitCode,
+                    reason = request.Reason?.Trim()
+                }),
+                Status = NotificationStatus.Sent.ToDbValue(),
+                ScheduledAt = now,
+                SentAt = now,
+                Attempts = 1,
+                DeduplicationKey = $"rsv-unit-swap-{reservation.Id}-{newUnit.Id}-{now.ToUnixTimeSeconds()}",
+                CreatedAt = now
+            });
+
+            await _dbContext.SaveChangesAsync(cancellationToken);
+
+            if (transaction != null)
+                await transaction.CommitAsync(cancellationToken);
+
+            if (_realtimeNotifier != null)
+            {
+                await _realtimeNotifier.SendUnitStatusChangeAsync(reservation.FacilityId, new
+                {
+                    unitId = newUnit.Id,
+                    unitCode = newUnit.UnitCode,
+                    physicalStatus = newUnit.PhysicalStatus,
+                    reservationId = reservation.Id
+                });
+
+                await _realtimeNotifier.SendNotificationToUserAsync(
+                    reservation.CustomerId,
+                    $"Đơn {reservation.ReservationCode} đã được đổi ô kho",
+                    $"Quản lý cơ sở đã cập nhật ô kho của bạn từ {oldUnitCode ?? "chưa gán"} sang {newUnit.UnitCode}.",
+                    new { reservationId = reservation.Id, oldUnitCode, newUnitCode = newUnit.UnitCode });
+            }
+
+            var customerNotifiedByEmail = false;
+            var customerEmail = reservation.Customer.User?.Email;
+            if (_emailService != null && !string.IsNullOrWhiteSpace(customerEmail))
+            {
+                try
+                {
+                    var subject = $"[Self-Storage] Cập nhật ô kho cho đơn {reservation.ReservationCode}";
+                    var body = $@"
+                        <h3>Kính chào {reservation.Customer.FullName},</h3>
+                        <p>Quản lý cơ sở <strong>{reservation.Facility.Name}</strong> đã cập nhật ô kho cho đơn đặt chỗ <strong>{reservation.ReservationCode}</strong> của bạn:</p>
+                        <ul>
+                            <li><strong>Ô kho mới:</strong> {newUnit.UnitCode} ({reservation.UnitType.Name})</li>
+                            <li><strong>Ô kho cũ:</strong> {oldUnitCode ?? "Chưa gán"}</li>
+                            <li><strong>Ngày nhận kho:</strong> {reservation.StartDate:dd/MM/yyyy}</li>
+                            {(string.IsNullOrWhiteSpace(request.Reason) ? string.Empty : $"<li><strong>Lý do:</strong> {System.Net.WebUtility.HtmlEncode(request.Reason.Trim())}</li>")}
+                        </ul>
+                        <p>Vui lòng xuất trình email này cùng CCCD khi đến nhận kho.</p>";
+                    await _emailService.SendEmailAsync(customerEmail, subject, body, cancellationToken);
+                    customerNotifiedByEmail = true;
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "Failed to send unit reassignment email to {Email} for reservation {Code}.", customerEmail, reservation.ReservationCode);
+                }
+            }
+
+            return new ManagerAssignReservationUnitResponse(
+                reservation.Id,
+                reservation.ReservationCode,
+                oldUnitId,
+                oldUnitCode,
+                newUnit.Id,
+                newUnit.UnitCode,
+                newUnit.PhysicalStatus,
+                customerNotifiedByEmail);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            if (transaction != null) await transaction.RollbackAsync(cancellationToken);
+            throw AppException.FromError(StaffErrors.UnitNotAvailable);
+        }
+        catch
+        {
+            if (transaction != null) await transaction.RollbackAsync(cancellationToken);
+            throw;
+        }
+        finally
+        {
+            if (transaction != null) await transaction.DisposeAsync();
+        }
+    }
+}

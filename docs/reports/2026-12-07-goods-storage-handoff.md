@@ -32,7 +32,8 @@ Sao lưu trước, chạy bằng tài khoản quản trị DB vào đúng databa
 2. `database/Migration_Storage_Model_V2.sql`: thêm storage_mode, size_code, is_bookable; tạo sáu loại mới; ngừng bán mới các loại cũ được liệt kê trong script.
 3. `database/Migration_Storage_Size_Code_Legacy.sql`: gán size_code cho 8 mã loại cũ theo bảng ánh xạ rõ ràng; không đổi diện tích, giá hoặc đơn.
 4. **Chỉ môi trường local/demo**: `database/Local_Storage_Model_V2_Seed.sql` thêm giá và 24 ô mô phỏng tại HCM-TD/HN-CG (2 ô mỗi loại mỗi cơ sở). Script kiểm tra tên DB SelfStoragePRN222; không bỏ điều kiện để chạy vào production.
-5. Khởi động lại BE rồi FE. Kiểm tra unit-types, danh mục theo cơ sở và báo giá trước khi tạo đơn.
+5. `database/Migration_Reservation_CheckIn_Assignment.sql` (issue #56): thêm `assigned_staff_id`, `assigned_at` vào core.reservations để FM giao việc nhận kho cho Staff. **Bắt buộc** với BE từ nhánh sửa #56/#57/#59 trở đi; thiếu cột này thì mọi truy vấn đơn đặt kho lỗi "Invalid column name". Đơn cũ để trống, Staff chỉ thấy và bàn giao được sau khi FM giao.
+6. Khởi động lại BE rồi FE. Kiểm tra unit-types, danh mục theo cơ sở và báo giá trước khi tạo đơn.
 
 Không chạy CleanInstall lên DB có đơn. Cài mới có thể dùng CleanInstall rồi ba migration và cấu hình giá/ô phù hợp. Production phải cấu hình ô thực và published facility_rates cho từng loại/cơ sở; chỉ thêm danh mục không tự có giá và tồn khả dụng.
 
