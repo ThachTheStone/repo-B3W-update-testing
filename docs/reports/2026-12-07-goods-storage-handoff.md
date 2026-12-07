@@ -30,10 +30,11 @@ Sao lưu trước, chạy bằng tài khoản quản trị DB vào đúng databa
 
 1. `database/Migration_Booking_Goods_Declaration.sql`: thêm nullable goods_categories_json, goods_description vào core.reservations.
 2. `database/Migration_Storage_Model_V2.sql`: thêm storage_mode, size_code, is_bookable; tạo sáu loại mới; ngừng bán mới các loại cũ được liệt kê trong script.
-3. **Chỉ môi trường local/demo**: `database/Local_Storage_Model_V2_Seed.sql` thêm giá và 24 ô mô phỏng tại HCM-TD/HN-CG (2 ô mỗi loại mỗi cơ sở). Script kiểm tra tên DB SelfStoragePRN222; không bỏ điều kiện để chạy vào production.
-4. Khởi động lại BE rồi FE. Kiểm tra unit-types, danh mục theo cơ sở và báo giá trước khi tạo đơn.
+3. `database/Migration_Storage_Size_Code_Legacy.sql`: gán size_code cho 8 mã loại cũ theo bảng ánh xạ rõ ràng; không đổi diện tích, giá hoặc đơn.
+4. **Chỉ môi trường local/demo**: `database/Local_Storage_Model_V2_Seed.sql` thêm giá và 24 ô mô phỏng tại HCM-TD/HN-CG (2 ô mỗi loại mỗi cơ sở). Script kiểm tra tên DB SelfStoragePRN222; không bỏ điều kiện để chạy vào production.
+5. Khởi động lại BE rồi FE. Kiểm tra unit-types, danh mục theo cơ sở và báo giá trước khi tạo đơn.
 
-Không chạy CleanInstall lên DB có đơn. Cài mới có thể dùng CleanInstall rồi hai migration và cấu hình giá/ô phù hợp. Production phải cấu hình ô thực và published facility_rates cho từng loại/cơ sở; chỉ thêm danh mục không tự có giá và tồn khả dụng.
+Không chạy CleanInstall lên DB có đơn. Cài mới có thể dùng CleanInstall rồi ba migration và cấu hình giá/ô phù hợp. Production phải cấu hình ô thực và published facility_rates cho từng loại/cơ sở; chỉ thêm danh mục không tự có giá và tồn khả dụng.
 
 Migration thêm cột/dữ liệu, không xóa hoặc đổi mã ô/hợp đồng/giá cũ. Đơn cũ không khai hàng vẫn đọc được (nullable); không ép khai lại. Không xóa sáu loại mới để rollback khi đã có đơn tham chiếu. Rollback cần đánh giá các đơn mới và dùng backup/migration bù phù hợp, không reset DB.
 
@@ -55,8 +56,16 @@ Lỗi khai báo: HTTP 422 với BookingGoods.Required / InvalidCategory / Descri
 
 ## Kiểm thử và giới hạn
 
-- Chạy lại trước commit: 60/60 BE liên quan đạt (có HTTP TestServer + SQL Server thật + payment webhook + check-in + email capture); FE unit tests, lint và build đạt, lint còn cảnh báo hiện hữu.
+- Chạy lại trước commit: 61/61 BE liên quan (gồm kiểm tra #39) đạt (có HTTP TestServer + SQL Server thật + payment webhook + check-in + email capture); 40/40 FE unit tests, lint và build đạt, lint còn cảnh báo hiện hữu.
 - Browser Việt/Anh đã đạt cho chọn hàng, tìm kiếm, cuộn, Other và cảnh báo. Chi tiết bằng chứng: [kiểm thử #35/#36](2026-12-07-issues-35-36-verification.md), [mô hình V2](2026-12-07-storage-model-v2.md).
 - Không cài chứng chỉ và không gửi SMTP ra Internet. Email chỉ kiểm tra lời gọi/nội dung thu trong bộ nhớ; không kiểm tra khả năng gửi đến hộp thư thật.
 - Full suite trước đó còn 7 lỗi baseline: xem báo cáo V2. Không gọi toàn dự án xanh chỉ từ nhóm test liên quan. LiveSql bị loại khỏi CI hiện tại; reviewer cần SQL Server để chạy nhóm này.
 - Không tự đóng #35/#36 trước merge; PR ghi Fixes và comment liên kết. Chỉ đóng sau khi xác nhận PR đã vào dev. PR mới chứa nền PR #9 nên phải phối hợp thứ tự merge, tránh coi đây là patch độc lập chỉ hai issue.
+
+## Bổ sung issue #39: một phân loại size xuyên BE/FE
+
+Nguồn duy nhất là `core.unit_types.size_code` (small/medium/large). BE Staff lọc đúng trường này thay vì ngưỡng <=5, <=15 m²; StaffUnitGridDto trả sizeCode/storageMode. FE Home lấy sizeCode từ UnitTypeDto, bỏ UNIT_SIZING và bộ phân loại diện tích riêng. FE Staff hiển thị size/mode/diện tích từ DTO, không đoán size theo tên. Bộ lọc và bảng hướng dẫn Home lấy kích thước từ danh mục API, bỏ nhãn 3/6/10/16 m² viết cứng.
+
+Migration legacy ánh xạ MINI-DRY/S-DRY/S-SEAFOOD → small; M-DRY/M-SEAFOOD/M-WARM → medium; L-WARM/XL-CLIMATE → large. Chỉ cập nhật size_code còn NULL; không ghi đè phân loại đã thiết lập. Loại tự tạo không có trong bảng giữ NULL và không được tự đoán: xuất hiện trong danh sách tất cả, giữ tên gốc trên Staff, cần quản trị phân loại rõ ràng. Không thay FK, mã ô, trạng thái đơn hay tiền của hợp đồng cũ.
+
+Nhóm đã chốt 3 size, thay cho đề xuất 5 size ban đầu trong issue #39. Cột chuẩn tên `size_code`, API `sizeCode`; query Staff vẫn tên `sizeCategory` để tương thích URL hiện có. Kiểm thử SQL riêng áp dụng hai migration V2 + legacy, tạo sáu ô ở database tạm và kiểm tra bộ lọc Staff trả đúng nhóm/cả hai mode, đặc biệt medium 20 m². FE test xác nhận tên gây nhiễu không ảnh hưởng phân loại.

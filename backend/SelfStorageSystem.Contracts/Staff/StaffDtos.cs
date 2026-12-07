@@ -33,7 +33,9 @@ public record StaffUnitGridDto(
     string? CurrentAgreementNo,
     string? CustomerName,
     StaffUnitMapPositionDto? MapPosition,
-    string? Notes = null
+    string? Notes = null,
+    string? SizeCode = null,
+    string? StorageMode = null
 );
 
 public record StaffUnitMapPositionDto(

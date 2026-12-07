@@ -9,36 +9,9 @@ import {
 } from "../data/homeRepository";
 import facilityService from "../api/facilityService";
 import { DEFAULT_STORAGE_UNIT_IMAGE as STANDARD_IMAGE, getStorageUnitPhoto } from "../constants/assets";
-import BUSINESS_CONFIG from "../config/businessConfig";
+import { storageSizeCode, storageSizeLabel } from "../domain/usecases/storageSize.js";
 
 
-
-function sizeCategoryOf(areaM2) {
-  if (areaM2 == null) return "all";
-  const { MINI_MAX_AREA_M2, SMALL_MAX_AREA_M2, MEDIUM_MAX_AREA_M2, LARGE_MAX_AREA_M2 } = BUSINESS_CONFIG.UNIT_SIZING;
-  if (areaM2 <= MINI_MAX_AREA_M2) return "mini";
-  if (areaM2 <= SMALL_MAX_AREA_M2) return "small";
-  if (areaM2 <= MEDIUM_MAX_AREA_M2) return "medium";
-  if (areaM2 <= LARGE_MAX_AREA_M2) return "large";
-  return "xlarge";
-}
-
-function shortSizeName(areaM2) {
-  switch (sizeCategoryOf(areaM2)) {
-    case "mini":
-      return "Mini";
-    case "small":
-      return "Small";
-    case "medium":
-      return "Medium";
-    case "large":
-      return "Large";
-    case "xlarge":
-      return "XL";
-    default:
-      return "Storage";
-  }
-}
 
 function getUnitStorageType(unitType) {
   const code = String(unitType?.code || "").toUpperCase();
@@ -76,7 +49,7 @@ function shortUnitTypeLabel(unitType) {
     condition = "Locker";
   }
 
-  const size = shortSizeName(area);
+  const size = storageSizeLabel(unitType?.sizeCode);
   return Number.isFinite(area) ? `${size}-${condition}-${area}m²` : `${size}-${condition}`;
 }
 
@@ -142,7 +115,7 @@ export function useHome() {
 
   // Static UI reference data (not backend-driven)
   const rentalTerms = useMemo(() => getRentalTerms(), []);
-  const sizeGuideTabs = useMemo(() => getSizeGuideTabs(), []);
+  const sizeGuideTabs = useMemo(() => getSizeGuideTabs(unitTypes), [unitTypes]);
   const highlights = useMemo(() => getHomeHighlights(), []);
 
   const facilityById = useMemo(() => new Map(facilities.map((f) => [f.id, f])), [facilities]);
@@ -218,7 +191,7 @@ export function useHome() {
         storageType: getUnitStorageType(unitType),
         climateNote,
         type: unitType?.climateControlled ? "climate" : "standard",
-        sizeCategory: sizeCategoryOf(area),
+        sizeCategory: storageSizeCode(unitType),
         dimension,
         sizeLabel: dimension,
         length,
@@ -235,7 +208,7 @@ export function useHome() {
     });
   }, [rawUnits, facilityById, unitTypeById]);
 
-  const sizeFilters = useMemo(() => getSizeFilters(), []);
+  const sizeFilters = useMemo(() => getSizeFilters(unitTypes), [unitTypes]);
 
   // Dynamic storage categories derived from actual units in the system
   const storageTypes = useMemo(() => {
