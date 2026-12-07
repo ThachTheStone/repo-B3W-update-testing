@@ -637,6 +637,47 @@ public class CustomerRentalServiceTests
     }
 
     [Fact]
+    public async Task ChangePinAsync_ShouldReject_AndKeepPinPending_BeforeHandover()
+    {
+        // Issue #57 / BR-RSV-04 (D14): the PIN e-mailed at payment stays pending until Staff completes the handover.
+        using var dbContext = CreateInMemoryDbContext();
+        long customerId = 1001;
+
+        var agreement = new RentalAgreement
+        {
+            Id = 209,
+            AgreementNo = "AGR-009",
+            CustomerId = customerId,
+            FacilityId = 1,
+            Status = RentalAgreementStatusConstants.Draft,
+            CheckedInAt = null
+        };
+        var pendingPin = new AccessCredential
+        {
+            Id = 909,
+            AgreementId = agreement.Id,
+            CredentialType = CredentialTypeConstants.Pin,
+            SecretDigest = BCrypt.Net.BCrypt.HashPassword("847291"),
+            Status = CredentialStatusConstants.Pending,
+            IssuedAt = DateTimeOffset.UtcNow,
+            CreatedAt = DateTimeOffset.UtcNow
+        };
+
+        await dbContext.RentalAgreements.AddAsync(agreement);
+        await dbContext.AccessCredentials.AddAsync(pendingPin);
+        await dbContext.SaveChangesAsync();
+
+        var service = CreateService(dbContext);
+
+        var ex = await Assert.ThrowsAsync<AppValidationException>(
+            () => service.ChangePinAsync(customerId, agreement.Id, new ChangePinRequest { CurrentPin = "847291", NewPin = "482915" }, CancellationToken.None));
+
+        Assert.Equal(RentalErrors.AgreementNotCheckedIn.Code, ex.Error.Code);
+        var stored = await dbContext.AccessCredentials.AsNoTracking().SingleAsync(c => c.Id == 909);
+        Assert.Equal(CredentialStatusConstants.Pending, stored.Status);
+    }
+
+    [Fact]
     public async Task ChangePinAsync_ShouldLockOut_WhenFailedAttemptsExceedLimit()
     {
         using var dbContext = CreateInMemoryDbContext();

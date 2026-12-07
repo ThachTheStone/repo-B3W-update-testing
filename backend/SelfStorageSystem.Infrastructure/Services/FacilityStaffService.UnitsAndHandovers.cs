@@ -650,6 +650,8 @@ public partial class FacilityStaffService : IFacilityStaffService
                     throw AppException.FromError(StaffErrors.ReservationNotConfirmed);
                 }
 
+                await EnsureAssignedCheckInStaffAsync(employeeUserId, reservation, cancellationToken);
+
                 reservation.Status = ReservationStatusConstants.Converted;
                 reservation.UpdatedAt = now;
 

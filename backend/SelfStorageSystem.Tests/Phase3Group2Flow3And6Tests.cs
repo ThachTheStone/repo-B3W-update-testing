@@ -40,7 +40,8 @@ public class Phase3Group2Flow3And6HttpTests
         string staffToken,
         long storageUnitId,
         DateOnly startDate,
-        int durationMonths)
+        int durationMonths,
+        string staffEmail = "staff1@test.local")
     {
         var custClient = factory.CreateClient();
         custClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", customerToken);
@@ -77,6 +78,8 @@ public class Phase3Group2Flow3And6HttpTests
             ReferenceCode = $"FT-SETUP-{Guid.NewGuid():N}"
         });
         hookResp.EnsureSuccessStatusCode();
+
+        await CheckInAssignmentTestHelper.AssignStaffAsync(factory.Services, rsv.ReservationId, staffEmail);
 
         var staffClient = factory.CreateClient();
         staffClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", staffToken);
@@ -652,6 +655,7 @@ public class Phase3Group2SqlServerEndToEndTests : IClassFixture<SqlServerCleanIn
         });
         hookRes.EnsureSuccessStatusCode();
 
+        await CheckInAssignmentTestHelper.AssignStaffAsync(factory.Services, rsv.ReservationId, "staff.hcm@example.test");
         var ciResp = await staff.PostAsJsonAsync("/api/v1/staff/check-ins/confirm", new ConfirmCheckInRequest
         {
             ReservationId = rsv.ReservationId,
@@ -900,6 +904,7 @@ public class Phase3Group2SqlServerEndToEndTests : IClassFixture<SqlServerCleanIn
             ReferenceCode = $"FT-SQL-LIQ-{Guid.NewGuid():N}"
         });
 
+        await CheckInAssignmentTestHelper.AssignStaffAsync(factory.Services, rsv.ReservationId, "staff.hcm@example.test");
         var ciResp = await staff.PostAsJsonAsync("/api/v1/staff/check-ins/confirm", new ConfirmCheckInRequest
         {
             ReservationId = rsv.ReservationId,

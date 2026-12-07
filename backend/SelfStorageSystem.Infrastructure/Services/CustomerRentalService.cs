@@ -583,6 +583,12 @@ public partial class CustomerRentalService : ICustomerRentalService
             .Select(f => f.Timezone)
             .FirstOrDefaultAsync(cancellationToken);
 
+        // BR-RSV-04 / D14: the PIN sent by email stays pending until Staff completes the handover.
+        if (agreement.CheckedInAt == null)
+        {
+            throw AppException.FromError(RentalErrors.AgreementNotCheckedIn);
+        }
+
         // 5. BR-REN-03: If access is suspended due to debt/overdue/suspended credential, reject PIN change
         var now = DateTimeOffset.UtcNow;
         var tzCred = TimeZoneHelper.ResolveTimeZone(facilityTzStr, _rentalSettings.DefaultTimezone);

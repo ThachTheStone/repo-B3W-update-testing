@@ -460,6 +460,15 @@ public class Phase3Group1HttpIntegrationTests
             new AssignReservationUnitRequest(102, "Staff should be blocked"));
         Assert.Equal(HttpStatusCode.Forbidden, staffSwapDenied.StatusCode);
 
+        // Issue #56: a Staff member the FM has not assigned cannot complete the handover either.
+        var unassignedConfirm = await client.PostAsJsonAsync("/api/v1/staff/check-ins/confirm", new ConfirmCheckInRequest
+        {
+            ReservationId = rsv.ReservationId,
+            IdentityVerification = new IdentityVerificationInput { Method = "government_id", DocumentNumber = "079200001234", FullNameMatched = true },
+            Inspection = new CheckInInspectionInput { OverallCondition = "good" }
+        });
+        Assert.Equal(HttpStatusCode.Forbidden, unassignedConfirm.StatusCode);
+
         // FM views pending check-ins, assigns staff (Id=20), and swaps unit 101 -> 102
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", mgrToken);
         var fmCheckIns = await client.GetFromJsonAsync<ApiResponse<List<ManagerCheckInReservationDto>>>("/api/v1/manager/facilities/1/check-ins?status=confirmed", JsonOpts);

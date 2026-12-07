@@ -23,12 +23,7 @@ public partial class FacilityStaffService
         var targetFacilityId = await EnsureStrictFacilityAccessAsync(employeeUserId, facilityId, cancellationToken);
         var normalizedStatus = string.IsNullOrWhiteSpace(status) ? ReservationStatusConstants.Confirmed : status.Trim().ToLowerInvariant();
 
-        var isManagerOrAdmin = await _dbContext.UserRoles
-            .AsNoTracking()
-            .AnyAsync(ur => ur.UserId == employeeUserId &&
-                (ur.Role.Code == RoleConstants.FacilityManager ||
-                 ur.Role.Code == RoleConstants.SystemAdministrator ||
-                 ur.Role.Code == RoleConstants.Admin), cancellationToken);
+        var isManagerOrAdmin = await IsManagerOrAdminAsync(employeeUserId, cancellationToken);
 
         var q = _dbContext.Reservations
             .AsNoTracking()
@@ -382,6 +377,8 @@ public partial class FacilityStaffService
             if (!string.Equals(reservation.Status, ReservationStatusConstants.Confirmed, StringComparison.OrdinalIgnoreCase))
                 throw AppException.FromError(StaffErrors.ReservationNotConfirmed);
 
+            await EnsureAssignedCheckInStaffAsync(employeeUserId, reservation, cancellationToken);
+
             StorageUnit? unit;
             var holdAlloc = reservation.UnitAllocation;
 
@@ -685,6 +682,22 @@ public partial class FacilityStaffService
         {
             if (transaction != null) await transaction.DisposeAsync();
         }
+    }
+
+    private Task<bool> IsManagerOrAdminAsync(long userId, CancellationToken ct) =>
+        _dbContext.UserRoles
+            .AsNoTracking()
+            .AnyAsync(ur => ur.UserId == userId &&
+                (ur.Role.Code == RoleConstants.FacilityManager ||
+                 ur.Role.Code == RoleConstants.SystemAdministrator ||
+                 ur.Role.Code == RoleConstants.Admin), ct);
+
+    // Issue #56 (D13): only the Staff member assigned by the FM may hand over the unit; FM/Admin may act directly.
+    private async Task EnsureAssignedCheckInStaffAsync(long employeeUserId, Reservation reservation, CancellationToken ct)
+    {
+        if (reservation.AssignedStaffId == employeeUserId) return;
+        if (await IsManagerOrAdminAsync(employeeUserId, ct)) return;
+        throw AppException.FromError(StaffErrors.CheckInNotAssignedToStaff);
     }
 
     private async Task<long> EnsureStrictFacilityAccessAsync(long employeeUserId, long? facilityId, CancellationToken ct)

@@ -103,6 +103,7 @@ public class FacilityStaffServiceTests
         {
             Id = 50,
             ReservationCode = "RSV-9999",
+            AssignedStaffId = 3, // Issue #56: FM assigned this handover to staff 3
             CustomerId = 10,
             FacilityId = 1,
             UnitTypeId = 1,
@@ -171,6 +172,7 @@ public class FacilityStaffServiceTests
         {
             Id = 50,
             ReservationCode = "RSV-9999",
+            AssignedStaffId = 3, // Issue #56: FM assigned this handover to staff 3
             CustomerId = 10,
             FacilityId = 1,
             UnitTypeId = 1,
@@ -1091,6 +1093,7 @@ public class FacilityStaffServiceTests
         {
             Id = 710,
             ReservationCode = "RSV-710",
+            AssignedStaffId = 3, // Issue #56: FM assigned this handover to staff 3
             CustomerId = 10,
             FacilityId = 1,
             UnitTypeId = 1,
@@ -1463,6 +1466,7 @@ public class FacilityStaffServiceTests
         {
             Id = 700,
             ReservationCode = "RSV-700",
+            AssignedStaffId = 3, // Issue #56: FM assigned this handover to staff 3
             CustomerId = 10,
             FacilityId = 1,
             UnitTypeId = 1,
