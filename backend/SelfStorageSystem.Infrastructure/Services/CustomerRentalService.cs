@@ -1320,6 +1320,34 @@ public partial class CustomerRentalService : ICustomerRentalService
                 await transaction.CommitAsync(cancellationToken);
             }
 
+            if (_realtimeNotifier != null)
+            {
+                await _realtimeNotifier.SendUnitStatusChangeAsync(agreement.FacilityId, new
+                {
+                    eventType = "move_out_requested",
+                    agreementId = agreement.Id,
+                    agreementNo = agreement.AgreementNo,
+                    facilityId = agreement.FacilityId,
+                    moveOutRequestId = moveOut.Id
+                });
+
+                var facilityStaffIds = await _dbContext.StaffFacilityAssignments
+                    .AsNoTracking()
+                    .Where(s => s.FacilityId == agreement.FacilityId && (s.EndsAt == null || s.EndsAt > nowMoveOut))
+                    .Select(s => s.EmployeeId)
+                    .Distinct()
+                    .ToListAsync(cancellationToken);
+
+                foreach (var staffId in facilityStaffIds)
+                {
+                    await _realtimeNotifier.SendNotificationToUserAsync(
+                        staffId,
+                        "Yêu cầu trả kho mới",
+                        $"Khách hàng yêu cầu trả kho cho hợp đồng {agreement.AgreementNo} (ngày dự kiến {moveOut.RequestedMoveOutDate:dd/MM/yyyy}).",
+                        new { eventType = "move_out_requested", agreementId = agreement.Id, moveOutRequestId = moveOut.Id });
+                }
+            }
+
             var moveOutQrToken = _qrTokenService?.IssueToken(
                 "move_out",
                 agreement.ReservationId > 0 ? agreement.ReservationId : null,

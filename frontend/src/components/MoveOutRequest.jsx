@@ -54,7 +54,7 @@ export default function MoveOutRequest({ agreementId }) {
         if (parsed.bankName) setBankName(parsed.bankName);
         if (parsed.accountNumber) setAccountNumber(parsed.accountNumber);
         if (parsed.accountHolder) setAccountHolder(parsed.accountHolder);
-        setBankSubmitted(true);
+        if (parsed.serverConfirmed) setBankSubmitted(true);
       }
     } catch (err) {
       console.warn("Storage sync error:", err);
@@ -103,14 +103,14 @@ export default function MoveOutRequest({ agreementId }) {
         submittedAt: new Date().toISOString(),
       };
 
-      localStorage.setItem(`refund_bank_info_${agreementId}`, JSON.stringify(bankData));
-      window.dispatchEvent(new Event("storage"));
-
       const resp = await rentalService.requestMoveOut(agreementId, {
         requestedMoveOutDate: date,
         reason: reason.trim(),
         ...bankData,
       });
+
+      localStorage.setItem(`refund_bank_info_${agreementId}`, JSON.stringify({ ...bankData, serverConfirmed: true }));
+      window.dispatchEvent(new Event("storage"));
 
       if (resp?.moveOutQrToken) {
         setMoveOutQrToken(resp.moveOutQrToken);
