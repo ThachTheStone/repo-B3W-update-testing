@@ -18,11 +18,11 @@ test("goods require a category and a nonblank description for Other", () => {
 });
 
 test("prohibited goods match whole words and Vietnamese spelling variants", () => {
-  for (const text of ["Ma túy", "Ma tuý", "ma tuy", "MA   TUY", "ma-tuý", "ma tu\u0301y", "súng", "a drug."]) {
+  for (const text of ["Ma túy", "Ma tuý", "ma tuy", "MA   TUY", "ma-tuý", "ma tu\u0301y", "súng", "su\u0301ng", "hàng cấm", "guns", "drugs", "weapons", "a drug."]) {
     assert.match(getGoodsError(["other"], text), /hàng cấm/, text);
     assert.match(getGoodsError(["other"], text, "en"), /prohibited/, text);
   }
-  for (const text of ["Burgundy sofa", "Drugstore", "Drugstore display shelf"]) {
+  for (const text of ["Burgundy sofa", "Drugstore", "Drugstore display shelf", "Thực phẩm bổ sung", "quả sung", "hàng cam", "thuc pham bo sung", "qua sung", "hang cam"]) {
     assert.equal(getGoodsError(["other"], text), "", text);
   }
 });

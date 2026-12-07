@@ -9,6 +9,12 @@ public class BookingGoodsRulesTests
     [InlineData("Burgundy sofa")]
     [InlineData("Drugstore display shelf")]
     [InlineData("Red furniture and documents")]
+    [InlineData("Thực phẩm bổ sung")]
+    [InlineData("quả sung")]
+    [InlineData("hàng cam")]
+    [InlineData("thuc pham bo sung")]
+    [InlineData("qua sung")]
+    [InlineData("hang cam")]
     public void ValidGoods_DoNotMatchSubstrings(string text) =>
         Assert.False(BookingGoodsRules.ContainsProhibitedContent(text));
 
@@ -20,6 +26,11 @@ public class BookingGoodsRulesTests
     [InlineData("ma-tuý")]
     [InlineData("ma tu\u0301y")]
     [InlineData("súng")]
+    [InlineData("su\u0301ng")]
+    [InlineData("hàng cấm")]
+    [InlineData("guns")]
+    [InlineData("drugs")]
+    [InlineData("weapons")]
     [InlineData("gun, documents")]
     [InlineData("a drug.")]
     [InlineData("chất nổ")]

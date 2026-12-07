@@ -31,3 +31,14 @@ test("login next respects role boundaries and preserves deep links", () => {
   assert.equal(resolveLoginDestination({roles:["system_administrator"]},"/manager/units"), "/manager/units");
   assert.equal(resolveLoginDestination({roles:["facility_staff"]},"/account/profile"), "/account/profile");
 });
+
+test("BOM has its own portal and cannot return into facility or admin portals", () => {
+  for (const role of ["business_operations_manager", "BusinessOperationsManager", "operations"]) {
+    const user = { roles: [role] };
+    assert.equal(getDefaultRouteForUser(user), "/ops/dashboard");
+    assert.equal(resolveLoginDestination(user, "/manager/units"), "/ops/dashboard");
+    assert.equal(resolveLoginDestination(user, "/admin/users"), "/ops/dashboard");
+    assert.equal(resolveLoginDestination(user, "/ops-facilities/7?q=1#tab"), "/ops/facilities/7?q=1#tab");
+  }
+  assert.equal(resolveLoginDestination({roles:["manager"]}, "/ops/pricing"), "/manager/dashboard");
+});

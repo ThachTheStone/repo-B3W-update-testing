@@ -49,12 +49,15 @@ public class BookingGoodsLiveSqlTests : IClassFixture<SqlServerCleanInstallFixtu
             new {categories=new[]{"invalid"}, description=""},
             new {categories=new[]{"other"}, description=""},
             new {categories=new[]{"other"}, description="Ma tuý"},
-            new {categories=new[]{"other"}, description="ma tuy"}
+            new {categories=new[]{"other"}, description="ma tuy"},
+            new {categories=new[]{"other"}, description="guns"},
+            new {categories=new[]{"other"}, description="drugs"},
+            new {categories=new[]{"other"}, description="weapons"}
         }) {
             var response = await customer.PostAsJsonAsync("/api/v1/reservations", new {facilityId=1,unitTypeId=1,startDate=date,durationMonths=1,goodsCategories=bad.categories,goodsDescription=bad.description,idempotencyKey=Guid.NewGuid().ToString()});
             Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
         }
-        const string description = "Burgundy sofa & Drugstore display shelf <test>";
+        const string description = "Burgundy sofa & Drugstore display shelf <test>; Thực phẩm bổ sung; quả sung; hàng cam";
         var reservation = await Read(await customer.PostAsJsonAsync("/api/v1/reservations", new {facilityId=1,unitTypeId=1,startDate=date,durationMonths=1,goodsCategories=new[]{"furniture","other"},goodsDescription=description,idempotencyKey=Guid.NewGuid().ToString()}));
         var id = reservation.GetProperty("reservationId").GetInt64();
         void Goods(JsonElement data) {
@@ -83,9 +86,9 @@ public class BookingGoodsLiveSqlTests : IClassFixture<SqlServerCleanInstallFixtu
         Goods(await Read(await manager.GetAsync($"/api/manager/agreements/{agreement}")));
         Assert.Contains(messages,html=>html.Contains("Declared goods:") && html.Contains("furniture") && html.Contains("other") && html.Contains("Burgundy sofa &amp; Drugstore display shelf &lt;test&gt;"));
         long validItem = 0;
-        foreach(var name in new[]{"Burgundy sofa","Drugstore display shelf","Ma túy","Ma tuý","ma tuy","MA TUY","ma tu\u0301y"}) {
+        foreach(var name in new[]{"Thực phẩm bổ sung","quả sung","hàng cam","guns","drugs","weapons","Burgundy sofa","Drugstore display shelf","Ma túy","Ma tuý","ma tuy","MA TUY","ma tu\u0301y"}) {
             var response=await customer.PostAsJsonAsync($"/api/v1/rentals/{agreement}/items",new {items=new[]{new {itemName=name,category="furniture",quantity=1}}});
-            if(name.StartsWith("Burgundy") || name.StartsWith("Drugstore")) {
+            if(new[]{"Thực phẩm bổ sung","quả sung","hàng cam","Burgundy sofa","Drugstore display shelf"}.Contains(name)) {
                 var items = await Read(response);
                 validItem = items.GetProperty("items").EnumerateArray().First().GetProperty("id").GetInt64();
             }
@@ -97,7 +100,8 @@ public class BookingGoodsLiveSqlTests : IClassFixture<SqlServerCleanInstallFixtu
             Assert.Equal(HttpStatusCode.UnprocessableEntity,response.StatusCode);
         }
         var saved = await Read(await customer.GetAsync($"/api/v1/rentals/{agreement}/items"));
-        Assert.Equal(2,saved.GetProperty("items").GetArrayLength());
+        // Five allowed descriptions above must persist; all prohibited attempts must leave no row.
+        Assert.Equal(5,saved.GetProperty("items").GetArrayLength());
         using var otherCustomer = await Login("customer.two@example.test");
         Assert.Equal(HttpStatusCode.Forbidden,(await otherCustomer.GetAsync($"/api/v1/reservations/{id}")).StatusCode);
     }

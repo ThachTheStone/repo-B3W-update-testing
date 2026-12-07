@@ -1,5 +1,13 @@
 // Legacy entry points remain valid without losing query strings or router state.
 export const LEGACY_ROUTES = Object.freeze({
+  "/ops": "/ops/dashboard",
+  "/ops-overview": "/ops/dashboard",
+  "/ops-revenue": "/ops/revenue",
+  "/ops-capacity": "/ops/capacity",
+  "/ops-facility-report": "/ops/facility-report",
+  "/ops-facilities": "/ops/facilities",
+  "/ops-pricing": "/ops/pricing",
+
   "/support": "/customer/support",
   "/manager-refunds": "/manager/refund-approvals",
   "/dashboard": "/customer/dashboard",
@@ -48,12 +56,6 @@ export const LEGACY_ROUTES = Object.freeze({
   "/admin-audit-log": "/admin/audit-log",
   "/admin-pricing": "/admin/pricing",
   "/admin": "/admin/dashboard",
-  "/ops-overview": "/ops/dashboard",
-  "/ops-revenue": "/ops/revenue",
-  "/ops-capacity": "/ops/capacity",
-  "/ops-facility-report": "/ops/facility-report",
-  "/ops-facilities": "/ops/facilities",
-  "/ops-pricing": "/ops/pricing",
   "/walk-in": "/staff/walk-in",
   "/walk-in-booking": "/staff/walk-in-booking"
 });
@@ -62,6 +64,6 @@ export function canonicalPath(path) {
   const entry = Object.keys(LEGACY_ROUTES).sort((a, b) => b.length - a.length)
     .find((old) => path === old || ["/", "?", "#"].some((separator) => path.startsWith(old + separator)));
   // /admin is also the new namespace: only redirect its exact root.
-  if (entry === "/admin" && path.startsWith("/admin/")) return path;
+  if (["/admin", "/ops"].includes(entry) && path.startsWith(entry + "/")) return path;
   return entry ? LEGACY_ROUTES[entry] + path.slice(entry.length) : path;
 }

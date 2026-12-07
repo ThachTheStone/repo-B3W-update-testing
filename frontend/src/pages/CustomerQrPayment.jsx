@@ -7,6 +7,7 @@ import { useSignalR } from "../context/SignalRContext";
 import paymentApi from "../services/api/paymentApi";
 import reservationApi from "../services/api/reservationApi";
 import { SEPAY_CONFIG, SEPAY_ORDER_STORAGE_KEY } from "../constants/sepayConfig";
+import { subscribePaymentRefresh } from "../domain/usecases/paymentRealtime.js";
 
 const HOLD_SECONDS = 15 * 60;
 
@@ -55,30 +56,18 @@ export default function CustomerQrPayment() {
   };
 
   useEffect(() => {
-    if (!order?.isLiveOrder || paid) return undefined;
-    const handleEvent = (data) => {
-      if (data?.paymentId === order.paymentId || data?.reservationId === order.reservationId) {
-        clearStoredOrder();
-        setPaid(true);
-        if (data?.checkInQrToken) setCheckInToken(data.checkInQrToken);
-      }
-    };
-    const u1 = subscribe("PaymentConfirmed", handleEvent);
-    const u2 = subscribe("ReservationConfirmed", handleEvent);
-    return () => {
-      u1?.();
-      u2?.();
-    };
-  }, [order?.isLiveOrder, order?.paymentId, order?.reservationId, paid, subscribe]);
-
-  useEffect(() => {
-    if (!order?.paymentId || paid) return;
+    if (!order?.paymentId || paid) return undefined;
     let active = true;
     const check = () => paymentApi.getPaymentStatus(order.paymentId).then((result) => { if (active) acceptStatus(result); }).catch(() => {});
+    const unsubscribe = subscribePaymentRefresh(subscribe, order, check);
     check();
     const timer = setInterval(check, 5000);
-    return () => { active = false; clearInterval(timer); };
-  }, [order?.paymentId, paid]);
+    return () => {
+      active = false;
+      unsubscribe?.();
+      clearInterval(timer);
+    };
+  }, [order, paid, subscribe]);
 
   useEffect(() => {
     let active = true;
