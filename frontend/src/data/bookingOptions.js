@@ -5,4 +5,3 @@ export const bookingSizes = [
   { id: "l", code: "STD-L", frozenCode: "FRZ-L", area: 120, name: "Kho Lớn", description: "Lô hàng thương mại và hàng xếp pallet; tải trọng cần được xác nhận." },
 ];
 export const durations = ["Dưới 1 tháng", "1 tháng", "2 tháng", "3 tháng", "6 tháng", "1+ năm"];
-export const timeSlots = ["09:00 – 10:30", "10:30 – 12:00", "14:00 – 15:30", "15:30 – 17:00"];

@@ -75,7 +75,7 @@ export function buildBookingQrOrder({
     : "";
   const randomSuffix = String(Math.floor(Math.random() * 100000)).padStart(5, "0");
   const durationLabel = draft?.duration === "unknown" ? "Chưa xác định (1 tháng)" : draft?.duration || "";
-  const dateLabel = d ? `${d.toLocaleDateString("vi-VN")}${draft?.time ? ` · ${draft.time}` : ""}` : "";
+  const dateLabel = d ? d.toLocaleDateString("vi-VN") : "";
   const now = Date.now();
   const isPickup = draft?.service === "pickup";
   const isLiveOrder = Boolean(reservation?.reservationId && checkout?.paymentId);
