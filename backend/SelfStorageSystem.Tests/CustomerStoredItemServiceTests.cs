@@ -64,6 +64,12 @@ public class CustomerStoredItemServiceTests
     }
 
     [Theory]
+    [InlineData("Thực phẩm bổ sung", false)]
+    [InlineData("quả sung", false)]
+    [InlineData("hàng cam", false)]
+    [InlineData("guns", true)]
+    [InlineData("drugs", true)]
+    [InlineData("weapons", true)]
     [InlineData("Burgundy sofa", false)]
     [InlineData("Drugstore display shelf", false)]
     [InlineData("Ma túy", true)]

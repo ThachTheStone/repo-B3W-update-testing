@@ -78,3 +78,7 @@ Sau đồng bộ origin/dev (054a82e), `dotnet test --filter "Category!=Quaranti
 ## Bổ sung sau rà soát vai trò/SignalR
 
 Xem [khôi phục 5 vai trò và SignalR](2026-12-07-five-roles-signalr-restoration.md): BOM đã tách khỏi FM, QR nhận lại sự kiện thanh toán. DB cũ cần migration tách BOM; kiểm thử mới 42 FE, 5 role API thật và 48 trường hợp portal. Phần khôi phục này không kết luận toàn bộ #26 đã xong.
+
+## Bổ sung review #35 và tooling PR #9
+
+[Bằng chứng tái hiện và sửa bộ lọc](2026-12-07-goods-keyword-regression.md): giữ dấu ở từ nhập nhằng, bắt số nhiều tiếng Anh; cập nhật script backend portable và template GitHub. Kết quả test cũ chưa đủ cho các ca phản biện; dùng báo cáo bổ sung này khi review #35.

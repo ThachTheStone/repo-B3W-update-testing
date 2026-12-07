@@ -21,9 +21,12 @@ public static class BookingGoodsRules
 
     public static bool ContainsProhibitedContent(string? text)
     {
-        var normalized = " " + NormalizeSearch(text ?? "") + " ";
+        var words = " " + Regex.Replace((text ?? "").Normalize(NormalizationForm.FormC).ToLowerInvariant(), @"[^\p{L}\p{N}]+", " ").Trim() + " ";
+        var folded = " " + NormalizeSearch(text ?? "") + " ";
         return StoredItemRulesConstants.ProhibitedKeywords.Any(keyword =>
-            normalized.Contains(" " + NormalizeSearch(keyword) + " ", StringComparison.Ordinal));
+            StoredItemRulesConstants.DiacriticSensitiveKeywords.Contains(keyword)
+                ? words.Contains(" " + keyword + " ", StringComparison.Ordinal)
+                : folded.Contains(" " + NormalizeSearch(keyword) + " ", StringComparison.Ordinal));
     }
 
     public static string[] Validate(IReadOnlyCollection<string>? categories, string? description)

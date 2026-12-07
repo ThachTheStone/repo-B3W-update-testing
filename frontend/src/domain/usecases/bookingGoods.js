@@ -16,13 +16,18 @@ export function filterGoodsCategories(query) {
 }
 // Early feedback only; the backend validates every reservation independently.
 export const PROHIBITED_GOODS_KEYWORDS = [
-  "explosive", "flammable", "weapon", "gun", "drug", "illegal", "chemical", "poison",
+  "explosive", "flammable", "weapon", "weapons", "gun", "guns", "drug", "drugs", "illegal", "chemical", "poison",
   "chất nổ", "chất dễ cháy", "vũ khí", "ma túy", "hàng cấm", "hóa chất độc hại", "súng",
 ];
+// Keep ambiguous Vietnamese words accent-sensitive, matching BookingGoodsRules in BE.
+const DIACRITIC_SENSITIVE_KEYWORDS = new Set(["súng", "hàng cấm"]);
 const normalizeGoodsWords = value => normalizeGoodsSearch(value).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 export function containsProhibitedGoods(description) {
-  const words = ` ${normalizeGoodsWords(description)} `;
-  return PROHIBITED_GOODS_KEYWORDS.some(keyword => words.includes(` ${normalizeGoodsWords(keyword)} `));
+  const words = ` ${String(description || "").normalize("NFC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
+  const folded = ` ${normalizeGoodsWords(description)} `;
+  return PROHIBITED_GOODS_KEYWORDS.some(keyword => DIACRITIC_SENSITIVE_KEYWORDS.has(keyword)
+    ? words.includes(` ${keyword} `)
+    : folded.includes(` ${normalizeGoodsWords(keyword)} `));
 }
 export function getGoodsError(categories, description, lang = "vi") {
   const en = lang === "en";

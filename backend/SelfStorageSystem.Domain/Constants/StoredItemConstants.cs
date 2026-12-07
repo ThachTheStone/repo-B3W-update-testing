@@ -26,9 +26,12 @@ public static class ItemRiskClassificationConstants
 
 public static class StoredItemRulesConstants
 {
+    // Folding these words erases meaning: sung can be a fruit/supplement; hang cam can be oranges.
+    public static readonly string[] DiacriticSensitiveKeywords = { "súng", "hàng cấm" };
+
     public static readonly string[] ProhibitedKeywords =
     {
-        "explosive", "flammable", "weapon", "gun", "drug", "illegal", "chemical", "poison",
+        "explosive", "flammable", "weapon", "weapons", "gun", "guns", "drug", "drugs", "illegal", "chemical", "poison",
         "chất nổ", "chất dễ cháy", "vũ khí", "ma túy", "hàng cấm", "hóa chất độc hại", "súng"
     };
 }
