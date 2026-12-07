@@ -20,8 +20,13 @@ function ManagementShell() {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const closeMobileSidebar = useCallback(() => setMobileSidebarOpen(false), []);
 
-  // Check if current route is an Admin route or user is Admin
-  const isAdminView = Boolean(profile?.isAdmin || pathname.startsWith("/admin/"));
+  // Check if current route is an Admin/Operations route or user is Admin/Operations
+  const isAdminView = Boolean(
+    profile?.isAdmin ||
+      profile?.isOperations ||
+      pathname.startsWith("/admin/") ||
+      pathname.startsWith("/ops/")
+  );
 
   // Khớp item menu đang kích hoạt: chính xác hoặc tiền tố cho các trang chi tiết
   const activeId = sidebarNav
@@ -29,7 +34,7 @@ function ManagementShell() {
     .find(
       (item) =>
         pathname === item.to ||
-        (item.to !== "/admin/dashboard" && pathname.startsWith(item.to))
+        (item.to !== "/admin/dashboard" && item.to !== "/ops/dashboard" && pathname.startsWith(item.to))
     )?.id;
 
   // Hiển thị thanh FacilitySwitcher khi đang ở các trang Manager để quản lý kho
@@ -43,6 +48,8 @@ function ManagementShell() {
         isOpen={mobileSidebarOpen}
         onClose={closeMobileSidebar}
         isAdmin={Boolean(isAdminView)}
+        homeTo={profile?.isAdmin ? "/admin/dashboard" : profile?.isOperations ? "/ops/dashboard" : "/manager/dashboard"}
+        consoleLabel={profile?.isOperations ? "Business Operations Console" : undefined}
       />
       <div className="flex min-w-0 flex-1 flex-col w-full">
         <AdminTopbar

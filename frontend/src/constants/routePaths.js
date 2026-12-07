@@ -48,6 +48,12 @@ export const LEGACY_ROUTES = Object.freeze({
   "/admin-audit-log": "/admin/audit-log",
   "/admin-pricing": "/admin/pricing",
   "/admin": "/admin/dashboard",
+  "/ops-overview": "/ops/dashboard",
+  "/ops-revenue": "/ops/revenue",
+  "/ops-capacity": "/ops/capacity",
+  "/ops-facility-report": "/ops/facility-report",
+  "/ops-facilities": "/ops/facilities",
+  "/ops-pricing": "/ops/pricing",
   "/walk-in": "/staff/walk-in",
   "/walk-in-booking": "/staff/walk-in-booking"
 });

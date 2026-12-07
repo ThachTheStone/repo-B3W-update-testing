@@ -3,7 +3,7 @@
 SET XACT_ABORT ON;
 SET QUOTED_IDENTIFIER ON;
 BEGIN TRANSACTION;
-IF DB_NAME() <> 'SelfStoragePRN222' THROW 51000,'Run only on the approved local database.',1;
+IF DB_NAME() NOT IN ('SelfStoragePRN222', 'SelfStoragePRN222_Demo') THROW 51000,'Run only on the approved local database.',1;
 DECLARE @manager bigint=(SELECT TOP 1 id FROM core.users WHERE email='manager.hcm@example.test');
 DECLARE @operations bigint=(SELECT TOP 1 id FROM core.users WHERE email='operations@example.test');
 IF @manager IS NULL OR @operations IS NULL THROW 51001,'Local test users missing.',1;

@@ -43,7 +43,8 @@ const formatDate = (value) => {
 
 const ROLE_PILLS = [
   { id: "", label: "All Accounts" },
-  { id: USER_ROLES.SYSTEM_ADMINISTRATOR, label: "Admin" },
+  { id: USER_ROLES.SYSTEM_ADMINISTRATOR, label: "System Administrator" },
+  { id: USER_ROLES.BUSINESS_OPERATIONS_MANAGER, label: "Business Operations Manager" },
   { id: USER_ROLES.FACILITY_MANAGER, label: "Facility Manager" },
   { id: USER_ROLES.FACILITY_STAFF, label: "Facility Staff" },
   { id: USER_ROLES.CUSTOMER, label: "Customer" },

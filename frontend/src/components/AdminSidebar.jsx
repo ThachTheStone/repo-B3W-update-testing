@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 
 export default function AdminSidebar({
- navGroups = [], activeId, isOpen = false, onClose, isAdmin = false }) {
+ navGroups = [], activeId, isOpen = false, onClose, isAdmin = false, homeTo, consoleLabel }) {
   const { t } = useLanguage();
   const drawerRef = useRef(null);
   useEffect(() => {
@@ -31,7 +31,7 @@ export default function AdminSidebar({
       {/* Brand Header */}
       <div className="shrink-0 px-4 py-4 border-b border-zinc-900">
         <Link
-          to={isAdmin ? "/admin/dashboard" : "/manager/dashboard"}
+          to={homeTo || (isAdmin ? "/admin/dashboard" : "/manager/dashboard")}
           onClick={onClose}
           className="block text-base font-bold text-white no-underline tracking-tight"
         >
@@ -39,10 +39,10 @@ export default function AdminSidebar({
         </Link>
       </div>
 
-      {/* {t("admin.console", "Admin Console")} indicator - ONLY shown for system_administrator */}
+      {/* Console indicator - shown for system_administrator & business_operations_manager */}
       {isAdmin && (
         <div className="shrink-0 mx-3 mt-3 px-3 py-2 rounded-md border border-zinc-900 bg-zinc-900/80 text-xs font-semibold text-slate-300">
-          {t("admin.console", "Admin Console")}
+          {consoleLabel || t("admin.console", "Admin Console")}
         </div>
       )}
 

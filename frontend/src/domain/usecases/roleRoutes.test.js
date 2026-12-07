@@ -14,12 +14,12 @@ test("legacy aliases preserve dynamic IDs, query and hash without redirect loops
   assert.equal(canonicalPath("/dashboard-other"), "/dashboard-other");
 });
 test("all five roles have destinations; unknown roles fail closed; admin wins multi-role", () => {
-  for (const [role, expected] of [["storage_customer","customer"],["facility_staff","staff"],["facility_manager","manager"],["business_operations_manager","manager"],["system_administrator","admin"]]) {
+  for (const [role, expected] of [["storage_customer","customer"],["facility_staff","staff"],["facility_manager","manager"],["business_operations_manager","ops"],["system_administrator","admin"]]) {
     const user = { roles:[role] };
     assert.equal(getDefaultRouteForUser(user), `/${expected}/dashboard`);
     assert.equal(resolveLoginDestination(user,"/customer/my-units"), role === "storage_customer" ? "/customer/my-units" : `/${expected}/dashboard`);
   }
-  assert.equal(getDefaultRouteForUser({roles:["BusinessOperationsManager"]}), "/manager/dashboard");
+  assert.equal(getDefaultRouteForUser({roles:["BusinessOperationsManager"]}), "/ops/dashboard");
   assert.equal(getDefaultRouteForUser({roles:["unknown"]}), "/access-denied");
   assert.equal(getDefaultRouteForUser({roles:["facility_manager","system_administrator"]}), "/admin/dashboard");
 });

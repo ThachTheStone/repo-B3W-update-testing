@@ -8,7 +8,7 @@ import managerService from "../api/managerCoreService";
 import apiClient from "../api/apiClient";
 import { useManagerFacility } from "../context/ManagerFacilityContext";
 import { useAuth } from "../context/AuthContext";
-import { ADMIN_ROLES, hasAnyRole } from "../constants/roles";
+import { ADMIN_ROLES, BUSINESS_OPERATIONS_ROLES, hasAnyRole } from "../constants/roles";
 import { FacilityBarActions } from "../components/FacilitySwitcher";
 import { formatVnd } from "../lib/utils";
 import PAGINATION from "../constants/pagination";
@@ -193,7 +193,7 @@ export default function ManagerPricing() {
   const { facilityId, facilities } = useManagerFacility();
   const { user } = useAuth();
   const userRoles = (user?.roles || []).map((r) => r.toLowerCase());
-  const isAdmin = hasAnyRole(userRoles, ADMIN_ROLES);
+  const isAdmin = hasAnyRole(userRoles, [...ADMIN_ROLES, ...BUSINESS_OPERATIONS_ROLES]);
 
   // Active Tab: "fees" | "rates" | "promotions"
   const [activeTab, setActiveTab] = useState("fees");
