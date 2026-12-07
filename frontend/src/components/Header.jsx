@@ -12,7 +12,6 @@ import { ADMIN_ROLES, BUSINESS_OPERATIONS_ROLES, CUSTOMER_ROLES, MANAGER_ROLES, 
 
 const NAV_DEFINITIONS = [
   { key: "dashboard", labelKey: "nav.customer_home", fallback: "Home", vi: "Trang chủ", to: "/customer/dashboard", style: "soft" },
-  { key: "home", labelKey: "nav.pricing", fallback: "Pricing", vi: "Bảng giá", to: "/storage", style: "soft" },
   { key: "rent", labelKey: "nav.rent", fallback: "Rent a Unit", to: "/customer/booking", style: "soft" },
   { key: "my-units", labelKey: "nav.my_units", fallback: "My Units", to: "/customer/my-units", style: "soft" },
   { key: "access", labelKey: "nav.pin_code", fallback: "PIN Code", to: "/customer/access-control", style: "hard" },
