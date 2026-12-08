@@ -8,7 +8,7 @@ import BrandLogo from "./BrandLogo";
 import LanguageSwitcher from "./LanguageSwitcher";
 import ThemeSwitcher from "./ThemeSwitcher";
 import AuthMenu from "./auth/AuthMenu";
-import { ADMIN_ROLES, BUSINESS_OPERATIONS_ROLES, CUSTOMER_ROLES, MANAGER_ROLES, STAFF_ROLES, hasAnyRole } from "../constants/roles";
+import { ADMIN_ROLES, BUSINESS_OPERATIONS_ROLES, CUSTOMER_ROLES, MANAGER_ROLES, STAFF_ROLES, getDefaultRouteForUser, hasAnyRole } from "../constants/roles";
 
 const NAV_DEFINITIONS = [
   { key: "dashboard", labelKey: "nav.customer_home", fallback: "Home", vi: "Trang chủ", to: "/customer/dashboard", style: "soft" },
@@ -168,7 +168,18 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
     <header ref={headerRef} className={`g5-header ${isMarketing ? "sticky top-0" : "relative"} z-50 border-b border-zinc-200/80 dark:border-zinc-800 bg-white/85 dark:bg-zinc-900/85 backdrop-blur-md`}>
       <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between px-4 lg:px-6">
         <div className="flex items-center gap-6">
-          <Link to={isMarketing || isStaffRole ? siteUrl() : isCustomerOnly ? "/customer/dashboard" : "/storage"} className="flex items-center gap-2.5 transition hover:opacity-90">
+          <Link
+            to={
+              isMarketing
+                ? siteUrl()
+                : isStaffRole
+                  ? getDefaultRouteForUser(user)
+                  : isCustomerOnly
+                    ? "/customer/dashboard"
+                    : "/storage"
+            }
+            className="flex items-center gap-2.5 transition hover:opacity-90"
+          >
             <BrandLogo />
           </Link>
 
