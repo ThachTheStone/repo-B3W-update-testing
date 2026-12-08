@@ -269,7 +269,12 @@ public class Phase3Group2Flow3And6HttpTests
         var preview = (await (await cust1.GetAsync($"/api/v1/rentals/{agrId}/move-out/refund-preview?requestedMoveOutDate={earlyDate:yyyy-MM-dd}")).Content
             .ReadFromJsonAsync<ApiResponse<RefundPreviewDto>>(JsonOpts))!.Data!;
         Assert.True(preview.OriginalDeposit > 0);
-        Assert.True(preview.EstimatedUnusedRentRefund > 0);
+        // #72: BR-FIN-02 refund = deposit - unpaid rent - approved charges; unused rent is not refunded,
+        // so the estimate never exceeds the deposit and matches the settlement formula.
+        Assert.Equal(0m, preview.EstimatedUnusedRentRefund);
+        Assert.Equal(0m, preview.EarlyTerminationFee);
+        Assert.Equal(Math.Max(0m, preview.DepositBalance - preview.UnpaidDebt), preview.EstimatedNetRefund);
+        Assert.True(preview.EstimatedNetRefund <= preview.DepositBalance);
 
         var moveOutResp = await cust1.PostAsJsonAsync($"/api/v1/rentals/{agrId}/move-out", new RequestMoveOutRequest(earlyDate, "Moving office"));
         Assert.Equal(HttpStatusCode.Created, moveOutResp.StatusCode);
