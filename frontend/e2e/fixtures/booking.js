@@ -89,9 +89,10 @@ export class BookingPage {
     return reservation;
   }
 
-  // Development-only SePay simulation behind "Tôi đã chuyển khoản" (visible under `npm run dev`).
+  // Development-only SePay webhook simulation (#66: its own button, visible under `npm run dev`).
+  // "Tôi đã chuyển khoản" only re-checks the payment status and never simulates.
   async simulatePaid() {
-    await this.page.getByRole("button", { name: "Tôi đã chuyển khoản" }).click();
+    await this.page.getByRole("button", { name: "Giả lập SePay (Dev)" }).click();
     await expect(this.page.getByRole("heading", { name: "Đã ghi nhận thanh toán" })).toBeVisible();
   }
 
