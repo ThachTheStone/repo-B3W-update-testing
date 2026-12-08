@@ -82,7 +82,6 @@ export const customerEnglish = {
   "Minh họa sức chứa ô kho": "Storage capacity illustration",
   "Chọn một trong 5 kích thước kho bên cạnh.": "Choose one of the five storage sizes.",
   "Thể tích đồ vượt sức chứa kho đã chọn. Vui lòng chọn kho lớn hơn.": "Your belongings exceed this unit's capacity. Please choose a larger unit.",
-  "Thể tích đồ lớn hơn sức chứa kho đã chọn. Bạn vẫn có thể tiếp tục, hoặc chọn kho lớn hơn.": "Your belongings are larger than this unit. You can still continue, or pick a larger unit.",
   "Thể tích vượt sức chứa của kho lớn nhất. Vui lòng liên hệ GoBox để được tư vấn.": "This volume exceeds our largest unit. Please contact GoBox for advice.",
   "Dài × rộng × cao:": "Length × width × height:",
   "Thể tích hình học; chừa khoảng trống để xếp và lấy đồ.": "Geometric volume; allow room to arrange and access belongings.",
