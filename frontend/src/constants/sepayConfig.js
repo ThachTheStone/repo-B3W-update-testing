@@ -23,6 +23,22 @@ export function durationToMonths(duration) {
   return Number.isFinite(parsed) && parsed >= 1 ? Math.min(12, parsed) : 1;
 }
 
+export const DEFAULT_FACILITY_TIMEZONE = "Asia/Ho_Chi_Minh";
+
+// #78: "today" for a booking is the facility's date, not the browser's. The backend checks
+// the start date in the facility time zone, so a browser in UTC must not offer yesterday.
+// Returns a local Date at 00:00 whose year/month/day are the facility's current date.
+export function todayInTimeZone(timeZone = DEFAULT_FACILITY_TIMEZONE, now = new Date()) {
+  let parts;
+  try {
+    parts = new Intl.DateTimeFormat("en-US", { timeZone: timeZone || DEFAULT_FACILITY_TIMEZONE, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now);
+  } catch {
+    parts = new Intl.DateTimeFormat("en-US", { timeZone: DEFAULT_FACILITY_TIMEZONE, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now);
+  }
+  const get = (type) => Number(parts.find((p) => p.type === type)?.value);
+  return new Date(get("year"), get("month") - 1, get("day"));
+}
+
 export function toLocalIsoDate(date) {
   if (!date) return "";
   const d = date instanceof Date ? date : new Date(date);
