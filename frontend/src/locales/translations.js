@@ -763,7 +763,7 @@ export const translations = {
     "manager_delinquent.auction_notice": "Thông báo đấu giá tài sản",
     "manager_delinquent.lock_confirmed": "Đã khóa quyền truy cập ô kho",
     "manager_delinquent.unlock_confirmed": "Đã khôi phục quyền truy cập",
-    "refunds.title": "Quản lý Trả kho & Hoàn cọc (Refund Approvals)",
+    "refunds.title": "Quản lý trả kho & hoàn cọc",
     "refunds.desc": "Duyệt cấn trừ hư hại, kiểm tra thông tin ngân hàng của khách và xác nhận chuyển khoản hoàn cọc trực tiếp.",
     "refunds.request_id": "Mã yêu cầu hoàn cọc",
     "refunds.customer": "Khách hàng",

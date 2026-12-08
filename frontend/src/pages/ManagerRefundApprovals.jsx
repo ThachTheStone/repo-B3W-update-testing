@@ -22,7 +22,6 @@ import mediaService from "../api/mediaService";
 import { useManagerFacility } from "../context/ManagerFacilityContext";
 import { useLanguage } from "../context/LanguageContext";
 import { useSignalR } from "../context/SignalRContext";
-import { formatStatusToEnglish } from "../lib/utils";
 import { DECISION_STATUS } from "../constants/managerConstants";
 import ProcessRefundPayoutModal from "../components/ProcessRefundPayoutModal";
 
@@ -69,7 +68,7 @@ function fixMojibake(text) {
 
 export default function ManagerRefundApprovals() {
   const { facilityId, loading: facilityLoading } = useManagerFacility();
-  const { t, formatCurrency, formatDate } = useLanguage();
+  const { t, formatCurrency, formatDate, translateStatus } = useLanguage();
   const { subscribe } = useSignalR();
   const [refunds, setRefunds] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -263,7 +262,7 @@ export default function ManagerRefundApprovals() {
         <div>
           <h1 className="text-xl font-bold text-slate-900 flex items-center gap-2">
             <span className="material-symbols-outlined text-zinc-900 dark:text-zinc-100 text-[24px]">assignment_return</span>
-            {t("refunds.title", "Quản lý Trả kho & Hoàn cọc (Refund Approvals)")}
+            {t("refunds.title", "Quản lý trả kho & hoàn cọc")}
           </h1>
           <p className="mt-1 text-xs text-slate-500">
             {t("refunds.desc", "Duyệt cấn trừ hư hại, kiểm tra thông tin ngân hàng của khách và xác nhận chuyển khoản hoàn cọc trực tiếp.")}
@@ -380,7 +379,7 @@ export default function ManagerRefundApprovals() {
                       STATUS_BADGE[refund.status] || "bg-slate-50 text-slate-600 border border-slate-200"
                     }`}
                   >
-                    {formatStatusToEnglish(refund.status)}
+                    {translateStatus(refund.status)}
                   </span>
                 </div>
 
