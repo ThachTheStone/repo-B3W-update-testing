@@ -688,6 +688,18 @@ public partial class FacilityStaffService : IFacilityStaffService
             var isInspected = itemStatus == "completed";
             var penalty = isInspected && totalDamage > deposit ? totalDamage - deposit : 0m;
             var refund = isInspected && totalDamage < deposit ? deposit - totalDamage : 0m;
+            var unpaidRentDebt = isInspected ? 0m : UnpaidRentOf(m.AgreementId);
+
+            // #77: after settlement the deposit balance is already reduced, so recomputing from it
+            // shows wrong amounts. Use what the settlement stored on the move-out request.
+            if (isInspected && m.NetRefundAmount.HasValue)
+            {
+                deposit = m.Agreement.DepositSnapshot;
+                totalDamage = m.DamageDeductionAmount;
+                unpaidRentDebt = m.OverdueDeductionAmount;
+                refund = m.NetRefundAmount.Value;
+                penalty = refund > 0m ? 0m : Math.Max(0m, totalDamage + unpaidRentDebt - deposit);
+            }
 
             if (!string.IsNullOrWhiteSpace(status) && !string.Equals(itemStatus, status.Trim(), StringComparison.OrdinalIgnoreCase))
             {
@@ -707,7 +719,7 @@ public partial class FacilityStaffService : IFacilityStaffService
                 CustomerName = m.Agreement.Customer?.FullName ?? string.Empty,
                 CustomerPhone = m.Agreement.Customer?.User?.PhoneNumber ?? string.Empty,
                 DepositAmount = deposit,
-                UnpaidRentDebt = isInspected ? 0m : UnpaidRentOf(m.AgreementId),
+                UnpaidRentDebt = unpaidRentDebt,
                 Status = itemStatus,
                 InspectionType = insp?.InspectionType ?? InspectionTypeConstants.CheckOut,
                 OverallCondition = insp?.OverallCondition ?? (itemStatus == "completed" ? OverallConditionConstants.Good : OverallConditionConstants.Acceptable),
