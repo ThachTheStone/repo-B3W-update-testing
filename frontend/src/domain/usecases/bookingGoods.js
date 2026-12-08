@@ -6,8 +6,11 @@ export const GOODS_CATEGORIES = [
   { id: "household", vi: "Đồ gia dụng", en: "Household goods", keywords: "bep noi chen bat appliances kitchen" },
   { id: "personal", vi: "Đồ dùng cá nhân", en: "Personal belongings", keywords: "vali hanh ly luggage suitcase" },
   { id: "commercial", vi: "Hàng kinh doanh", en: "Commercial goods", keywords: "hang hoa ban hang stock inventory merchandise" },
+  { id: "food", vi: "Thực phẩm đông lạnh", en: "Frozen food", keywords: "thuc pham hai san thit ca dong lanh food seafood meat frozen", coldOnly: true },
   { id: "other", vi: "Khác", en: "Other", keywords: "khac other" },
 ];
+export const isCategoryAllowedForStorage = (category, storageMode) =>
+  !category?.coldOnly || storageMode === "frozen";
 export const normalizeGoodsSearch = (value) => String(value || "").normalize("NFD")
   .replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase().trim();
 export function filterGoodsCategories(query) {
@@ -43,10 +46,16 @@ export function containsProhibitedGoods(description) {
     ? words.includes(` ${keyword} `)
     : folded.includes(` ${normalizeGoodsWords(keyword)} `));
 }
-export function getGoodsError(categories, description, lang = "vi") {
+export function getGoodsError(categories, description, lang = "vi", storageMode) {
   const en = lang === "en";
   if (!Array.isArray(categories) || !categories.length) return en ? "Select at least one goods category." : "Vui lòng chọn ít nhất một loại hàng.";
   if (categories.some(id => !GOODS_CATEGORIES.some(c => c.id === id))) return en ? "Invalid goods category." : "Loại hàng không hợp lệ.";
+  const hasColdOnly = categories.some(id => GOODS_CATEGORIES.find(c => c.id === id)?.coldOnly);
+  if (hasColdOnly && storageMode !== undefined && storageMode !== "frozen") {
+    return en
+      ? "Frozen food can only be stored in a frozen unit. Please choose frozen storage."
+      : "Thực phẩm chỉ gửi được ở kho đông lạnh. Vui lòng chọn kho đông lạnh.";
+  }
   if (categories.includes("other") && !description?.trim()) return en ? "Describe the other goods you plan to store." : "Vui lòng mô tả hàng bạn muốn gửi ở mục Khác.";
   if (description?.length > 1000) return en ? "Description must not exceed 1000 characters." : "Mô tả tối đa 1000 ký tự.";
   if (containsProhibitedGoods(description)) return en
