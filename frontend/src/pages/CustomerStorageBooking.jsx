@@ -3,7 +3,7 @@ import { getLiveBookingQuote } from "../domain/usecases/liveBookingQuote";
 import { canLeaveSpaceStep, isUnitTooSmallForVolume } from "../domain/usecases/catalogBooking";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { Snowflake, Package, Truck, MapPin, ShieldCheck, Box, Clock, User, CalendarDays, Banknote, Warehouse, BadgeCheck } from "lucide-react";
+import { Snowflake, Package, Truck, MapPin, ShieldCheck, Box, Clock, User, CalendarDays, Banknote, Warehouse, BadgeCheck, Lock, Sparkles } from "lucide-react";
 import BookingGoods from "../components/BookingGoods";
 import { getGoodsError } from "../domain/usecases/bookingGoods";
 import { apiErrorText } from "../domain/usecases/apiErrorText";
@@ -31,8 +31,8 @@ export default function CustomerStorageBooking() {
   const { tx, lang, money: localizedMoney } = useCustomerText();
 const titles = [tx("Dịch vụ & địa điểm"), tx("Chọn kích thước"), tx("Thông tin & lịch gửi"), tx("Xem báo giá"), tx("Hoàn tất")];
 const services = [
-  { id: "dropoff", name: tx("Giao tại kho"), icon: Package, photo: getStorageUnitPhoto("S-DRY"), description: tx("Tôi tự mang đồ đến. Tôi muốn truy cập 24/7 với chìa khóa riêng để chủ động quản lý đồ đạc của mình."), disabled: false },
-  { id: "pickup", name: tx("Lấy hàng tận nhà"), icon: Truck, photo: getStorageUnitPhoto("XL-CLIMATE"), description: tx("Tôi muốn GoBox đến lấy. Tôi muốn các bạn thu gom, lưu trữ và trả lại đồ trong khi tôi tập trung vào việc khác."), disabled: true },
+  { id: "dropoff", name: tx("Giao tại kho"), icon: Package, photo: getStorageUnitPhoto("S-DRY"), description: tx("Tôi tự mang đồ đến. Tôi muốn truy cập 24/7 với chìa khóa riêng để chủ động quản lý đồ đạc của mình.") },
+  { id: "pickup", comingSoon: true, name: tx("Lấy hàng tận nhà"), icon: Truck, photo: getStorageUnitPhoto("XL-CLIMATE"), description: tx("Tôi muốn GoBox đến lấy. Tôi muốn các bạn thu gom, lưu trữ và trả lại đồ trong khi tôi tập trung vào việc khác.") },
 ];
 
   const { user } = useAuth();
@@ -56,6 +56,7 @@ const services = [
   const form = useRef(null);
   const heading = useRef(null);
   const patch = (values) => { setCompleted(false); setDraft((old) => ({ ...old, ...values })); };
+  // #91: "Lấy hàng tận nhà" chưa được BE hỗ trợ (comingSoon). Chỉ "Giao tại kho" + cơ sở hợp lệ mới qua được bước 1.
   const validLocation = draft.service === "dropoff" && facilities.some((f) => String(f.id) === draft.facility);
   const facilityForDate = facilities.find((f) => String(f.id) === draft.facility);
   const today = todayInTimeZone(facilityForDate?.timezone || facilityForDate?.timeZone);
@@ -161,7 +162,12 @@ const services = [
     <h1 ref={heading} tabIndex={-1}>{[<span key="welcome">{tx("Sẵn sàng tìm cho đồ đạc")} <em>{tx("một mái nhà mới?")}</em></span>, tx("Đồ của bạn cần bao nhiêu không gian?"), fromCatalog ? <span key="details">{tx("Giữ chỗ")} <em>{`${tx(TYPE_INFO[chosen.type.code]?.vi || chosen.type.name)} · ${num(chosen.type.areaM2)} m²`}</em></span> : <em key="details">{tx("Sắp xong rồi!")}</em>, tx("Xem báo giá của bạn"), tx("Cảm ơn bạn đã đặt chỗ!")][step]}</h1>
     <p className="booking-intro">{[tx("Chọn cách lưu trữ phù hợp với cuộc sống của bạn."), tx("Chọn kích thước phù hợp hoặc nhập thể tích bạn cần."), fromCatalog ? (lang === "en" ? `Your unit at ${chosen.place} is ready. Enter your contact details, rental duration and move-in date to review your quote in the next step.` : `Ô kho tại ${chosen.place} đang chờ bạn. Cho GoBox biết thông tin liên hệ, thời gian thuê và ngày bạn muốn mang đồ đến — chúng tôi sẽ giữ chỗ và lập báo giá ngay ở bước sau.`) : tx("Chỉ vài thông tin nữa để chuẩn bị cho lần gửi đồ của bạn."),tx("Vui lòng xem lại chi tiết đặt chỗ và chọn phương thức thanh toán."), tx("Hành trình lưu trữ của bạn sắp bắt đầu.")][step]}</p>
     <form ref={form} id="booking-form" onSubmit={next}>
-    {step === 0 && <div className="booking-two">{services.map(({ id, name, icon: Icon, photo, description, disabled }) => <button key={id} type="button" disabled={disabled} className={`booking-service ${draft.service === id ? "is-selected" : ""}`} aria-pressed={draft.service === id} aria-expanded={draft.service === id} aria-controls="booking-service-details" onClick={() => !disabled && patch({ service: id, facility: draft.facility })}><img src={photo} alt="" /><div><h2><Icon />{name}{disabled && <span className="ml-auto rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-800">{lang === "en" ? "Coming soon" : "Sắp có"}</span>}</h2><p>{description}</p>{disabled && <p className="mt-2 text-sm font-semibold text-amber-700">{lang === "en" ? "Online booking is not available yet — please choose Warehouse Drop-off or contact 0945 419 867." : "Dịch vụ chưa hỗ trợ đặt online — vui lòng chọn Giao tại kho hoặc liên hệ 0945 419 867."}</p>}</div></button>)}</div>}
+    {step === 0 && <div className="booking-two">{services.map(({ id, name, icon: Icon, photo, description, comingSoon }) => {
+      // #91: the coming-soon note sits inside the card but is not part of its accessible name
+      // (aria-label + aria-describedby), so the name never contains "Giao tại kho".
+      const soonLabel = lang === "en" ? "Coming soon" : "Sắp ra mắt";
+      return <button key={id} type="button" className={`booking-service ${draft.service === id ? "is-selected" : ""} ${comingSoon ? "is-coming-soon" : ""}`} aria-pressed={comingSoon ? false : draft.service === id} aria-expanded={comingSoon ? false : draft.service === id} aria-disabled={comingSoon || undefined} aria-label={comingSoon ? `${name} (${soonLabel})` : undefined} aria-describedby={comingSoon ? `booking-service-${id}-note` : undefined} aria-controls="booking-service-details" onClick={() => { if (!comingSoon) patch({ service: id, facility: draft.facility }); }}>{comingSoon && <span className="booking-coming-soon-tag" aria-hidden="true"><Sparkles size={14} />{soonLabel}</span>}<img src={photo} alt="" /><div><h2><Icon />{name}</h2><p>{description}</p>{comingSoon && <p id={`booking-service-${id}-note`} className="booking-coming-soon-note"><Lock size={14} aria-hidden="true" />{lang === "en" ? "Online booking is not supported yet. Please choose Warehouse drop-off." : "Hiện chưa hỗ trợ đặt online. Vui lòng chọn Giao tại kho."}</p>}</div></button>;
+    })}</div>}
     {step === 0 && <BookingServiceReveal service={draft.service}>{(draft.service === "dropoff" ? <Panel title={tx("Bạn muốn gặp chúng tôi ở đâu?")} icon={MapPin}>
       {loading ? <p role="status">{tx("Đang tải địa chỉ kho…")}</p> : error ? <div role="alert">{tx(error)} <button type="button" onClick={() => { retryCatalog(); }}>{tx("Thử lại")}</button></div> : facilities.length === 0 ? <p>{tx("Chưa có địa điểm kho để lựa chọn.")}</p> : <div className="booking-two">{facilities.map((f, i) => <button key={f.id} type="button" className={`booking-location ${draft.facility === String(f.id) ? "is-selected" : ""}`} aria-pressed={draft.facility === String(f.id)} onClick={() => patch({ facility: String(f.id) })}><img src={f.imageUrl || getStorageUnitPhoto(i ? "M-DRY" : "S-DRY")} alt={tx("Ảnh minh họa kho")} /><div><h3><MapPin size={20} />{f.name}</h3><p>{[f.address, f.city].filter(Boolean).join(", ")}</p>
         <div className="booking-location-info">

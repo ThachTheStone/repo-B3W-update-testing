@@ -1318,6 +1318,29 @@ public partial class CustomerRentalService : ICustomerRentalService
                 await transaction.CommitAsync(cancellationToken);
             }
 
+            // #70: a new move-out request is announced to the Facility Manager only. The FM assigns one
+            // Staff to the move-out inspection, and that Staff is notified at assignment time.
+            if (_realtimeNotifier != null)
+            {
+                await _realtimeNotifier.SendUnitStatusChangeAsync(agreement.FacilityId, new
+                {
+                    eventType = "move_out_requested",
+                    agreementId = agreement.Id,
+                    facilityId = agreement.FacilityId,
+                    moveOutRequestId = moveOut.Id
+                });
+
+                var managerIds = await FacilityManagerRecipients.GetUserIdsAsync(_dbContext, agreement.FacilityId, cancellationToken);
+                foreach (var managerId in managerIds)
+                {
+                    await _realtimeNotifier.SendNotificationToUserAsync(
+                        managerId,
+                        "Yêu cầu trả kho mới cần giao Staff",
+                        $"Khách yêu cầu trả kho hợp đồng {agreement.AgreementNo}, ngày dự kiến {moveOut.RequestedMoveOutDate:dd/MM/yyyy}. Hãy giao một Staff nghiệm thu.",
+                        new { eventType = "move_out_requested", agreementId = agreement.Id, moveOutRequestId = moveOut.Id });
+                }
+            }
+
             // D16 (#52): no move-out QR.
             string? moveOutQrToken = null;
 
