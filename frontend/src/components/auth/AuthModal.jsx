@@ -197,11 +197,16 @@ export default function AuthModal({ mode, onModeChange, onClose, lang = "vi", ne
     setBusy(true);
     try {
       const res = await authApi.register(data);
+      const devOtp = res?.data?.devOtpCode;
       setOtpEmail(data.email);
       setOtp("");
       setCooldown(Number(res?.data?.cooldownSeconds ?? res?.cooldownSeconds ?? 60) || 60);
       onModeChange("otp");
-      setInfo(res?.message || T(`Đã gửi mã OTP 6 số tới ${data.email}.`, `A 6-digit code was sent to ${data.email}.`));
+      setInfo(
+        devOtp
+          ? T(`Chế độ Dev (chưa cấu hình SMTP): Mã OTP là ${devOtp}`, `Dev mode (SMTP not configured): OTP is ${devOtp}`)
+          : (res?.message || T(`Đã gửi mã OTP 6 số tới ${data.email}.`, `A 6-digit code was sent to ${data.email}.`))
+      );
     } catch (err) {
       setError(errText(err, T("Đăng ký thất bại.", "Sign-up failed.")));
     } finally { setBusy(false); }
@@ -228,7 +233,12 @@ export default function AuthModal({ mode, onModeChange, onClose, lang = "vi", ne
     setError(""); setBusy(true);
     try {
       const res = await authApi.resendOtp(otpEmail);
-      setInfo(res?.message || T("Đã gửi lại mã OTP.", "A new code has been sent."));
+      const devOtp = res?.data?.devOtpCode;
+      setInfo(
+        devOtp
+          ? T(`Chế độ Dev: Mã OTP mới là ${devOtp}`, `Dev mode: new OTP is ${devOtp}`)
+          : (res?.message || T("Đã gửi lại mã OTP.", "A new code has been sent."))
+      );
       setCooldown(Number(res?.data?.cooldownSeconds ?? res?.cooldownSeconds ?? 60) || 60);
     } catch (err) { setError(errText(err, T("Không gửi lại được mã.", "Could not resend the code."))); }
     finally { setBusy(false); }

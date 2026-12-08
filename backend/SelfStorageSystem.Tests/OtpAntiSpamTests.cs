@@ -1,4 +1,7 @@
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using SelfStorageSystem.Application.Settings;
 using SelfStorageSystem.Infrastructure.Services;
@@ -97,5 +100,46 @@ public class OtpAntiSpamTests
 
         _otpService.RecordFailedAttempt(email);
         Assert.Equal(3, _otpService.GetRemainingAttempts(email));
+    }
+
+    [Fact]
+    public void PeekOtp_ShouldReturnActiveOtpWithoutClearingIt()
+    {
+        var email = "peek@example.com";
+        var code = _otpService.GenerateAndStoreOtp(email);
+
+        Assert.Equal(code, _otpService.PeekOtp(email));
+        Assert.True(_otpService.VerifyOtp(email, code));
+    }
+
+    [Fact]
+    public async Task EmailService_SendOtpEmailAsync_DevelopmentWithoutSmtp_DoesNotThrow()
+    {
+        var service = new EmailService(
+            Options.Create(new MailSettings { Host = "smtp.gmail.com", Username = "", Password = "" }),
+            NullLogger<EmailService>.Instance,
+            new StubHostEnvironment(Environments.Development));
+
+        await service.SendOtpEmailAsync("dev@example.com", "Dev User", "123456", 10);
+    }
+
+    [Fact]
+    public async Task EmailService_SendOtpEmailAsync_ProductionWithoutSmtp_ThrowsInvalidOperation()
+    {
+        var service = new EmailService(
+            Options.Create(new MailSettings { Host = "smtp.gmail.com", Username = "", Password = "" }),
+            NullLogger<EmailService>.Instance,
+            new StubHostEnvironment(Environments.Production));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.SendOtpEmailAsync("prod@example.com", "Prod User", "123456", 10));
+    }
+
+    private sealed class StubHostEnvironment(string environmentName) : IHostEnvironment
+    {
+        public string EnvironmentName { get; set; } = environmentName;
+        public string ApplicationName { get; set; } = "SelfStorageSystem.Tests";
+        public string ContentRootPath { get; set; } = string.Empty;
+        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
     }
 }
