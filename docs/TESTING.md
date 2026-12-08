@@ -23,6 +23,19 @@ sqlcmd -S localhost -E -d SelfStoragePRN222 -I -b -i database/Demo_Catalog_Seed.
 
 Sau khi chạy, giá ở bước 2 bên dưới vẫn giữ nguyên (seed chỉ thêm, không sửa giá cũ).
 
+## Tài khoản test local (`database/Local_Test_Accounts.sql`, mật khẩu `1`)
+
+| Vai trò | Email | Cơ sở |
+|---|---|---|
+| Customer 1 | `customer.one@example.test` | — |
+| Customer 2 | `customer.two@example.test` | — |
+| Staff Thủ Đức | `staff.hcm@example.test` | `HCM-TD` |
+| Manager Thủ Đức | `manager.hcm@example.test` | `HCM-TD` |
+| Staff Cầu Giấy | `staff.hn@example.test` | `HN-CG` |
+| Manager Cầu Giấy | `manager.hn@example.test` | `HN-CG` |
+| Business Operations Manager | `operations@example.test` | Toàn hệ thống |
+| System Administrator | `administrator@example.test` | Toàn hệ thống |
+
 ## Smoke test trên dữ liệu mới
 
 1. Login `customer.one@example.test` / `1`: vào trang khách hàng.
