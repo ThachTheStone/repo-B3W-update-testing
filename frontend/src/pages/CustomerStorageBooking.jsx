@@ -6,6 +6,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { Snowflake, Package, Truck, MapPin, ShieldCheck, Box, Clock, User, CalendarDays, Banknote, Warehouse, BadgeCheck } from "lucide-react";
 import BookingGoods from "../components/BookingGoods";
 import { getGoodsError } from "../domain/usecases/bookingGoods";
+import { apiErrorText } from "../domain/usecases/apiErrorText";
 import BookingQuote from "../components/BookingQuote";
 import BookingComplete from "../components/BookingComplete";
 import BookingServiceReveal from "../components/BookingServiceReveal";
@@ -20,7 +21,6 @@ import catalogApi from "../services/api/catalogApi";
 import reservationApi from "../services/api/reservationApi";
 import paymentApi from "../services/api/paymentApi";
 import { SEPAY_ORDER_STORAGE_KEY, buildBookingQrOrder, durationToMonths, toLocalIsoDate } from "../constants/sepayConfig";
-import { apiErrorText } from "../domain/usecases/apiErrorText";
 import "../styles/booking.css";
 
 const steps = ["service", "space", "details", "quote", "complete"];
