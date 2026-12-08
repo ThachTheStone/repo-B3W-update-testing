@@ -103,6 +103,12 @@ public class OtpService : IOtpService
         return code;
     }
 
+    public string? PeekOtp(string email)
+    {
+        var normEmail = Normalize(email);
+        return _cache.TryGetValue<string>(GetOtpKey(normEmail), out var storedCode) ? storedCode : null;
+    }
+
     public bool VerifyOtp(string email, string otpCode)
     {
         var normEmail = Normalize(email);

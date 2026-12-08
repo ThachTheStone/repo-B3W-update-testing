@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using SelfStorageSystem.Application.Interfaces;
 using SelfStorageSystem.Application.Settings;
@@ -15,16 +16,31 @@ public class AuthController : ControllerBase
 {
     private readonly IAuthService _authService;
     private readonly OtpSettings _otpSettings;
+    private readonly MailSettings _mailSettings;
+    private readonly IOtpService? _otpService;
+    private readonly IHostEnvironment? _hostEnvironment;
     private readonly ILogger<AuthController> _logger;
 
     public AuthController(
         IAuthService authService,
         ILogger<AuthController> logger,
-        IOptions<OtpSettings>? otpOptions = null)
+        IOptions<OtpSettings>? otpOptions = null,
+        IOtpService? otpService = null,
+        IOptions<MailSettings>? mailOptions = null,
+        IHostEnvironment? hostEnvironment = null)
     {
         _authService = authService;
         _logger = logger;
         _otpSettings = otpOptions?.Value ?? new OtpSettings();
+        _otpService = otpService;
+        _mailSettings = mailOptions?.Value ?? new MailSettings();
+        _hostEnvironment = hostEnvironment;
+    }
+
+    private string? GetDevOtpIfSmtpMissing(string email)
+    {
+        var smtpMissing = string.IsNullOrWhiteSpace(_mailSettings.Username) || string.IsNullOrWhiteSpace(_mailSettings.Password);
+        return _hostEnvironment?.IsDevelopment() == true && smtpMissing ? _otpService?.PeekOtp(email) : null;
     }
 
     /// <summary>
@@ -37,6 +53,11 @@ public class AuthController : ControllerBase
     public async Task<IActionResult> Register([FromBody] RegisterRequest request, CancellationToken cancellationToken)
     {
         var message = await _authService.RegisterAsync(request, cancellationToken);
+        var devOtpCode = GetDevOtpIfSmtpMissing(request.Email);
+        if (!string.IsNullOrEmpty(devOtpCode))
+        {
+            return Ok(ApiResponse<object>.Ok(new { devOtpCode }, message));
+        }
         return Ok(ApiResponse.Ok(message));
     }
 
@@ -64,7 +85,8 @@ public class AuthController : ControllerBase
     public async Task<IActionResult> ResendOtp([FromBody] ResendOtpRequest request, CancellationToken cancellationToken)
     {
         var message = await _authService.ResendOtpAsync(request, cancellationToken);
-        return Ok(ApiResponse<ResendOtpResponse>.Ok(new ResendOtpResponse(_otpSettings.ResendCooldownSeconds), message));
+        var devOtpCode = GetDevOtpIfSmtpMissing(request.Email);
+        return Ok(ApiResponse<ResendOtpResponse>.Ok(new ResendOtpResponse(_otpSettings.ResendCooldownSeconds, devOtpCode), message));
     }
 
     /// <summary>

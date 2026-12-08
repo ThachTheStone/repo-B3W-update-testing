@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
+using SelfStorageSystem.Application.Interfaces;
 using SelfStorageSystem.Contracts.Manager;
 using SelfStorageSystem.Domain.Common;
 using SelfStorageSystem.Domain.Constants;
@@ -2162,5 +2163,87 @@ public class FacilityManagerServiceTests
         var dto = Assert.Single(paged.Items, u => u.Id == 200L);
         Assert.Equal("https://cdn.example.com/unit-a200.jpg", dto.ImageUrl);
         Assert.Equal("Kho sạch sẽ gần thang máy", dto.Notes);
+    }
+
+    [Fact]
+    public async Task AssignShiftAsync_TargetsOnlyRequestedStaff_AndNotifiesAssignedStaff()
+    {
+        await using var db = CreateInMemoryDbContext();
+        var notifier = new RecordingRealtimeNotifier();
+        var service = new FacilityManagerService(db, NullLogger<FacilityManagerService>.Instance, notifier);
+        await SeedFacilityAndManagerAsync(db, 1, 10);
+
+        foreach (var (uid, code, name) in new[] { (31L, "EMP-031", "Target Staff"), (32L, "EMP-032", "Other Staff") })
+        {
+            db.Users.Add(new User
+            {
+                Id = uid,
+                Email = $"staff{uid}@storage.local",
+                Status = UserStatusConstants.Active,
+                PasswordHash = "hash",
+                CreatedAt = DateTimeOffset.UtcNow,
+                EmployeeProfile = new EmployeeProfile
+                {
+                    UserId = uid,
+                    EmployeeCode = code,
+                    FullName = name,
+                    HireDate = new DateOnly(2025, 1, 1),
+                    EmploymentStatus = "active"
+                }
+            });
+            db.StaffFacilityAssignments.Add(new StaffFacilityAssignment
+            {
+                Id = uid,
+                FacilityId = 1,
+                EmployeeId = uid,
+                AssignmentRole = RoleConstants.FacilityStaff,
+                StartsAt = DateTimeOffset.UtcNow.AddDays(-10)
+            });
+        }
+        await db.SaveChangesAsync();
+
+        var tomorrow = DateTimeOffset.UtcNow.AddDays(1);
+        var shift = await service.CreateShiftAsync(1, new ManagerCreateShiftRequest
+        {
+            ShiftName = "Morning Shift",
+            StartsAt = tomorrow.AddHours(6),
+            EndsAt = tomorrow.AddHours(14)
+        }, 10, false);
+
+        var assigned = await service.AssignShiftAsync(1, new ManagerCreateShiftAssignmentRequest
+        {
+            ShiftId = shift.Id,
+            EmployeeId = 31L,
+            DutyRole = DutyRoleConstants.Staff
+        }, 10, false);
+
+        Assert.Equal(31L, assigned.EmployeeId);
+        var dbAssignments = await db.ShiftAssignments.Where(x => x.ShiftId == shift.Id).ToListAsync();
+        Assert.Single(dbAssignments);
+        Assert.Equal(31L, dbAssignments[0].EmployeeId);
+        Assert.Single(notifier.NotifiedStaffIds, 31L);
+
+        // Shifts starting before toDate and ending after toDate must still appear in roster
+        var roster = await service.GetShiftRosterAsync(1, tomorrow, tomorrow.AddHours(10), null, 10, false);
+        Assert.Single(roster, r => r.ShiftId == shift.Id && r.EmployeeId == 31L);
+    }
+
+    private sealed class RecordingRealtimeNotifier : IRealtimeNotifier
+    {
+        public List<long> NotifiedStaffIds { get; } = [];
+        public Task SendNotificationToUserAsync(long userId, string title, string message, object? extra = null) => Task.CompletedTask;
+        public Task SendPaymentPartialReceivedAsync(long userId, object payload) => Task.CompletedTask;
+        public Task SendPaymentSucceededAsync(long userId, object payload) => Task.CompletedTask;
+        public Task SendReservationConfirmedAsync(long userId, long facilityId, object payload) => Task.CompletedTask;
+        public Task SendTicketUpdateAsync(long facilityId, object ticketData) => Task.CompletedTask;
+        public Task SendTransferRequestUpdateAsync(long facilityId, object transferData) => Task.CompletedTask;
+        public Task SendTaskAssignmentAsync(long staffId, object taskData)
+        {
+            NotifiedStaffIds.Add(staffId);
+            return Task.CompletedTask;
+        }
+        public Task SendRefundUpdateAsync(long customerId, object refundData) => Task.CompletedTask;
+        public Task SendUnitStatusChangeAsync(long facilityId, object unitData) => Task.CompletedTask;
+        public Task BroadcastAsync(string eventName, object payload) => Task.CompletedTask;
     }
 }
