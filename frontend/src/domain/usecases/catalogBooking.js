@@ -28,8 +28,14 @@ export function fitsStorage(volume, capacity) {
   return Number.isFinite(Number(volume)) && Number(volume) > 0 && Number(capacity) >= Number(volume);
 }
 
-// "Chọn kích thước" step: picking any unit is enough. The volume field only drives the recommendation
-// and a warning when it is larger than the chosen unit; it never blocks the customer.
-export function canLeaveSpaceStep(capacity) {
-  return Number(capacity) > 0;
+export function isUnitTooSmallForVolume(capacity, requestedVolume) {
+  const req = Number(requestedVolume);
+  if (!Number.isFinite(req) || req <= 0) return false;
+  return Number(capacity) < req;
+}
+
+// "Chọn kích thước" step: if the customer entered a volume (> 0), smaller units are disabled.
+export function canLeaveSpaceStep(capacity, requestedVolume = null) {
+  if (!(Number(capacity) > 0)) return false;
+  return !isUnitTooSmallForVolume(capacity, requestedVolume);
 }
