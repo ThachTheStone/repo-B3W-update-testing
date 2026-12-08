@@ -60,6 +60,7 @@
 .quote-breakdown dt>small{display:block;font-size:11px;margin-top:4px}
 .quote-total{display:flex;justify-content:space-between;gap:12px;align-items:center;border-top:1px solid var(--bk-line);padding-top:22px;font-size:20px}
 .quote-total>strong:last-child{color:var(--bk-blue);font-size:26px;text-align:right}
+.quote-policy-note{margin:14px 0 0;border:1px solid #fcd34d;border-radius:10px;background:#fffbeb;color:#92400e;padding:10px 12px;font-size:13px;line-height:1.45}
 .quote-promo{display:flex;gap:10px;align-items:stretch;margin-bottom:10px}
 .quote-promo label{flex:1;min-width:0}
 .quote-promo input:not([type=radio]):not([type=checkbox]){margin:0;height:100%;font-size:14px;padding:11px 12px}

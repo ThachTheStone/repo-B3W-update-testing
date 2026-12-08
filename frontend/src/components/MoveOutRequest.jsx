@@ -4,6 +4,7 @@ import RefundPreview from "./RefundPreview";
 import rentalService from "../api/customerRentalService";
 import { useLanguage } from "../context/LanguageContext";
 import { apiErrorText } from "../domain/usecases/apiErrorText";
+import { earlyMoveOutDays, earlyMoveOutWarning } from "../domain/usecases/earlyMoveOut";
 
 const REFUND_DONE = new Set(["completed", "succeeded"]);
 
@@ -56,6 +57,8 @@ export default function MoveOutRequest({ agreementId }) {
   const today = todayIso();
   const minDate = rentalStart && rentalStart > today ? rentalStart : today;
   const maxDate = rentalEnd || undefined;
+  // Decision 08/12 (#72): early move-out does not refund the remaining rent; warn before sending.
+  const earlyDays = earlyMoveOutDays(date, rentalEnd);
 
   const loadDetail = useCallback(async (isActive = () => true) => {
     if (!agreementId) return;
@@ -241,6 +244,12 @@ export default function MoveOutRequest({ agreementId }) {
                 {t("moveout.expected_date", "Expected Move-out Date")} *
               </label>
               <DatePicker id={`${id}-date`} required min={minDate} max={maxDate} value={date} onChange={(event) => { setDate(event.target.value); setError(""); }} />
+              {earlyDays > 0 && (
+                <p role="note" className="mt-1.5 flex items-start gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-[11px] font-medium text-amber-900">
+                  <span className="material-symbols-outlined text-[16px] text-amber-600" aria-hidden="true">warning</span>
+                  <span>{earlyMoveOutWarning(earlyDays, lang)}</span>
+                </p>
+              )}
             </div>
 
             <div>
