@@ -445,10 +445,10 @@ public class Phase3Group1HttpIntegrationTests
         var dupData = (await dupResp.Content.ReadFromJsonAsync<ApiResponse<SePayWebhookResultDto>>(JsonOpts))!.Data!;
         Assert.Equal("duplicate_ignored", dupData.Action);
 
-        // 5. Customer retrieves signed CheckInQrToken
+        // 5. Customer sees the confirmed reservation; D13/D16 (#52): no check-in QR token
         var statusDto = (await client.GetFromJsonAsync<ApiResponse<PaymentStatusDto>>($"/api/v1/payments/{checkout.PaymentId}/status", JsonOpts))!.Data!;
         Assert.Equal("confirmed", statusDto.ReservationStatus);
-        Assert.StartsWith("v1.", statusDto.CheckInQrToken);
+        Assert.Null(statusDto.CheckInQrToken);
 
         // 6. Issue #56 (D7/D13): Staff cannot swap units (403) and only sees check-ins assigned by FM.
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", staffToken);
@@ -496,15 +496,9 @@ public class Phase3Group1HttpIntegrationTests
         Assert.Equal(20L, assignedItem.AssignedStaffId);
         Assert.Equal(102L, assignedItem.AssignedUnitId);
 
-        var forgedQrResp = await client.PostAsJsonAsync("/api/v1/staff/check-ins/verify-qr", new VerifyCheckInQrRequest("CHECKIN:FORGED:10:1", 1));
-        Assert.Equal(HttpStatusCode.UnprocessableEntity, forgedQrResp.StatusCode);
-
-        var verifyQrResp = await client.PostAsJsonAsync("/api/v1/staff/check-ins/verify-qr", new VerifyCheckInQrRequest(statusDto.CheckInQrToken!, 1));
-        verifyQrResp.EnsureSuccessStatusCode();
-        var verified = (await verifyQrResp.Content.ReadFromJsonAsync<ApiResponse<VerifyCheckInQrResponse>>(JsonOpts))!.Data!;
-        Assert.True(verified.Valid);
-        Assert.Equal(rsv.ReservationId, verified.Reservation.ReservationId);
-        Assert.DoesNotContain("reassign_unit", verified.AllowedActions);
+        // D13/D16 (#52): the check-in QR endpoint is removed; staff finds the reservation by lookup.
+        var removedQrResp = await client.PostAsJsonAsync("/api/v1/staff/check-ins/verify-qr", new { qrToken = "v1.any", facilityId = 1 });
+        Assert.Equal(HttpStatusCode.NotFound, removedQrResp.StatusCode);
 
         // KYC fullNameMatched=false rejected 422
         var badKycResp = await client.PostAsJsonAsync("/api/v1/staff/check-ins/confirm", new ConfirmCheckInRequest
@@ -625,7 +619,7 @@ public class Phase3Group1HttpIntegrationTests
     }
 
     [Fact]
-    public async Task DevSePaySimulate_InDevelopment_ConfirmsInvoiceAndIssuesCheckInQr()
+    public async Task DevSePaySimulate_InDevelopment_ConfirmsInvoiceWithoutCheckInQr()
     {
         await using var factory = new Phase3Group1WebFactory();
         await factory.SeedBaselineAsync();
@@ -675,11 +669,11 @@ public class Phase3Group1HttpIntegrationTests
         Assert.Equal(checkout.InvoiceId, simData.InvoiceId);
         Assert.Equal(rsv.ReservationId, simData.ReservationId);
 
-        // Status endpoint reflects paid + confirmed + signed CheckInQrToken
+        // Status endpoint reflects paid + confirmed; D13/D16 (#52): no check-in QR token
         var statusDto = (await client.GetFromJsonAsync<ApiResponse<PaymentStatusDto>>($"/api/v1/payments/{checkout.PaymentId}/status", JsonOpts))!.Data!;
         Assert.Equal("paid", statusDto.InvoiceStatus);
         Assert.Equal("confirmed", statusDto.ReservationStatus);
-        Assert.StartsWith("v1.", statusDto.CheckInQrToken);
+        Assert.Null(statusDto.CheckInQrToken);
 
         // Calling again is safe & idempotent
         var replayResp = await client.PostAsync($"/api/v1/dev/sepay/simulate-paid/{checkout.InvoiceId}", null);

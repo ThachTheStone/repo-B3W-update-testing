@@ -40,20 +40,7 @@ public sealed class StaffV1Controller(IFacilityStaffService staffService) : Cont
         return Ok(ApiResponse<IReadOnlyList<StaffReservationLookupDto>>.Ok(list, "Reservations retrieved successfully."));
     }
 
-    [HttpPost("check-ins/verify-qr")]
-    [ProducesResponseType(typeof(ApiResponse<VerifyCheckInQrResponse>), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
-    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
-    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status409Conflict)]
-    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status422UnprocessableEntity)]
-    public async Task<IActionResult> VerifyCheckInQr([FromBody] VerifyCheckInQrRequest request, CancellationToken ct)
-    {
-        if (!TryGetEmployeeId(out var empId))
-            return Unauthorized(ApiResponse.Fail("Cannot identify staff identity from token.", "Auth.UserTokenInvalid"));
-
-        var result = await staffService.VerifyCheckInQrAsync(empId, request, ct);
-        return Ok(ApiResponse<VerifyCheckInQrResponse>.Ok(result, "Check-in QR token verified successfully."));
-    }
+    // D13/D16 (#52): POST check-ins/verify-qr removed. Staff finds the reservation by code, phone or name.
 
     [HttpPost("reservations/{reservationId:long}/assign-unit")]
     [Authorize(Roles = "Manager")]

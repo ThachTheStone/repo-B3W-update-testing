@@ -182,14 +182,11 @@ public class Phase3Group2Flow3And6HttpTests
         Assert.Equal(HttpStatusCode.Forbidden, (await cust2.GetAsync($"/api/v1/rentals/{agrId}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await cust1.GetAsync("/api/v1/rentals/999999")).StatusCode);
 
-        // 2. Credentials & v1. gate QR token
+        // 2. Credentials: PIN only. D16 (#52): no gate QR token.
         var creds = (await (await cust1.GetAsync($"/api/v1/rentals/{agrId}/access-credentials")).Content
             .ReadFromJsonAsync<ApiResponse<AccessCredentialDto>>(JsonOpts))!.Data!;
         Assert.Equal(issuedPin, creds.KeypadPin);
-        Assert.StartsWith("v1.", creds.GateQrToken);
-        var qrVerifier = factory.Services.GetRequiredService<IQrTokenService>();
-        Assert.True(qrVerifier.TryVerifyToken(creds.GateQrToken, "gate", out var gatePayload));
-        Assert.Equal(agrId, gatePayload!.AgrId);
+        Assert.Null(creds.GateQrToken);
 
         // 3. Authorized members CRUD + linked AccessCredential sync
         var addMemberResp = await cust1.PostAsJsonAsync($"/api/v1/rentals/{agrId}/authorized-members", new
@@ -279,8 +276,7 @@ public class Phase3Group2Flow3And6HttpTests
         var moveOutResp = await cust1.PostAsJsonAsync($"/api/v1/rentals/{agrId}/move-out", new RequestMoveOutRequest(earlyDate, "Moving office"));
         Assert.Equal(HttpStatusCode.Created, moveOutResp.StatusCode);
         var moveOut = (await moveOutResp.Content.ReadFromJsonAsync<ApiResponse<MoveOutResponseDto>>(JsonOpts))!.Data!;
-        Assert.StartsWith("v1.", moveOut.MoveOutQrToken);
-        Assert.True(qrVerifier.TryVerifyToken(moveOut.MoveOutQrToken, "move_out", out _));
+        Assert.Null(moveOut.MoveOutQrToken); // D16 (#52): no move-out QR
 
         var inspectResp = await staff1.PostAsJsonAsync($"/api/v1/staff/move-outs/{moveOut.Id}/inspect", new InspectMoveOutRequest(
             OverallCondition: "good",

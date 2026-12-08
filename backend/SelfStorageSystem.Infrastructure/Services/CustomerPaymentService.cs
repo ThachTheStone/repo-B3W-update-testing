@@ -268,17 +268,8 @@ public class CustomerPaymentService : ICustomerPaymentService
 
         var invoice = payment.TargetInvoice;
         var reservation = invoice?.Reservation;
+        // D13/D16 (#52): no check-in QR. The customer brings the confirmation email and ID card.
         string? checkInQrToken = null;
-        if (reservation?.Status == ReservationStatusConstants.Confirmed)
-        {
-            checkInQrToken = _qrTokenService?.IssueToken(
-                "checkin",
-                reservation.Id,
-                reservation.RentalAgreement?.Id,
-                customerId,
-                reservation.FacilityId,
-                TimeSpan.FromDays(90));
-        }
 
         return new PaymentStatusDto
         {
@@ -1564,9 +1555,8 @@ public class CustomerPaymentService : ICustomerPaymentService
     {
         if (_realtimeNotifier != null)
         {
-            var qrToken = reservation != null
-                ? _qrTokenService?.IssueToken("checkin", reservation.Id, agreement?.Id, reservation.CustomerId, reservation.FacilityId, TimeSpan.FromDays(90))
-                : null;
+            // D13/D16 (#52): no check-in QR token in realtime messages.
+            string? qrToken = null;
 
             await _realtimeNotifier.SendPaymentSucceededAsync(payment.CustomerId, new
             {

@@ -19,11 +19,6 @@ const staffCheckInApi = {
     return toList(unwrap(res, "Unable to look up reservations."));
   },
 
-  async verifyQr(payload) {
-    const res = await apiClient.post("/v1/staff/check-ins/verify-qr", payload);
-    return unwrapRequired(res, "Unable to verify the check-in QR code.");
-  },
-
   async assignUnit(reservationId, payload) {
     const res = await apiClient.post(`/v1/staff/reservations/${enc(reservationId)}/assign-unit`, {
       ...payload,
