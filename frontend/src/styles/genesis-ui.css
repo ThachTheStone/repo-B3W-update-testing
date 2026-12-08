@@ -190,7 +190,7 @@ main form .relative > .material-symbols-outlined.pointer-events-none { z-index: 
   .g5-steps { grid-template-columns: repeat(3, 1fr); gap: 24px; }
 }
 @media (min-width: 900px) {
-  .g5-sizes { grid-template-columns: repeat(5, 1fr); }
+  .g5-sizes { grid-template-columns: repeat(3, 1fr); }
 }
 
 html.dark .g5-header nav button { background: none !important; }

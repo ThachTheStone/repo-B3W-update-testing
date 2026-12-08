@@ -175,34 +175,34 @@ export function HomeSizes({ label }) {
       document.body.style.overflow = previousOverflow;
     };
   }, [selectedCode]);
+  // [key, photo code, area, volume, title, description] - kept in line with the unit types the catalog API serves
+  // (STD-/FRZ- S, M, L; see SIZE_GROUPS in data/storageCatalog.js).
   const sizes = [
-    ["mini", "MINI-DRY", "1 m²", label("Tủ lưu trữ cá nhân", "Personal locker"), label("Lựa chọn lý tưởng cho cá nhân, linh hoạt trong việc lưu trữ đồ dùng cá nhân.", "An ideal choice for individuals, with flexible storage for personal belongings.")],
-    ["small", "S-DRY", "3 m²", label("Kho tiêu chuẩn S", "Standard S"), label("Chuyên dụng cho bảo quản thực phẩm, đồ gia dụng.", "Designed for storing food and household items.")],
-    ["medium", "M-DRY", "6 m²", label("Kho tiêu chuẩn M", "Standard M"), label("Lý tưởng và tiện lợi cho việc để hàng tồn kho, các thiết bị, nội thất căn hộ...", "Ideal and convenient for inventory, equipment and apartment furniture.")],
-    ["large", "L-WARM", "10 m²", label("Kho tiêu chuẩn L", "Standard L"), label("Tiện lợi cho các loại đồ gỗ, thiết bị dân dụng cỡ lớn.", "Convenient for wooden furniture and large household equipment.")],
-    ["xlarge", "XL-CLIMATE", "16 m²", label("Kho doanh nghiệp XL", "Business XL"), label("Chuyên dụng cho hàng hóa kinh doanh của doanh nghiệp.", "Designed for business goods and commercial inventory.")],
+    ["small", "S-DRY", "4 m²", "10 m³", label("Kho Nhỏ", "Small unit"), label("Phù hợp cho thùng đồ cá nhân, tài liệu và nội thất nhỏ. Có cả kho thường và kho đông lạnh.", "Fits personal boxes, documents and small furniture. Available as standard or frozen storage.")],
+    ["medium", "M-DRY", "20 m²", "60 m³", label("Kho Vừa", "Medium unit"), label("Phù hợp cho đồ gia đình, thiết bị và hàng kinh doanh. Có cả kho thường và kho đông lạnh.", "Fits household goods, equipment and business stock. Available as standard or frozen storage.")],
+    ["large", "XL-CLIMATE", "120 m²", "480 m³", label("Kho Lớn", "Large unit"), label("Dành cho lô hàng thương mại và hàng xếp pallet. Có cả kho thường và kho đông lạnh.", "For commercial shipments and palletised goods. Available as standard or frozen storage.")],
   ];
-  const selected = sizes.find((item) => item[1] === selectedCode);
+  const selected = sizes.find((item) => item[0] === selectedCode);
   return (
     <section id="sizes">
       <SectionHeading
         title={label("Dịch vụ lưu trữ", "Storage services")}
         text={label(
-          "Năm quy mô ô kho, từ tủ cá nhân 1 m² đến kho 16 m² cho doanh nghiệp, đáp ứng nhu cầu lưu trữ ngắn hạn lẫn dài hạn.",
-          "Five unit sizes, from a 1 m² personal locker to a 16 m² business unit, for short and long-term storage."
+          "Ba quy mô ô kho: Nhỏ 4 m², Vừa 20 m² và Lớn 120 m², mỗi quy mô có kho thường và kho đông lạnh, đáp ứng nhu cầu lưu trữ ngắn hạn lẫn dài hạn.",
+          "Three unit sizes: Small 4 m², Medium 20 m² and Large 120 m², each available as standard or frozen storage, for short and long-term needs."
         )}
       />
       <div className="g5-sizes">
-        {sizes.map(([, code, area, title]) => (
+        {sizes.map(([key, photo, area, , title]) => (
           <button
-            key={code}
+            key={key}
             type="button"
             className="g5-service-card"
             aria-label={`${title} · ${area} · ${label("Xem chi tiết", "View details")}`}
             aria-haspopup="dialog"
-            onClick={() => setSelectedCode(code)}
+            onClick={() => setSelectedCode(key)}
           >
-            <img src={getStorageUnitPhoto(code)} alt="" loading="lazy" />
+            <img src={getStorageUnitPhoto(photo)} alt="" loading="lazy" />
             <span className="g5-service-caption" aria-hidden="true">
               <span className="g5-service-card-title">{title}</span>
               <span className="g5-service-card-link">{label("Xem chi tiết", "View details")} <span>→</span></span>
@@ -223,22 +223,24 @@ export function HomeSizes({ label }) {
         {selected && (
           <div className="g5-service-detail">
             <div className="g5-service-photo">
-              <img src={getStorageUnitPhoto(selected[1])} alt={selected[3]} />
+              <img src={getStorageUnitPhoto(selected[1])} alt={selected[4]} />
               <span aria-hidden="true">GOBOX / STORAGE</span>
             </div>
             <div className="g5-service-copy">
               <button type="button" className="g5-service-close" onClick={() => setSelectedCode(null)} aria-label={label("Đóng", "Close")} autoFocus>×</button>
               <p className="g5-service-kicker">{label("Dịch vụ lưu trữ", "Storage services")}</p>
-              <h2 id="service-dialog-title">{selected[3]}</h2>
+              <h2 id="service-dialog-title">{selected[4]}</h2>
               <dl className="g5-service-spec">
                 <dt>{label("Diện tích", "Floor area")}</dt>
                 <dd>{selected[2]}</dd>
+                <dt>{label("Thể tích", "Volume")}</dt>
+                <dd>{selected[3]}</dd>
               </dl>
               <div className="g5-service-description">
                 <h3>{label("Không gian dành cho bạn", "Space for your needs")}</h3>
-                <p id="service-dialog-description">{selected[4]}</p>
+                <p id="service-dialog-description">{selected[5]}</p>
               </div>
-              <span className="g5-service-number" aria-hidden="true">0{sizes.indexOf(selected) + 1} / 05</span>
+              <span className="g5-service-number" aria-hidden="true">0{sizes.indexOf(selected) + 1} / 0{sizes.length}</span>
             </div>
           </div>
         )}
