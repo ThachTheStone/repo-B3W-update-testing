@@ -6,6 +6,7 @@ using SelfStorageSystem.Domain.Constants;
 using SelfStorageSystem.Domain.Entities;
 using SelfStorageSystem.Domain.Errors;
 using SelfStorageSystem.Domain.Exceptions;
+using SelfStorageSystem.Infrastructure.Common;
 
 namespace SelfStorageSystem.Infrastructure.Services;
 
@@ -408,6 +409,15 @@ public partial class FacilityStaffService
                 }
             }
 
+            // BR-FIN-02 (#72, decision 08/12): unpaid rent is taken from the deposit first, then damage.
+            var unpaidRentInvoices = await _dbContext.Invoices
+                .Where(MoveOutDebtSettlement.IsUnpaidRentInvoice(agreement.Id))
+                .ToListAsync(cancellationToken);
+            var debtDeduction = MoveOutDebtSettlement.ApplyDepositToDebt(
+                Math.Max(0m, agreement.DepositBalance), unpaidRentInvoices, now);
+            if (debtDeduction > 0m)
+                agreement.DepositBalance -= debtDeduction;
+
             var deposit = agreement.DepositBalance;
             var netBalance = deposit - totalDamage;
             long? refundId = null;
@@ -416,7 +426,7 @@ public partial class FacilityStaffService
             long? penaltyInvoiceId = null;
 
             moveOut.DamageDeductionAmount = totalDamage;
-            moveOut.OverdueDeductionAmount = 0m;
+            moveOut.OverdueDeductionAmount = debtDeduction;
             moveOut.NetRefundAmount = Math.Max(0m, netBalance);
 
             if (netBalance > 0)

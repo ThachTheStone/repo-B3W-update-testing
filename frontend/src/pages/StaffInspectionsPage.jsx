@@ -288,10 +288,17 @@ export default function StaffInspectionsPage() {
                                 <span className="font-bold">
                                   {t("staff_inspections.deduct_damage", "Khấu trừ hư hại: Hoàn lại")} {formatCurrency(item.refundAmount ?? item.inspectionResult?.refundAmount)}
                                 </span>
+                                {Number(item.unpaidRentDebt) > 0 && (
+                                  <span className="block mt-0.5">Đã trừ {formatCurrency(item.unpaidRentDebt)} tiền thuê chưa trả vào cọc.</span>
+                                )}
                               </div>
                             ) : (
                               <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-2 text-emerald-900">
-                                <span className="font-bold">{t("staff_inspections.intact_refund", "Kho nguyên vẹn: Hoàn trả 100% cọc")}</span>
+                                <span className="font-bold">
+                                  {Number(item.unpaidRentDebt) > 0
+                                    ? `Kho nguyên vẹn: Hoàn lại ${formatCurrency(item.refundAmount ?? 0)} (đã trừ ${formatCurrency(item.unpaidRentDebt)} tiền thuê chưa trả)`
+                                    : t("staff_inspections.intact_refund", "Kho nguyên vẹn: Hoàn trả 100% cọc")}
+                                </span>
                               </div>
                             )}
 

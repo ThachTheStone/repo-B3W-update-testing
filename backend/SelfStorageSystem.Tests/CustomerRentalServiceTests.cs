@@ -423,7 +423,7 @@ public class CustomerRentalServiceTests
 
         // Access must remain Active, must not be suspended by voided or transfer invoice
         Assert.Equal(CredentialStatusConstants.Active, credentials.Status);
-        Assert.NotNull(credentials.GateQrToken);
+        Assert.Null(credentials.GateQrToken); // D16 (#52): no gate QR, access by PIN only
         Assert.Null(credentials.SuspendedReason);
         Assert.NotNull(credentials.KeypadPin);
     }
@@ -496,7 +496,7 @@ public class CustomerRentalServiceTests
 
         Assert.Equal(CredentialStatusConstants.Active, result.Status);
         Assert.Equal("847291", result.KeypadPin);
-        Assert.NotNull(result.GateQrToken);
+        Assert.Null(result.GateQrToken); // D16 (#52): no gate QR, access by PIN only
         Assert.Equal(120, result.QrExpiresInSeconds); // 120s TTL for clock skew resilience
     }
 
@@ -1607,5 +1607,47 @@ public class CustomerRentalServiceTests
         Assert.DoesNotContain("\\u", savedMoveOut.Reason);
         Assert.Contains(vietnameseHolder, savedMoveOut.Reason);
         Assert.Contains(vietnameseBank, savedMoveOut.Reason);
+    }
+
+    // #72: a 1-month agreement (100,000/month, deposit 100,000) moved out on its start date showed
+    // an estimate of 203,333 (deposit + 31/30 of the monthly rent). BR-FIN-02: refund = deposit - unpaid - charges.
+    [Theory]
+    [InlineData(0, 100_000)]       // nothing unpaid -> full deposit
+    [InlineData(30_000, 70_000)]   // open invoice is deducted
+    [InlineData(250_000, 0)]       // debt larger than deposit -> never negative
+    public async Task GetRefundPreviewAsync_EarlyMoveOut_NeverRefundsMoreThanDepositMinusDebt(decimal unpaid, decimal expectedNet)
+    {
+        using var dbContext = CreateInMemoryDbContext();
+        const long customerId = 2001;
+        var start = new DateOnly(2026, 12, 8);
+        dbContext.Facilities.Add(new Facility
+        {
+            Id = 1, Code = "HCM-TD", Name = "Thu Duc", AddressLine = "01 Vo Van Ngan", City = "HCM",
+            Timezone = "Asia/Ho_Chi_Minh", Status = "active"
+        });
+        dbContext.RentalAgreements.Add(new RentalAgreement
+        {
+            Id = 1, AgreementNo = "AGR-72", CustomerId = customerId, FacilityId = 1,
+            StartDate = start, EndDate = start.AddMonths(1),
+            Status = RentalAgreementStatusConstants.Active,
+            MonthlyRateSnapshot = 100_000m, DepositSnapshot = 100_000m, DepositBalance = 100_000m
+        });
+        if (unpaid > 0)
+        {
+            dbContext.Invoices.Add(new Invoice
+            {
+                Id = 1, InvoiceNo = "INV-72", CustomerId = customerId, AgreementId = 1, BillingPeriod = "2026-12",
+                IssueDate = start, DueDate = start, Currency = "VND",
+                SubtotalAmount = unpaid, TotalAmount = unpaid, PaidAmount = 0m, Status = InvoiceStatusConstants.Open
+            });
+        }
+        await dbContext.SaveChangesAsync();
+
+        var preview = await CreateService(dbContext).GetRefundPreviewAsync(customerId, 1, start);
+
+        Assert.Equal(0m, preview.EstimatedUnusedRentRefund);
+        Assert.Equal(0m, preview.EarlyTerminationFee);
+        Assert.Equal(unpaid, preview.UnpaidDebt);
+        Assert.Equal(expectedNet, preview.EstimatedNetRefund);
     }
 }

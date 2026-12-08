@@ -163,6 +163,8 @@ public class StaffAssignedInspectionDto
     public string CustomerName { get; set; } = string.Empty;
     public string? CustomerPhone { get; set; }
     public decimal DepositAmount { get; set; }
+    /// <summary>Unpaid rent that the settlement takes from the deposit before damage (BR-FIN-02, #72). 0 after settlement.</summary>
+    public decimal UnpaidRentDebt { get; set; }
     public string Status { get; set; } = string.Empty;
     public string InspectionType { get; set; } = string.Empty;
     public string? OverallCondition { get; set; }

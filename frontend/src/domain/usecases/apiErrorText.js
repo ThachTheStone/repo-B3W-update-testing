@@ -55,6 +55,14 @@ const TEXT = {
     "Hợp đồng này đã có yêu cầu trả kho đang chờ xử lý.",
     "A move-out request is already pending for this rental.",
   ],
+  "Rental.InvalidCurrentPin": () => ["Mã PIN hiện tại không đúng.", "The current PIN entered is incorrect."],
+  "Catalog.InvalidVoucher": () => [
+    "Mã khuyến mại không hợp lệ, đã hết hạn hoặc chưa đủ điều kiện áp dụng.",
+    "The voucher is invalid, expired, or its conditions are not met.",
+  ],
+  "Reservation.PromotionInvalidOrExpired": () => ["Mã khuyến mại không hợp lệ hoặc đã hết hạn.", "Promotion code is invalid or has expired."],
+  "Reservation.PromotionUsageLimitReached": () => ["Mã khuyến mại đã hết lượt sử dụng.", "Promotion code has reached its usage limit."],
+  "Reservation.StartDateInPast": () => ["Ngày bắt đầu thuê không được trước hôm nay.", "Rental start date cannot be in the past."],
   "Rental.IncorrectPin": () => ["Mã PIN mở khóa không chính xác. Vui lòng kiểm tra lại.", "Incorrect PIN. Please check and try again."],
   "StoredItem.ProhibitedItemDetected": () => [
     "Không được gửi hàng nguy hiểm, dễ cháy, dễ nổ hoặc hàng cấm. Vui lòng kiểm tra lại tên và mô tả món đồ.",

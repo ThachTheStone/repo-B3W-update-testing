@@ -268,17 +268,8 @@ public class CustomerPaymentService : ICustomerPaymentService
 
         var invoice = payment.TargetInvoice;
         var reservation = invoice?.Reservation;
+        // D13/D16 (#52): no check-in QR. The customer brings the confirmation email and ID card.
         string? checkInQrToken = null;
-        if (reservation?.Status == ReservationStatusConstants.Confirmed)
-        {
-            checkInQrToken = _qrTokenService?.IssueToken(
-                "checkin",
-                reservation.Id,
-                reservation.RentalAgreement?.Id,
-                customerId,
-                reservation.FacilityId,
-                TimeSpan.FromDays(90));
-        }
 
         return new PaymentStatusDto
         {
@@ -1564,9 +1555,8 @@ public class CustomerPaymentService : ICustomerPaymentService
     {
         if (_realtimeNotifier != null)
         {
-            var qrToken = reservation != null
-                ? _qrTokenService?.IssueToken("checkin", reservation.Id, agreement?.Id, reservation.CustomerId, reservation.FacilityId, TimeSpan.FromDays(90))
-                : null;
+            // D13/D16 (#52): no check-in QR token in realtime messages.
+            string? qrToken = null;
 
             await _realtimeNotifier.SendPaymentSucceededAsync(payment.CustomerId, new
             {
@@ -1591,8 +1581,8 @@ public class CustomerPaymentService : ICustomerPaymentService
 
                 await _realtimeNotifier.SendNotificationToUserAsync(
                     reservation.CustomerId,
-                    "Payment confirmed",
-                    $"Reservation {reservation.ReservationCode} has been confirmed.",
+                    "Đã xác nhận thanh toán",
+                    $"Đơn đặt kho {reservation.ReservationCode} đã được xác nhận.",
                     new { reservationId = reservation.Id, paymentId = payment.Id });
             }
         }
@@ -1670,8 +1660,8 @@ public class CustomerPaymentService : ICustomerPaymentService
         });
         await _realtimeNotifier.SendNotificationToUserAsync(
             invoice.CustomerId,
-            "Partial payment received",
-            $"Received {payment.Amount:N0} VND. Remaining balance: {Math.Max(0m, invoice.TotalAmount - invoice.PaidAmount):N0} VND.",
+            "Đã nhận một phần thanh toán",
+            $"Đã nhận {payment.Amount:N0} đ. Số tiền còn lại: {Math.Max(0m, invoice.TotalAmount - invoice.PaidAmount):N0} đ.",
             new { paymentId = payment.Id, invoiceId = invoice.Id });
     }
 
@@ -1681,8 +1671,8 @@ public class CustomerPaymentService : ICustomerPaymentService
         {
             await _realtimeNotifier.SendNotificationToUserAsync(
                 payment.CustomerId,
-                "Late payment queued for reconciliation",
-                $"Payment of {payment.Amount:N0} VND was received after reservation hold expiry and queued for staff/manager reconciliation.",
+                "Thanh toán đến muộn, chờ đối soát",
+                $"Đã nhận {payment.Amount:N0} đ sau khi hết thời gian giữ chỗ. Quản lý cơ sở sẽ đối soát và liên hệ với bạn.",
                 new { paymentId = payment.Id, reservationId = reservation?.Id, requiresReconciliation = true });
         }
 

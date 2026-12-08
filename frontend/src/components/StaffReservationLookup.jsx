@@ -1,8 +1,7 @@
 import { GoodsSummary } from "./BookingGoods";
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "../context/LanguageContext";
 import staffCheckInApi from "../services/api/staffCheckInApi";
-import QrCameraScanner from "./QrCameraScanner";
 import ReportCheckInIssueModal from "./ReportCheckInIssueModal";
 
 function formatMoney(value) {
@@ -11,8 +10,8 @@ function formatMoney(value) {
 }
 
 const DEFAULT_CHECKLIST = [
-  { itemName: "Door & Electronic Lock", condition: "good", notes: "" },
-  { itemName: "Interior Cleanliness & Dryness", condition: "good", notes: "" },
+  { itemName: "Cửa và khóa điện tử", condition: "good", notes: "" },
+  { itemName: "Vệ sinh và độ khô bên trong", condition: "good", notes: "" },
 ];
 
 export default function StaffReservationLookup({ facilityId: propFacilityId = null, reservations = [], onCheckInComplete }) {
@@ -26,7 +25,6 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
   const displayedReservations = searched ? results : reservations;
   const [error, setError] = useState("");
   const [toastMsg, setToastMsg] = useState("");
-  const [cameraActive, setCameraActive] = useState(false);
 
   const [issueModalTarget, setIssueModalTarget] = useState(null);
 
@@ -72,49 +70,11 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
     setError("");
   }
 
-  async function verifyQrCode(rawCode) {
-    const code = String(rawCode || query || "").trim();
-    if (!code) {
-      setError("Vui lòng nhập hoặc quét mã QR check-in (định dạng v1...).");
-      return;
-    }
-    if (!resolvedFacilityId) {
-      setError("Không xác định được cơ sở được phân công.");
-      return;
-    }
-
-    const currentRequest = ++requestId.current;
-    setLoading(true);
-    setError("");
-    setToastMsg("");
-    setQrData(null);
-    setSearched(true);
-
-    try {
-      const verified = await staffCheckInApi.verifyQr({
-        qrToken: code,
-        facilityId: Number(resolvedFacilityId),
-      });
-      if (currentRequest !== requestId.current) return;
-      setQrData(verified);
-      setResults([]);
-      setToastMsg(`Mã QR hợp lệ cho đơn ${verified?.reservation?.reservationCode || ""}`);
-    } catch (err) {
-      if (currentRequest !== requestId.current) return;
-      setError(err?.message || "Mã QR không hợp lệ hoặc không thuộc cơ sở của bạn.");
-    } finally {
-      if (currentRequest === requestId.current) setLoading(false);
-    }
-  }
-
   async function search(keyword = query.trim()) {
     const trimmed = String(keyword || "").trim();
     if (!trimmed) {
       setError("Nhập mã đặt chỗ (RSV-...), tên, hoặc số điện thoại khách hàng.");
       return;
-    }
-    if (trimmed.startsWith("v1.")) {
-      return verifyQrCode(trimmed);
     }
     if (!resolvedFacilityId) {
       setError("Không xác định được cơ sở được phân công.");
@@ -198,56 +158,25 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
     search(query.trim());
   }
 
-  const handleQrScan = useCallback((scannedCode) => {
-    setCameraActive(false);
-    setQuery(scannedCode);
-    if (String(scannedCode).startsWith("v1.")) {
-      verifyQrCode(scannedCode);
-    } else {
-      search(scannedCode);
-    }
-  }, [resolvedFacilityId, query]);
-
   return (
     <section className="mt-5 rounded-[16px] border border-[#dfe7f5] bg-white p-4 shadow-[0_10px_26px_rgba(15,23,42,0.03)]">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <span className="material-symbols-outlined text-zinc-900">qr_code_scanner</span>
+          <span className="material-symbols-outlined text-zinc-900">person_search</span>
           <h2 className="text-[14px] font-bold text-slate-900">
             {t("staff.checkin_handover", "Check-in & Bàn giao tại quầy")}
           </h2>
         </div>
-
-        <button
-          type="button"
-          onClick={() => setCameraActive((v) => !v)}
-          className={`inline-flex items-center gap-1.5 rounded-[9px] px-3.5 py-1.5 text-xs font-bold transition shadow-xs ${
-            cameraActive
-              ? "border border-emerald-500 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
-              : "bg-zinc-900 text-white hover:bg-zinc-800"
-          }`}
-        >
-          <span className="material-symbols-outlined text-[16px]">
-            {cameraActive ? "videocam_off" : "qr_code_scanner"}
-          </span>
-          <span>{cameraActive ? t("staff_lookup.close_camera_btn", "Đóng Camera") : t("staff_lookup.scan_qr_btn", "Quét mã QR")}</span>
-        </button>
       </div>
-
-      {cameraActive && (
-        <div className="mt-4 max-w-md mx-auto">
-          <QrCameraScanner onScan={handleQrScan} onClose={() => setCameraActive(false)} />
-        </div>
-      )}
 
       <form onSubmit={submitSearch} className="mt-3 flex flex-wrap items-end gap-3">
         <label className="min-w-[260px] flex-1 text-xs font-semibold text-[#58657a]">
-          {t("staff_lookup.enter_code", "Mã đặt chỗ (RSV-...) / Tên / SĐT hoặc Token QR (v1...)")}
+          Mã đặt chỗ (RSV-...) / Tên / SĐT khách
           <input
             autoComplete="off"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="VD: RSV-20261117-00001, SĐT khách, hoặc dán token QR..."
+            placeholder="VD: RSV-20261117-00001, SĐT hoặc tên khách"
             className="mt-1 w-full rounded-[9px] border border-[#dfe7f5] px-3 py-2 text-sm text-[#0b1c30] outline-none focus:border-zinc-900"
           />
         </label>
@@ -259,15 +188,6 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
             className="rounded-[9px] bg-zinc-900 px-4 py-2 text-sm font-bold text-white transition hover:bg-zinc-800 disabled:opacity-50"
           >
             {loading ? t("staff_lookup.searching", "Đang tìm...") : t("staff_lookup.search_action", "Tra cứu")}
-          </button>
-
-          <button
-            type="button"
-            disabled={loading || !query.trim()}
-            onClick={() => verifyQrCode(query.trim())}
-            className="rounded-[9px] border border-indigo-300 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-700 transition hover:bg-indigo-100 disabled:opacity-50"
-          >
-            {t("staff_lookup.verify_qr", "Xác minh QR")}
           </button>
         </div>
       </form>
@@ -430,9 +350,9 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
                 onChange={(e) => setOverallCondition(e.target.value)}
                 className="mt-1 w-full rounded-lg border border-[#dfe7f5] bg-white px-2.5 py-2 text-xs"
               >
-                <option value="good">Tốt (Good)</option>
-                <option value="acceptable">Đạt yêu cầu (Acceptable)</option>
-                <option value="damaged">Có hư hỏng nhẹ (Damaged)</option>
+                <option value="good">Tốt</option>
+                <option value="acceptable">Đạt yêu cầu</option>
+                <option value="damaged">Có hư hỏng nhẹ</option>
               </select>
             </label>
           </div>
@@ -460,10 +380,10 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
                   }
                   className="rounded border border-slate-200 px-2 py-1 text-xs"
                 >
-                  <option value="good">Good</option>
-                  <option value="acceptable">Acceptable</option>
-                  <option value="damaged">Damaged</option>
-                  <option value="missing">Missing</option>
+                  <option value="good">Tốt</option>
+                  <option value="acceptable">Đạt yêu cầu</option>
+                  <option value="damaged">Hư hỏng</option>
+                  <option value="missing">Thiếu</option>
                 </select>
               </div>
             ))}

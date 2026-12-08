@@ -6,6 +6,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { Snowflake, Package, Truck, MapPin, ShieldCheck, Box, Clock, User, CalendarDays, Banknote, Warehouse, BadgeCheck } from "lucide-react";
 import BookingGoods from "../components/BookingGoods";
 import { getGoodsError } from "../domain/usecases/bookingGoods";
+import { apiErrorText } from "../domain/usecases/apiErrorText";
 import BookingQuote from "../components/BookingQuote";
 import BookingComplete from "../components/BookingComplete";
 import BookingServiceReveal from "../components/BookingServiceReveal";
@@ -14,12 +15,12 @@ import { Calendar } from "../components/ui/Calendar";
 import { useAuth } from "../context/AuthContext";
 
 import { getStorageUnitPhoto } from "../constants/assets";
-import { bookingSizes, durations, timeSlots } from "../data/bookingOptions";
+import { bookingSizes, durations } from "../data/bookingOptions";
 import { TYPE_INFO, num, useStorageCatalog } from "../data/storageCatalog";
 import catalogApi from "../services/api/catalogApi";
 import reservationApi from "../services/api/reservationApi";
 import paymentApi from "../services/api/paymentApi";
-import { SEPAY_ORDER_STORAGE_KEY, buildBookingQrOrder, durationToMonths, toLocalIsoDate } from "../constants/sepayConfig";
+import { SEPAY_ORDER_STORAGE_KEY, buildBookingQrOrder, durationToMonths, toLocalIsoDate, todayInTimeZone } from "../constants/sepayConfig";
 import "../styles/booking.css";
 
 const steps = ["service", "space", "details", "quote", "complete"];
@@ -37,7 +38,7 @@ const services = [
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const step = Math.max(0, steps.indexOf(params.get("step")));
-  const [draft, setDraft] = useState({ service: "", facility: "", size: "", volume: "", storageMode: "standard", name: user?.fullName || "", email: user?.email || "", phone: user?.phoneNumber || "", duration: "1 tháng", date: undefined, time: "", paymentTiming: "now", paymentMethod: "qr", pickupAddress: "", promoCode: "", salesContact: false, goodsCategories: [], goodsDescription: "" });
+  const [draft, setDraft] = useState({ service: "", facility: "", size: "", volume: "", storageMode: "standard", name: user?.fullName || "", email: user?.email || "", phone: user?.phoneNumber || "", duration: "1 tháng", date: undefined, paymentTiming: "now", paymentMethod: "qr", pickupAddress: "", promoCode: "", salesContact: false, goodsCategories: [], goodsDescription: "" });
   const { facilities, types, offers, loading, error, retry: retryCatalog } = useStorageCatalog();
   const [shipping, setShipping] = useState(null);
   const [promo, setPromo] = useState(null);
@@ -55,13 +56,14 @@ const services = [
   const form = useRef(null);
   const heading = useRef(null);
   const patch = (values) => { setCompleted(false); setDraft((old) => ({ ...old, ...values })); };
-  const today = new Date(); today.setHours(0, 0, 0, 0);
   const validLocation = draft.service === "pickup" || facilities.some((f) => String(f.id) === draft.facility);
+  const facilityForDate = facilities.find((f) => String(f.id) === draft.facility);
+  const today = todayInTimeZone(facilityForDate?.timezone || facilityForDate?.timeZone);
   const selectedCatalogType = types.find(t => t.code === bookingSizes.find(size => size.id === draft.size)?.[draft.storageMode === "frozen" ? "frozenCode" : "code"]);
   const selectedOffer = offers.find(o => String(o.facility.id) === draft.facility && o.type.id === selectedCatalogType?.id);
   const validSpace = canLeaveSpaceStep(selectedCatalogType?.volumeM3) && selectedOffer?.count > 0 && selectedOffer?.fromRate != null;
   const shownVolume = selectedCatalogType?.volumeM3 || "—";
-  const validDetails = !getGoodsError(draft.goodsCategories, draft.goodsDescription, lang) && draft.name.trim() && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.email) && /^[+\d ()-]{8,20}$/.test(draft.phone) && draft.date >= today && draft.time && draft.duration;
+  const validDetails = !getGoodsError(draft.goodsCategories, draft.goodsDescription, lang) && draft.name.trim() && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(draft.email) && /^[+\d ()-]{8,20}$/.test(draft.phone) && draft.date >= today && draft.duration;
   const maxStep = !draft.service || !validLocation ? 0 : !validSpace ? 1 : !validDetails ? 2 : completed ? 4 : 3;
   useEffect(() => {
     if (!prefillPending || loading || error) return;
@@ -100,7 +102,7 @@ const services = [
       startDate: toLocalIsoDate(draft.date), durationMonths: durationToMonths(draft.duration), promotionCode: promo?.code || undefined });
       })
       .then(data => { if (active) setLivePricing({key: pricingKey, data}); })
-      .catch(err => { if (active) setPricingError(err.message || "Không tải được báo giá / Unable to load quote"); });
+      .catch(err => { if (active) setPricingError(apiErrorText(err, lang, err.message || "Không tải được báo giá / Unable to load quote")); });
     return () => { active = false; };
   }, [step, pricingKey, draft.service, draft.facility, selectedCatalogType?.id, draft.date, draft.duration, promo?.code]);
   const bookingKey = JSON.stringify([pricingKey, draft.goodsCategories, draft.goodsDescription.trim()]);
@@ -125,7 +127,7 @@ const services = [
       const order = buildBookingQrOrder({ draft, facility, selectedSize, serviceName: service?.name, quote: liveQuote, reservation, checkout });
       sessionStorage.setItem(SEPAY_ORDER_STORAGE_KEY, JSON.stringify(order));
       navigate("/customer/qr-payment", { state: { order } });
-    } catch (err) { setSubmitError(err.message || "Không tạo được đơn. Vui lòng thử lại."); }
+    } catch (err) { setSubmitError(apiErrorText(err, lang, err.message || "Không tạo được đơn. Vui lòng thử lại.")); }
     finally { setSubmitting(false); }
   };
   const next = (event) => {
@@ -184,7 +186,7 @@ const services = [
       </div>
       <div className="booking-size-guidance"><small aria-live="polite">{selectedSize && Number(draft.volume) > selectedSize.volume ? tx("Thể tích đồ lớn hơn sức chứa kho đã chọn. Bạn vẫn có thể tiếp tục, hoặc chọn kho lớn hơn.") : !loading && !error && sizes.length > 0 && Number(draft.volume) > Math.max(...sizes.map(s => s.volume)) && !selectedSize ? tx("Thể tích vượt sức chứa của kho lớn nhất. Vui lòng liên hệ GoBox để được tư vấn.") : ""}</small></div>
     </Panel>}
-    {step === 2 && <><div className="booking-summary"><span><Box />{shownVolume} m³</span><span><Truck />{service?.name}{facility ? ` · ${facility.name}` : ""}</span></div><div className="booking-details"><div><Panel title={tx("Thông tin khách hàng")} icon={User}><label>{tx("Họ và tên *")}<input required autoComplete="name" value={draft.name} onChange={(e) => patch({ name: e.target.value })} /></label><div className="booking-two"><label>{tx("Địa chỉ email *")}<input required type="email" autoComplete="email" value={draft.email} onChange={(e) => patch({ email: e.target.value })} /></label><label>{tx("Số điện thoại *")}<input required type="tel" pattern="[+0-9 ()\-]{8,20}" autoComplete="tel" value={draft.phone} onChange={(e) => patch({ phone: e.target.value })} /></label></div></Panel><BookingGoods categories={draft.goodsCategories} description={draft.goodsDescription} onChange={patch} /><Panel title={tx("Bạn muốn gửi trong bao lâu?")} icon={Clock}><div className="booking-duration">{durations.map((duration) => <button type="button" key={duration} className={draft.duration === duration ? "active" : ""} aria-pressed={draft.duration === duration} onClick={() => patch({ duration })}>{tx(duration)}</button>)}</div><label className="booking-check"><input type="checkbox" checked={draft.duration === "unknown"} onChange={(e) => patch({ duration: e.target.checked ? "unknown" : "1 tháng" })} />{tx("Tôi chưa biết")}</label></Panel></div><Panel title={tx("Chọn ngày gửi hàng")} icon={CalendarDays}><Calendar mode="single" required selected={draft.date} onSelect={(date) => patch({ date })} disabled={{ before: today }} startMonth={today} /><fieldset className="booking-times"><legend>{tx("Thời gian nào tiện nhất? *")}</legend>{timeSlots.map((time, i) => <label key={time} className={draft.time === time ? "is-selected" : ""}><input required type="radio" name="time" value={time} checked={draft.time === time} onChange={() => patch({ time })} />{tx("Ca")} {i + 1}: {time}</label>)}</fieldset>{!draft.date && <p className="booking-hint">{tx("Vui lòng chọn ngày gửi hàng trên lịch.")}</p>}<div className="booking-contact"><p>{tx("Cần lấy hàng sớm hơn? Liên hệ GoBox để được hỗ trợ sắp xếp.")}</p><a href="https://zalo.me/0945419867" target="_blank" rel="noreferrer">{tx("Chat Zalo ngay ↗")}</a><a href="tel:0945419867">{tx("Gọi 0945 419 867")}</a></div></Panel></div></>}
+    {step === 2 && <><div className="booking-summary"><span><Box />{shownVolume} m³</span><span><Truck />{service?.name}{facility ? ` · ${facility.name}` : ""}</span></div><div className="booking-details"><div><Panel title={tx("Thông tin khách hàng")} icon={User}><label>{tx("Họ và tên *")}<input required autoComplete="name" value={draft.name} onChange={(e) => patch({ name: e.target.value })} /></label><div className="booking-two"><label>{tx("Địa chỉ email *")}<input required type="email" autoComplete="email" value={draft.email} onChange={(e) => patch({ email: e.target.value })} /></label><label>{tx("Số điện thoại *")}<input required type="tel" pattern="[+0-9 ()\-]{8,20}" autoComplete="tel" value={draft.phone} onChange={(e) => patch({ phone: e.target.value })} /></label></div></Panel><BookingGoods categories={draft.goodsCategories} description={draft.goodsDescription} onChange={patch} /><Panel title={tx("Bạn muốn gửi trong bao lâu?")} icon={Clock}><div className="booking-duration">{durations.map((duration) => <button type="button" key={duration} className={draft.duration === duration ? "active" : ""} aria-pressed={draft.duration === duration} onClick={() => patch({ duration })}>{tx(duration)}</button>)}</div><label className="booking-check"><input type="checkbox" checked={draft.duration === "unknown"} onChange={(e) => patch({ duration: e.target.checked ? "unknown" : "1 tháng" })} />{tx("Tôi chưa biết")}</label></Panel></div><Panel title={tx("Chọn ngày gửi hàng")} icon={CalendarDays}><Calendar mode="single" required selected={draft.date} onSelect={(date) => patch({ date })} disabled={{ before: today }} startMonth={today} today={today} /><p className="booking-hint">{lang === "en" ? "Your rental start date is your check-in date. Please arrive during facility opening hours." : "Ngày bắt đầu thuê là ngày nhận kho. Vui lòng đến trong giờ mở cửa của cơ sở."}</p>{facility?.openingTime && facility?.closingTime && <p className="booking-hint">{tx("Giờ mở cửa")}: {facility.openingTime.slice(0, 5)} – {facility.closingTime.slice(0, 5)}</p>}{!draft.date && <p className="booking-hint">{tx("Vui lòng chọn ngày gửi hàng trên lịch.")}</p>}<div className="booking-contact"><p>{tx("Cần lấy hàng sớm hơn? Liên hệ GoBox để được hỗ trợ sắp xếp.")}</p><a href="https://zalo.me/0945419867" target="_blank" rel="noreferrer">{tx("Chat Zalo ngay ↗")}</a><a href="tel:0945419867">{tx("Gọi 0945 419 867")}</a></div></Panel></div></>}
     {step === 3 && pricingError && <Panel><div role="alert" className="quote-error"><p>{lang === "en" ? "Unable to load the quote. No payment has been created." : "Không tải được báo giá. Chưa tạo thanh toán."}</p><p>{pricingError}</p></div><button type="button" onClick={() => { setPricingError(""); setLivePricing(null); setPricingRetry(n => n + 1); }}>{lang === "en" ? "Retry" : "Thử lại"}</button></Panel>}
     {step === 3 && submitError && <p role="alert" className="quote-error">{submitError}</p>}
     {step === 3 && !quote && !pricingError && <Panel><p role="status">{draft.service === "pickup" ? (lang === "en" ? "Pickup quotes are not available yet. Please choose warehouse drop-off." : "Chưa hỗ trợ báo giá lấy hàng tận nhà. Vui lòng chọn giao tại kho.") : (lang === "en" ? "Loading quote…" : "Đang tải báo giá…")}</p></Panel>}

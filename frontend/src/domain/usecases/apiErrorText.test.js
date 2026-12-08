@@ -38,3 +38,11 @@ test("issue #60: move-out date and duplicate move-out errors are translated", ()
   const dup = { status: 409, message: "A move-out request is already pending.", raw: { errorCode: "Rental.MoveOutAlreadyRequested" } };
   assert.match(apiErrorText(dup, "vi"), /đã có yêu cầu trả kho/);
 });
+
+test("#74: PIN, voucher and start date errors are shown in Vietnamese", () => {
+  assert.equal(apiErrorText(apiError("Rental.InvalidCurrentPin", "The current PIN entered is incorrect."), "vi"), "Mã PIN hiện tại không đúng.");
+  assert.match(apiErrorText(apiError("Catalog.InvalidVoucher", "The voucher is invalid, expired, or its conditions are not met."), "vi"), /^Mã khuyến mại không hợp lệ/);
+  assert.match(apiErrorText(apiError("Reservation.PromotionInvalidOrExpired", "x"), "vi"), /Mã khuyến mại/);
+  assert.match(apiErrorText(apiError("Reservation.PromotionUsageLimitReached", "x"), "vi"), /hết lượt/);
+  assert.equal(apiErrorText(apiError("Reservation.StartDateInPast", "x"), "vi"), "Ngày bắt đầu thuê không được trước hôm nay.");
+});
