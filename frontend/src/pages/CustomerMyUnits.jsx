@@ -398,7 +398,7 @@ export default function CustomerMyUnits() {
                         onClick={() => navigate(`/customer/storage-pass?agreementId=${activeGalleryUnit.agreementId}`)}
                         className="inline-flex h-10 items-center gap-1.5 rounded-[6px] bg-ds-primary px-4 text-[14px] font-medium text-white transition hover:bg-ds-primary-hover active:bg-ds-primary-active"
                       >
-                        <span className="material-symbols-outlined text-[16px]">qr_code_2</span>
+                        <span className="material-symbols-outlined text-[16px]">pin</span>
                         {t("my_units.storage_pass", "Storage Pass")}
                       </button>
 
