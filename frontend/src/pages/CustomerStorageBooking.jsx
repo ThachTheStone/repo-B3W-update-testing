@@ -6,6 +6,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { Snowflake, Package, Truck, MapPin, ShieldCheck, Box, Clock, User, CalendarDays, Banknote, Warehouse, BadgeCheck } from "lucide-react";
 import BookingGoods from "../components/BookingGoods";
 import { getGoodsError } from "../domain/usecases/bookingGoods";
+import { apiErrorText } from "../domain/usecases/apiErrorText";
 import BookingQuote from "../components/BookingQuote";
 import BookingComplete from "../components/BookingComplete";
 import BookingServiceReveal from "../components/BookingServiceReveal";
@@ -101,7 +102,7 @@ const services = [
       startDate: toLocalIsoDate(draft.date), durationMonths: durationToMonths(draft.duration), promotionCode: promo?.code || undefined });
       })
       .then(data => { if (active) setLivePricing({key: pricingKey, data}); })
-      .catch(err => { if (active) setPricingError(err.message || "Không tải được báo giá / Unable to load quote"); });
+      .catch(err => { if (active) setPricingError(apiErrorText(err, lang, err.message || "Không tải được báo giá / Unable to load quote")); });
     return () => { active = false; };
   }, [step, pricingKey, draft.service, draft.facility, selectedCatalogType?.id, draft.date, draft.duration, promo?.code]);
   const bookingKey = JSON.stringify([pricingKey, draft.goodsCategories, draft.goodsDescription.trim()]);
@@ -126,7 +127,7 @@ const services = [
       const order = buildBookingQrOrder({ draft, facility, selectedSize, serviceName: service?.name, quote: liveQuote, reservation, checkout });
       sessionStorage.setItem(SEPAY_ORDER_STORAGE_KEY, JSON.stringify(order));
       navigate("/customer/qr-payment", { state: { order } });
-    } catch (err) { setSubmitError(err.message || "Không tạo được đơn. Vui lòng thử lại."); }
+    } catch (err) { setSubmitError(apiErrorText(err, lang, err.message || "Không tạo được đơn. Vui lòng thử lại.")); }
     finally { setSubmitting(false); }
   };
   const next = (event) => {

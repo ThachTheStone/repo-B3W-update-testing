@@ -10,8 +10,8 @@ function formatMoney(value) {
 }
 
 const DEFAULT_CHECKLIST = [
-  { itemName: "Door & Electronic Lock", condition: "good", notes: "" },
-  { itemName: "Interior Cleanliness & Dryness", condition: "good", notes: "" },
+  { itemName: "Cửa và khóa điện tử", condition: "good", notes: "" },
+  { itemName: "Vệ sinh và độ khô bên trong", condition: "good", notes: "" },
 ];
 
 export default function StaffReservationLookup({ facilityId: propFacilityId = null, reservations = [], onCheckInComplete }) {
@@ -388,9 +388,9 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
                 onChange={(e) => setOverallCondition(e.target.value)}
                 className="mt-1 w-full rounded-lg border border-[#dfe7f5] bg-white px-2.5 py-2 text-xs"
               >
-                <option value="good">Tốt (Good)</option>
-                <option value="acceptable">Đạt yêu cầu (Acceptable)</option>
-                <option value="damaged">Có hư hỏng nhẹ (Damaged)</option>
+                <option value="good">Tốt</option>
+                <option value="acceptable">Đạt yêu cầu</option>
+                <option value="damaged">Có hư hỏng nhẹ</option>
               </select>
             </label>
           </div>
@@ -418,10 +418,10 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
                   }
                   className="rounded border border-slate-200 px-2 py-1 text-xs"
                 >
-                  <option value="good">Good</option>
-                  <option value="acceptable">Acceptable</option>
-                  <option value="damaged">Damaged</option>
-                  <option value="missing">Missing</option>
+                  <option value="good">Tốt</option>
+                  <option value="acceptable">Đạt yêu cầu</option>
+                  <option value="damaged">Hư hỏng</option>
+                  <option value="missing">Thiếu</option>
                 </select>
               </div>
             ))}

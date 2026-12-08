@@ -8,7 +8,9 @@ import { GoodsSummary } from "../components/BookingGoods";
 import { formatVnd } from "../lib/utils";
 
 export default function ManagerDashboard() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  // #74: inline labels that had only English text.
+  const L = (vi, en) => (lang === "en" ? en : vi);
   const { facilityId, loading: facilityLoading } = useManagerFacility();
   const [data, setData] = useState(null);
   const [checkIns, setCheckIns] = useState([]);
@@ -266,7 +268,7 @@ export default function ManagerDashboard() {
 
                 <div className="flex items-center justify-between rounded-md border border-slate-100 bg-slate-50/70 p-3">
                   <div>
-                    <div className="text-xs font-bold text-slate-800">Check-out</div>
+                    <div className="text-xs font-bold text-slate-800">{L("Khách trả kho", "Move-outs")}</div>
 
                   </div>
                   <div className="text-xl font-bold text-slate-900">
@@ -277,7 +279,7 @@ export default function ManagerDashboard() {
                 <div className="flex items-center justify-between rounded-md border border-slate-100 bg-slate-50/70 p-3">
                   <div>
                     <div className="text-xs font-bold text-slate-800">{t("manager.unit_inspections", "Kiểm tra ô kho")}</div>
-                    <div className="text-xs text-slate-500">Maintenance &amp; condition review</div>
+                    <div className="text-xs text-slate-500">{L("Bảo trì và kiểm tra tình trạng", "Maintenance & condition review")}</div>
                   </div>
                   <div className="text-xl font-bold text-slate-900">
                     {stats.dailySchedule.todayInspectionsCount}
@@ -290,7 +292,7 @@ export default function ManagerDashboard() {
                   to="/manager/tickets"
                   className="block text-center text-xs font-semibold text-blue-600 hover:underline"
                 >
-                  View Facility Tickets &amp; Tasks &rarr;
+                  {L("Xem sự cố và nhiệm vụ của cơ sở →", "View Facility Tickets & Tasks →")}
                 </Link>
               </div>
             </div>
@@ -298,37 +300,37 @@ export default function ManagerDashboard() {
             {/* Inventory Distribution */}
             <div className="rounded-lg border border-slate-200 bg-white p-4 lg:col-span-2">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h2 className="text-sm font-bold text-slate-900">Unit Status Distribution</h2>
+                <h2 className="text-sm font-bold text-slate-900">{L("Phân bố trạng thái ô kho", "Unit Status Distribution")}</h2>
                 <Link to="/manager/units" className="text-xs font-semibold text-blue-600 hover:underline">
-                  Units &amp; Layout &rarr;
+                  {L("Ô kho và mặt bằng →", "Units & Layout →")}
                 </Link>
               </div>
 
               <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
                 <div className="rounded-md border border-slate-200 bg-slate-50 p-3 text-center">
-                  <div className="text-xs font-medium text-slate-500">Total</div>
+                  <div className="text-xs font-medium text-slate-500">{L("Tổng", "Total")}</div>
                   <div className="mt-1 text-xl font-bold text-slate-900">{stats.totalUnits}</div>
-                  <div className="mt-0.5 text-xs text-slate-400">All Units</div>
+                  <div className="mt-0.5 text-xs text-slate-400">{L("Tất cả ô kho", "All Units")}</div>
                 </div>
                 <div className="rounded-md border border-blue-200 bg-blue-50/70 p-3 text-center">
-                  <div className="text-xs font-medium text-blue-700">Occupied</div>
+                  <div className="text-xs font-medium text-blue-700">{L("Đang thuê", "Occupied")}</div>
                   <div className="mt-1 text-xl font-bold text-blue-900">{stats.occupiedUnits}</div>
-                  <div className="mt-0.5 text-xs text-blue-600">Active</div>
+                  <div className="mt-0.5 text-xs text-blue-600">{L("Đang hoạt động", "Active")}</div>
                 </div>
                 <div className="rounded-md border border-emerald-200 bg-emerald-50/70 p-3 text-center">
-                  <div className="text-xs font-medium text-emerald-700">Available</div>
+                  <div className="text-xs font-medium text-emerald-700">{L("Trống", "Available")}</div>
                   <div className="mt-1 text-xl font-bold text-emerald-900">{stats.availableUnits}</div>
-                  <div className="mt-0.5 text-xs text-emerald-600">Ready</div>
+                  <div className="mt-0.5 text-xs text-emerald-600">{L("Sẵn sàng", "Ready")}</div>
                 </div>
                 <div className="rounded-md border border-amber-200 bg-amber-50/70 p-3 text-center">
-                  <div className="text-xs font-medium text-amber-700">Reserved</div>
+                  <div className="text-xs font-medium text-amber-700">{L("Đã giữ chỗ", "Reserved")}</div>
                   <div className="mt-1 text-xl font-bold text-amber-900">{stats.reservedUnits}</div>
-                  <div className="mt-0.5 text-xs text-amber-600">Pending</div>
+                  <div className="mt-0.5 text-xs text-amber-600">{L("Chờ nhận kho", "Pending")}</div>
                 </div>
                 <div className="rounded-md border border-rose-200 bg-rose-50/70 p-3 text-center">
-                  <div className="text-xs font-medium text-rose-700">Maintenance</div>
+                  <div className="text-xs font-medium text-rose-700">{L("Bảo trì", "Maintenance")}</div>
                   <div className="mt-1 text-xl font-bold text-rose-900">{stats.maintenanceUnits}</div>
-                  <div className="mt-0.5 text-xs text-rose-600">Repair</div>
+                  <div className="mt-0.5 text-xs text-rose-600">{L("Đang sửa", "Repair")}</div>
                 </div>
               </div>
             </div>
