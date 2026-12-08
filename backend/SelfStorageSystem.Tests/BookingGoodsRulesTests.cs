@@ -43,4 +43,23 @@ public class BookingGoodsRulesTests
         Assert.Throws<AppValidationException>(() => BookingGoodsRules.Validate(new[] { "other" }, new string('x', 1001)));
         Assert.Empty(new SelfStorageSystem.Domain.Entities.Reservation().GoodsCategories);
     }
+
+    [Theory]
+    [InlineData("standard")]
+    [InlineData(null)]
+    public void FrozenOnlyGoods_RejectedForNonFrozenStorage(string? storageMode)
+    {
+        var ex = Assert.Throws<AppValidationException>(() =>
+            BookingGoodsRules.Validate(new[] { StoredItemCategoryConstants.Food }, null, storageMode));
+        Assert.Equal("BookingGoods.RequiresFrozenStorage", ex.Error.Code);
+    }
+
+    [Fact]
+    public void FrozenStorage_AllowsFoodAndStandardGoods()
+    {
+        Assert.Equal(new[] { StoredItemCategoryConstants.Food },
+            BookingGoodsRules.Validate(new[] { StoredItemCategoryConstants.Food }, null, "frozen"));
+        Assert.Equal(new[] { StoredItemCategoryConstants.Furniture },
+            BookingGoodsRules.Validate(new[] { StoredItemCategoryConstants.Furniture }, null, "frozen"));
+    }
 }

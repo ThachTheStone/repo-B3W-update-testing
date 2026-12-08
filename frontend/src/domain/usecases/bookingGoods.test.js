@@ -1,12 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { GOODS_CATEGORIES, filterGoodsCategories, getGoodsError } from "./bookingGoods.js";
-test("goods use the existing eight categories and bilingual accent-insensitive search", () => {
-  assert.equal(GOODS_CATEGORIES.length, 8);
+test("goods use the nine categories including frozen food and bilingual accent-insensitive search", () => {
+  assert.equal(GOODS_CATEGORIES.length, 9);
   assert.deepEqual(filterGoodsCategories("QUAN AO").map(c => c.id), ["clothing"]);
+  assert.deepEqual(filterGoodsCategories("dong lanh").map(c => c.id), ["food"]);
   assert.deepEqual(filterGoodsCategories("furniture").map(c => c.id), ["furniture"]);
   assert.deepEqual(filterGoodsCategories("hồ sơ").map(c => c.id), ["documents"]);
   assert.deepEqual(filterGoodsCategories("zzzzz"), []);
+});
+test("food requires frozen storage and allows other categories on frozen", () => {
+  assert.equal(getGoodsError(["food"], "", "vi", "frozen"), "");
+  assert.equal(getGoodsError(["furniture"], "", "vi", "frozen"), "");
+  assert.match(getGoodsError(["food"], "", "vi", "standard"), /kho đông lạnh/);
+  assert.match(getGoodsError(["food"], "", "en", null), /frozen unit/);
 });
 test("goods require a category and a nonblank description for Other", () => {
   assert.ok(getGoodsError([], ""));

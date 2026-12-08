@@ -9,9 +9,11 @@ public static class StoredItemCategoryConstants
     public const string Household = "household";
     public const string Personal = "personal";
     public const string Commercial = "commercial";
+    public const string Food = "food";
     public const string Other = "other";
 
-    public static readonly string[] All = { Furniture, Electronics, Documents, Clothing, Household, Personal, Commercial, Other };
+    public static readonly string[] ColdOnly = { Food };
+    public static readonly string[] All = { Furniture, Electronics, Documents, Clothing, Household, Personal, Commercial, Food, Other };
 }
 
 public static class ItemRiskClassificationConstants
