@@ -30,9 +30,9 @@ Sau khi chạy, giá ở bước 2 bên dưới vẫn giữ nguyên (seed chỉ 
 | Customer 1 | `customer.one@example.test` | — |
 | Customer 2 | `customer.two@example.test` | — |
 | Staff Thủ Đức | `staff.hcm@example.test` | `HCM-TD` |
-| Staff Thủ Đức 2 | `staff.hcm2@example.test` | `HCM-TD` |
 | Manager Thủ Đức | `manager.hcm@example.test` | `HCM-TD` |
 | Staff Cầu Giấy | `staff.hn@example.test` | `HN-CG` |
+| Staff Cầu Giấy 2 | `staff.hn2@example.test` | `HN-CG` |
 | Manager Cầu Giấy | `manager.hn@example.test` | `HN-CG` |
 | Business Operations Manager | `operations@example.test` | Toàn hệ thống |
 | System Administrator | `administrator@example.test` | Toàn hệ thống |
