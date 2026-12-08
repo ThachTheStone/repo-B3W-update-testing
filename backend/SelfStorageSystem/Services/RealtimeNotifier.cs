@@ -43,8 +43,9 @@ public class RealtimeNotifier : IRealtimeNotifier
 
     public async Task SendReservationConfirmedAsync(long userId, long facilityId, object payload)
     {
+        // Only the customer gets the "confirmed" toast. Facility screens refresh through UnitStatusChanged,
+        // and the Facility Manager gets a NotificationReceived, so Staff are not all alerted (#70).
         await SafeSendAsync($"user_{userId}", "ReservationConfirmed", payload);
-        await SafeSendAsync($"facility_{facilityId}", "ReservationConfirmed", payload);
     }
 
     public async Task SendTicketUpdateAsync(long facilityId, object ticketData) =>

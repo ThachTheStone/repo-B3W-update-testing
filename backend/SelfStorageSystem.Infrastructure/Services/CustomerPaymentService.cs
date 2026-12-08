@@ -1584,6 +1584,25 @@ public class CustomerPaymentService : ICustomerPaymentService
                     "Đã xác nhận thanh toán",
                     $"Đơn đặt kho {reservation.ReservationCode} đã được xác nhận.",
                     new { reservationId = reservation.Id, paymentId = payment.Id });
+
+                // #70: only the Facility Manager is told about a new check-in. The FM assigns one Staff,
+                // and that Staff is notified at assignment time.
+                await _realtimeNotifier.SendUnitStatusChangeAsync(reservation.FacilityId, new
+                {
+                    eventType = "reservation_confirmed",
+                    reservationId = reservation.Id,
+                    facilityId = reservation.FacilityId
+                });
+
+                var managerIds = await FacilityManagerRecipients.GetUserIdsAsync(_dbContext, reservation.FacilityId);
+                foreach (var managerId in managerIds)
+                {
+                    await _realtimeNotifier.SendNotificationToUserAsync(
+                        managerId,
+                        "Đơn nhận kho mới cần giao Staff",
+                        $"Đơn {reservation.ReservationCode} đã thanh toán. Hãy giao một Staff phụ trách nhận kho.",
+                        new { eventType = "reservation_confirmed", reservationId = reservation.Id });
+                }
             }
         }
 
