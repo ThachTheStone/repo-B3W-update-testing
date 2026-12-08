@@ -103,7 +103,6 @@ export default function CustomerQrPayment() {
     if (checking || !order?.paymentId) return;
     setChecking(true); setStatusError("");
     try {
-      if (import.meta.env.DEV && order.invoiceId) await paymentApi.simulateDevSePay(order.invoiceId);
       const result = await paymentApi.getPaymentStatus(order.paymentId);
       if (!acceptStatus(result)) setStatusError(lang === "en" ? "Waiting for payment confirmation." : "Đang chờ xác nhận thanh toán từ hệ thống.");
     } catch (err) { setStatusError(err.message || "Không xác nhận được thanh toán."); }
@@ -185,7 +184,6 @@ export default function CustomerQrPayment() {
             {rows.map(([k, v]) => <div key={k} className="flex items-center justify-between border-t border-[#edf2fc] pt-2"><span className="text-[#64748b]">{k}:</span><span className="font-bold text-[#0b1c30]">{tx(v)}</span></div>)}
           </div>
           <p className="mt-4 text-[12px] text-[#58657a]">{tx("Mở ứng dụng ngân hàng hoặc MoMo, quét mã QR và giữ nguyên nội dung chuyển khoản.")}</p>
-          {import.meta.env.DEV && <p className="mt-3 text-sm">{lang === "en" ? "Local test: this button simulates SePay confirmation; no bank transfer is made." : "Test local: nút bên dưới giả lập xác nhận SePay, không chuyển tiền ngân hàng."}</p>}
           {statusError && <p role="alert" className="mt-3 text-red-600">{statusError}</p>}
           <div className="mt-5 flex w-full gap-3">
             <button type="button" onClick={() => navigate("/customer/booking")} className={`${secondary} flex-1`}>{tx("Hủy thanh toán")}</button>
