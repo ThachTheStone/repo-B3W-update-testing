@@ -475,14 +475,10 @@ public partial class CustomerRentalService
 
         var unpaidInvoices = await _dbContext.Invoices
             .AsNoTracking()
-            .Where(i => i.AgreementId == agreementId &&
-                        (i.Status == InvoiceStatusConstants.Overdue ||
-                         i.Status == InvoiceStatusConstants.Open ||
-                         i.Status == InvoiceStatusConstants.PartiallyPaid) &&
-                        (i.BillingPeriod == null || !i.BillingPeriod.StartsWith(TransferConstants.BillingPeriodPrefix)))
+            .Where(MoveOutDebtSettlement.IsUnpaidRentInvoice(agreementId))
             .ToListAsync(cancellationToken);
 
-        var unpaidDebt = unpaidInvoices.Sum(i => Math.Max(0m, i.TotalAmount - i.PaidAmount));
+        var unpaidDebt = unpaidInvoices.Sum(MoveOutDebtSettlement.Outstanding);
 
         // BR-FIN-02 (design doc 06/12, Flow 3 move-out step 4): refund = deposit - unpaid rent - approved charges.
         // The preview must use the same formula as the move-out settlement (staff inspection), which does not

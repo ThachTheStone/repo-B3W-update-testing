@@ -7,6 +7,7 @@ using SelfStorageSystem.Application.Settings;
 using SelfStorageSystem.Contracts.Common;
 using SelfStorageSystem.Contracts.Staff;
 using SelfStorageSystem.Domain.Common;
+using SelfStorageSystem.Infrastructure.Common;
 using SelfStorageSystem.Domain.Constants;
 using SelfStorageSystem.Domain.Entities;
 using SelfStorageSystem.Domain.Errors;
@@ -646,6 +647,22 @@ public partial class FacilityStaffService : IFacilityStaffService
             .GroupBy(i => i.AgreementId!.Value)
             .ToDictionary(g => g.Key, g => g.ToList());
 
+        var agreementIds = moveOuts.Select(m => m.AgreementId)
+            .Concat(inspections.Where(i => i.AgreementId.HasValue).Select(i => i.AgreementId!.Value))
+            .Distinct()
+            .ToList();
+        var unpaidRentInvoices = agreementIds.Count == 0
+            ? new List<Invoice>()
+            : await _dbContext.Invoices
+                .AsNoTracking()
+                .Where(MoveOutDebtSettlement.IsUnpaidRentInvoiceOfAny(agreementIds))
+                .ToListAsync(cancellationToken);
+        var unpaidRentByAgreement = unpaidRentInvoices
+            .GroupBy(i => i.AgreementId!.Value)
+            .ToDictionary(g => g.Key, g => g.Sum(MoveOutDebtSettlement.Outstanding));
+        decimal UnpaidRentOf(long? agreementId) =>
+            agreementId.HasValue && unpaidRentByAgreement.TryGetValue(agreementId.Value, out var debt) ? debt : 0m;
+
         var result = new List<StaffAssignedInspectionDto>();
 
         foreach (var m in moveOuts)
@@ -690,6 +707,7 @@ public partial class FacilityStaffService : IFacilityStaffService
                 CustomerName = m.Agreement.Customer?.FullName ?? string.Empty,
                 CustomerPhone = m.Agreement.Customer?.User?.PhoneNumber ?? string.Empty,
                 DepositAmount = deposit,
+                UnpaidRentDebt = isInspected ? 0m : UnpaidRentOf(m.AgreementId),
                 Status = itemStatus,
                 InspectionType = insp?.InspectionType ?? InspectionTypeConstants.CheckOut,
                 OverallCondition = insp?.OverallCondition ?? (itemStatus == "completed" ? OverallConditionConstants.Good : OverallConditionConstants.Acceptable),
@@ -736,6 +754,7 @@ public partial class FacilityStaffService : IFacilityStaffService
                 CustomerName = insp.Agreement?.Customer?.FullName ?? string.Empty,
                 CustomerPhone = insp.Agreement?.Customer?.User?.PhoneNumber ?? string.Empty,
                 DepositAmount = deposit,
+                UnpaidRentDebt = itemStatus == "completed" ? 0m : UnpaidRentOf(insp.AgreementId),
                 Status = itemStatus,
                 InspectionType = insp.InspectionType,
                 OverallCondition = insp.OverallCondition,
@@ -1049,6 +1068,21 @@ public partial class FacilityStaffService : IFacilityStaffService
             resolvedPaymentId = depPayment.Id;
         }
 
+        // BR-FIN-02 (#72, decision 08/12): unpaid rent is taken from the deposit first, then damage.
+        // From here on "deposit" is the deposit left after the debt.
+        var depositBeforeDebt = deposit;
+        var unpaidRentInvoices = await _dbContext.Invoices
+            .Where(MoveOutDebtSettlement.IsUnpaidRentInvoice(agreement.Id))
+            .ToListAsync(cancellationToken);
+        var debtDeduction = MoveOutDebtSettlement.ApplyDepositToDebt(deposit, unpaidRentInvoices, now);
+        var debtNote = string.Empty;
+        if (debtDeduction > 0m)
+        {
+            deposit -= debtDeduction;
+            agreement.DepositBalance = deposit;
+            debtNote = $" Đã trừ nợ tiền thuê chưa trả {debtDeduction:N0} đ vào cọc {depositBeforeDebt:N0} đ.";
+        }
+
         // TH1: Không hư hại (DamageCost == 0) -> Hoàn 100% cọc còn lại (nếu hợp đồng chưa bị thanh lý)
         if (damage == 0m)
         {
@@ -1063,7 +1097,9 @@ public partial class FacilityStaffService : IFacilityStaffService
                     AgreementId = agreement.Id,
                     Amount = refundAmount,
                     Currency = "VND",
-                    Reason = $"Hoàn trả 100% tiền cọc cho hợp đồng #{agreement.AgreementNo}. Nghiệm thu hiện trạng tốt, không hư hại.",
+                    Reason = debtDeduction > 0m
+                        ? $"Hoàn phần cọc còn lại cho hợp đồng #{agreement.AgreementNo}. Nghiệm thu hiện trạng tốt, không hư hại.{debtNote}"
+                        : $"Hoàn trả 100% tiền cọc cho hợp đồng #{agreement.AgreementNo}. Nghiệm thu hiện trạng tốt, không hư hại.",
                     Provider = "pending_choice",
                     IdempotencyKey = $"REFUND-AGR-{agreement.Id}-{now.ToUnixTimeSeconds()}",
                     Status = "pending",
@@ -1099,7 +1135,7 @@ public partial class FacilityStaffService : IFacilityStaffService
                     AgreementId = agreement.Id,
                     Amount = refundAmount,
                     Currency = "VND",
-                    Reason = $"Khấu trừ chi phí thiệt hại hư hại {damage:N0} đ từ tiền cọc {deposit:N0} đ. Số tiền cọc còn lại hoàn cho khách: {refundAmount:N0} đ.",
+                    Reason = $"Khấu trừ chi phí thiệt hại hư hại {damage:N0} đ từ tiền cọc {deposit:N0} đ. Số tiền cọc còn lại hoàn cho khách: {refundAmount:N0} đ.{debtNote}",
                     Provider = "pending_choice",
                     IdempotencyKey = $"REFUND-AGR-{agreement.Id}-{now.ToUnixTimeSeconds()}",
                     Status = "pending",
@@ -1194,6 +1230,13 @@ public partial class FacilityStaffService : IFacilityStaffService
             }
         }
 
+        if (debtDeduction > 0m)
+        {
+            settlementSummary += debtNote;
+            if (damage == 0m && refundAmount > 0m)
+                settlementSummary = settlementSummary.Replace("hoàn trả 100% tiền cọc", "hoàn trả phần cọc còn lại");
+        }
+
         if (unit != null)
         {
             unit.PhysicalStatus = nextUnitStatus;
@@ -1245,6 +1288,7 @@ public partial class FacilityStaffService : IFacilityStaffService
         if (moveOut != null)
         {
             moveOut.DamageDeductionAmount = damage;
+            moveOut.OverdueDeductionAmount = debtDeduction;
             moveOut.NetRefundAmount = refundAmount;
             if (extraPenalty == 0 && refundAmount == 0)
             {
@@ -1296,7 +1340,7 @@ public partial class FacilityStaffService : IFacilityStaffService
             InspectionId = inspection.Id,
             AgreementId = agreement.Id,
             AgreementNo = agreement.AgreementNo,
-            OriginalDeposit = deposit,
+            OriginalDeposit = depositBeforeDebt,
             DamageCost = damage,
             RefundAmount = refundAmount,
             ExtraPenalty = extraPenalty,
