@@ -1,6 +1,7 @@
 import { test as base, expect } from "@playwright/test";
-import { API_URL } from "./env.js";
-import { TEST_PASSWORD } from "./accounts.js";
+import { API_URL, appUrl } from "./env.js";
+import { CUSTOMER, TEST_PASSWORD } from "./accounts.js";
+import { BookingPage } from "./booking.js";
 
 // Sign in through the public site's login dialog. The app then hands the session to app.localhost.
 export async function loginViaUi(page, email, password = TEST_PASSWORD) {
@@ -18,6 +19,18 @@ export async function apiLogin(request, email, password = TEST_PASSWORD) {
 }
 
 export const test = base.extend({
+  // Customer already signed in and on the app dashboard.
+  customerPage: async ({ page }, provide) => {
+    await loginViaUi(page, CUSTOMER.email);
+    await expect(page).toHaveURL(appUrl(CUSTOMER.dashboard));
+    await provide(page);
+  },
+
+  // Booking page object driven by the signed-in customer.
+  bookingPage: async ({ customerPage }, provide) => {
+    await provide(new BookingPage(customerPage));
+  },
+
   // Reservations created by a test are cancelled afterwards so the seeded units stay free
   // (the local seed has only 2 units per size per facility).
   createdReservations: async ({ request }, provide, testInfo) => {
