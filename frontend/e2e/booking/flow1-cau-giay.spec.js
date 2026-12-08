@@ -94,7 +94,6 @@ test.describe("Flow 1 ở cơ sở Cầu Giấy (HN-CG)", () => {
   });
 
   test("chọn 'Lấy hàng tận nhà' thì khách không bị kẹt ở bước chọn kích thước mà không có thông báo", async ({ bookingPage }) => {
-    test.fail(true, "Lỗi đã biết #91: mọi size bị khóa, không có thông báo. Bỏ dòng này khi #91 được sửa.");
     const page = bookingPage.page;
     await bookingPage.open();
     await page.getByRole("button", { name: /Lấy hàng tận nhà/ }).click();
