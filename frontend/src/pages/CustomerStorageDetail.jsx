@@ -469,7 +469,7 @@ export default function CustomerStorageDetail() {
               </span>
             </div>
 
-            <BookingGoods categories={goods.goodsCategories} description={goods.goodsDescription} onChange={patchGoods} />
+            <BookingGoods categories={goods.goodsCategories} description={goods.goodsDescription} storageMode={unit?.storageMode ?? (unit?.unitCode?.includes("-FRZ-") ? "frozen" : null)} onChange={patchGoods} />
             {/* Agreement Checkboxes */}
             <div className="space-y-2 border-t border-slate-100 pt-3 text-xs text-slate-600 dark:border-zinc-800 dark:text-zinc-400">
               <label className="flex items-start gap-2 cursor-pointer">

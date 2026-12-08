@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Package, Search, ChevronDown, X } from "lucide-react";
 import { useCustomerText } from "../hooks/useCustomerText";
-import { GOODS_CATEGORIES, filterGoodsCategories, getGoodsError } from "../domain/usecases/bookingGoods";
+import { GOODS_CATEGORIES, filterGoodsCategories, getGoodsError, isCategoryAllowedForStorage } from "../domain/usecases/bookingGoods";
 import "../styles/booking-goods.css";
 
 export function GoodsSummary({ categories = [], description, onEdit, embedded = false }) {
@@ -18,7 +18,7 @@ export function GoodsSummary({ categories = [], description, onEdit, embedded = 
   </section>;
 }
 
-export default function BookingGoods({ categories = [], description = "", onChange }) {
+export default function BookingGoods({ categories = [], description = "", storageMode, onChange }) {
   const { lang } = useCustomerText();
   const en = lang === "en";
   const [query, setQuery] = useState("");
@@ -51,8 +51,12 @@ export default function BookingGoods({ categories = [], description = "", onChan
     };
   }, [open]);
   const visible = filterGoodsCategories(query);
-  const error = getGoodsError(categories, description, lang);
+  const error = getGoodsError(categories, description, lang, storageMode);
   const toggle = (id) => {
+    const target = GOODS_CATEGORIES.find(c => c.id === id);
+    if (!categories.includes(id) && storageMode !== undefined && !isCategoryAllowedForStorage(target, storageMode)) {
+      return;
+    }
     const next = categories.includes(id) ? categories.filter(c => c !== id) : [...categories, id];
     onChange({ goodsCategories: next, goodsDescription: next.includes("other") ? description : "" });
   };
@@ -70,9 +74,16 @@ export default function BookingGoods({ categories = [], description = "", onChan
           <input autoFocus type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder={en ? "Search goods…" : "Tìm loại hàng…"} /></label>
         <fieldset aria-describedby={`${popupId}-help ${popupId}-validation`} className="goods-options">
           <legend className="sr-only">{en ? "Goods categories (required)" : "Loại hàng (bắt buộc)"}</legend>
-          {visible.map(c => <label key={c.id} className={categories.includes(c.id) ? "is-selected" : ""}>
-            <input type="checkbox" name="goodsCategory" value={c.id} checked={categories.includes(c.id)} onChange={() => toggle(c.id)} />
-            <span>{c[en ? "en" : "vi"]}</span></label>)}
+          {visible.map(c => {
+            const allowed = storageMode === undefined || isCategoryAllowedForStorage(c, storageMode);
+            const selected = categories.includes(c.id);
+            const disabled = !allowed && !selected;
+            return <label key={c.id} className={[selected ? "is-selected" : "", disabled ? "opacity-55 cursor-not-allowed" : ""].filter(Boolean).join(" ")}>
+              <input type="checkbox" name="goodsCategory" value={c.id} checked={selected} disabled={disabled} onChange={() => toggle(c.id)} />
+              <span>{c[en ? "en" : "vi"]}</span>
+              {!allowed && <small className="ml-auto text-[11px] font-semibold text-sky-700 dark:text-sky-300">{en ? "Frozen unit only" : "Chỉ kho đông lạnh"}</small>}
+            </label>;
+          })}
           {!visible.length && <p role="status">{en ? "No matching category." : "Không tìm thấy loại hàng."}</p>}
         </fieldset>
         <button type="button" className="goods-done" onClick={() => { setOpen(false); setQuery(""); trigger.current?.focus(); }}>{en ? "Done" : "Xong"}</button>

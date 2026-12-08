@@ -87,6 +87,8 @@ public class CustomerReservationService : ICustomerReservationService
             .FirstOrDefaultAsync(u => u.Id == request.UnitTypeId && u.IsActive && u.IsBookable, cancellationToken)
             ?? throw AppException.FromError(ReservationErrors.UnitTypeNotFound);
 
+        BookingGoodsRules.ValidateStorageMode(goodsCategories, unitType.StorageMode);
+
         var facilityRate = await _dbContext.FacilityRates
             .AsNoTracking()
             .Where(fr => fr.FacilityId == request.FacilityId && fr.UnitTypeId == request.UnitTypeId

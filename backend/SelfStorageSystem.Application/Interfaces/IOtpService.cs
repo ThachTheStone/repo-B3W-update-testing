@@ -3,6 +3,7 @@ namespace SelfStorageSystem.Application.Interfaces;
 public interface IOtpService
 {
     string GenerateAndStoreOtp(string email);
+    string? PeekOtp(string email) => null;
     bool VerifyOtp(string email, string otpCode);
     void InvalidateOtp(string email);
 

@@ -235,11 +235,8 @@ public partial class FacilityManagerService : IFacilityManagerService
 
 
         if (toDate.HasValue)
-
         {
-
-            query = query.Where(sa => sa.Shift.EndsAt <= toDate.Value);
-
+            query = query.Where(sa => sa.Shift.StartsAt <= toDate.Value);
         }
 
 
@@ -481,6 +478,19 @@ public partial class FacilityManagerService : IFacilityManagerService
         _dbContext.ShiftAssignments.Add(assignment);
 
         await _dbContext.SaveChangesAsync(cancellationToken);
+
+        if (_realtimeNotifier != null)
+        {
+            await _realtimeNotifier.SendTaskAssignmentAsync(assignment.EmployeeId, new
+            {
+                shiftId = assignment.ShiftId,
+                shiftName = shift.ShiftName,
+                startsAt = shift.StartsAt,
+                endsAt = shift.EndsAt,
+                dutyRole = assignment.DutyRole,
+                title = $"Bạn được giao ca {shift.ShiftName} ({shift.StartsAt:dd/MM HH:mm})"
+            });
+        }
 
 
 

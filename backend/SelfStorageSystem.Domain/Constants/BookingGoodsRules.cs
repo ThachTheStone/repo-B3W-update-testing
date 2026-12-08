@@ -29,7 +29,27 @@ public static class BookingGoodsRules
                 : folded.Contains(" " + NormalizeSearch(keyword) + " ", StringComparison.Ordinal));
     }
 
-    public static string[] Validate(IReadOnlyCollection<string>? categories, string? description)
+    public static string[] Validate(IReadOnlyCollection<string>? categories, string? description, string? storageMode)
+    {
+        var validated = ValidateBasics(categories, description);
+        ValidateStorageMode(validated, storageMode);
+        return validated;
+    }
+
+    public static string[] Validate(IReadOnlyCollection<string>? categories, string? description) =>
+        ValidateBasics(categories, description);
+
+    public static void ValidateStorageMode(IReadOnlyCollection<string>? categories, string? storageMode)
+    {
+        if (categories != null
+            && categories.Any(c => StoredItemCategoryConstants.ColdOnly.Contains(c))
+            && !string.Equals(storageMode?.Trim(), "frozen", StringComparison.OrdinalIgnoreCase))
+        {
+            Fail("RequiresFrozenStorage", "Thực phẩm chỉ gửi được ở kho đông lạnh. Vui lòng chọn kho đông lạnh / Food can only be stored in a frozen unit.");
+        }
+    }
+
+    private static string[] ValidateBasics(IReadOnlyCollection<string>? categories, string? description)
     {
         if (categories == null || categories.Count == 0)
             Fail("Required", "Vui lòng chọn ít nhất một loại hàng / Select at least one goods category.");
