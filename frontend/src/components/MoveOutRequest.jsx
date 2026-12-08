@@ -91,7 +91,6 @@ export default function MoveOutRequest({ agreementId }) {
   const refundStatus = String(moveOut?.refundStatus || "").toLowerCase();
   const payoutCompleted = moveOut && REFUND_DONE.has(refundStatus) ? moveOut : null;
   const bankSubmitted = Boolean(moveOut);
-  const moveOutQrToken = moveOut?.moveOutQrToken || "";
 
   async function submit(event) {
     event.preventDefault();
@@ -229,11 +228,6 @@ export default function MoveOutRequest({ agreementId }) {
               <span className="material-symbols-outlined text-[14px]">schedule</span>
               {translateStatus(refundStatus || moveOut?.status || "requested")}
             </span>
-            {moveOutQrToken && (
-              <span className="font-mono text-[10px] text-slate-600 bg-white px-2 py-0.5 rounded border border-blue-200 truncate max-w-[180px]" title={moveOutQrToken}>
-                QR: {moveOutQrToken.slice(0, 18)}...
-              </span>
-            )}
           </div>
         </div>
       ) : (

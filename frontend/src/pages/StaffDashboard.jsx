@@ -660,7 +660,7 @@ export default function StaffDashboard({ initialTab = "checkin" }) {
                   {t("staff.checkin_handover", "Check-in & Bàn giao")}
                 </p>
                 <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-blue-50 text-zinc-900 dark:text-zinc-100 border border-blue-200 group-hover:bg-zinc-900 text-white group-hover:text-white transition-colors">
-                  {t("common.scan_qr", "Quét QR")}
+                  {t("staff_lookup.search_action", "Tra cứu")}
                 </span>
               </div>
               <div className="flex items-baseline gap-1.5 mt-0.5">
