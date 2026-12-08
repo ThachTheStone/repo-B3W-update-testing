@@ -96,11 +96,12 @@ test.describe("Flow 1 ở cơ sở Cầu Giấy (HN-CG)", () => {
   test("chọn 'Lấy hàng tận nhà' thì khách không bị kẹt ở bước chọn kích thước mà không có thông báo", async ({ bookingPage }) => {
     const page = bookingPage.page;
     await bookingPage.open();
-    await page.getByRole("button", { name: /Lấy hàng tận nhà/ }).click();
-    // Either the pickup card is blocked with an explanation, or the customer can carry on.
-    const explained = page.getByText(/chưa (được )?hỗ trợ|sắp có/i);
-    if (await bookingPage.next.isEnabled()) await bookingPage.next.click();
-    const anySizeEnabled = page.getByRole("button", { name: /ô còn trống/ });
-    await expect(explained.or(anySizeEnabled).first()).toBeVisible({ timeout: 5_000 });
+    // #91: the pickup card is locked at step 1 and says why, so the customer never reaches a dead step 2.
+    const pickup = page.getByRole("button", { name: /Lấy hàng tận nhà/ });
+    await expect(pickup).toBeDisabled();
+    await expect(pickup).toHaveAccessibleDescription(/chưa hỗ trợ đặt online/i);
+    await pickup.click({ force: true }); // aria-disabled: Playwright would otherwise wait for it to be enabled
+    await expect(pickup).toHaveAttribute("aria-pressed", "false");
+    await expect(bookingPage.next).toBeDisabled();
   });
 });
