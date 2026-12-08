@@ -211,7 +211,7 @@ export default function StaffMoveOutTab({ facilityId = "1" }) {
       {!loading && !error && items.length === 0 && (
         <div className="mt-4 rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-8 text-center">
           <p className="text-xs text-slate-400">
-            Không có yêu cầu trả kho nào cần xử lý.
+            Chưa có yêu cầu trả kho nào được Quản lý cơ sở giao cho bạn.
           </p>
         </div>
       )}
