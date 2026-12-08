@@ -216,6 +216,33 @@ public class MoveOutDebtSettlementTests
 
         var after = Assert.Single(await service.GetAssignedInspectionsAsync(3, 1));
         Assert.Equal("completed", after.Status);
-        Assert.Equal(0m, after.UnpaidRentDebt);
+        Assert.Equal(200_000m, after.DepositAmount);
+        Assert.Equal(100_000m, after.UnpaidRentDebt);
+        Assert.Equal(100_000m, after.RefundAmount);
+        Assert.False(after.HasDamage);
+    }
+
+    [Theory]
+    // #77: the card after settlement shows the settled amounts, not a recomputation
+    // from the already reduced deposit balance.
+    // deposit, unpaid rent, damage -> refund, penalty
+    [InlineData(100_000, 0, 30_000, 70_000, 0)]
+    [InlineData(200_000, 100_000, 30_000, 70_000, 0)]
+    [InlineData(100_000, 80_000, 50_000, 0, 30_000)]
+    public async Task GetAssignedInspections_AfterSettlement_ShowsSettledResult(
+        int deposit, int unpaidRent, int damage, int expectedRefund, int expectedPenalty)
+    {
+        await using var db = CreateDb();
+        await SeedAgreementAsync(db, deposit, unpaidRent);
+        await SubmitAsync(db, damage);
+
+        var card = Assert.Single(await new FacilityStaffService(db).GetAssignedInspectionsAsync(3, 1));
+
+        Assert.Equal("completed", card.Status);
+        Assert.Equal(deposit, card.DepositAmount);
+        Assert.Equal(unpaidRent, card.UnpaidRentDebt);
+        Assert.True(card.HasDamage);
+        Assert.Equal(expectedRefund, card.RefundAmount);
+        Assert.Equal(expectedPenalty, card.PenaltyAmount);
     }
 }
