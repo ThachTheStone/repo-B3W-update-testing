@@ -6,6 +6,7 @@ import { useManagerFacility } from "../context/ManagerFacilityContext";
 import { FacilityBarActions } from "../components/FacilitySwitcher";
 import { GoodsSummary } from "../components/BookingGoods";
 import { formatVnd } from "../lib/utils";
+import { getStaffOptionId, toStaffUserId } from "../domain/usecases/staffAssignment";
 
 export default function ManagerDashboard() {
   const { t, lang } = useLanguage();
@@ -64,12 +65,18 @@ export default function ManagerDashboard() {
 
   async function handleAssignStaff(reservationId) {
     const selectedStaffId = staffDrafts[reservationId];
-    setBusyReservationId(reservationId);
+    const staffUserId = toStaffUserId(selectedStaffId);
     setCheckInError("");
     setCheckInNotice("");
+    if (!staffUserId.ok) {
+      // Never send null for an invalid selection: the API would treat it as "remove the assignment".
+      setCheckInError("Không xác định được nhân viên đã chọn. Vui lòng tải lại trang rồi chọn lại nhân viên.");
+      return;
+    }
+    setBusyReservationId(reservationId);
     try {
       const res = await managerService.assignCheckInStaff(reservationId, {
-        staffUserId: selectedStaffId ? Number(selectedStaffId) : null,
+        staffUserId: staffUserId.value,
       });
       setCheckInNotice(
         res?.assignedStaffName
@@ -414,7 +421,7 @@ export default function ManagerDashboard() {
                           >
                             <option value="">-- Chưa giao nhân viên --</option>
                             {staffList.map((st) => (
-                              <option key={st.userId || st.id} value={String(st.userId || st.id)}>
+                              <option key={getStaffOptionId(st)} value={getStaffOptionId(st)}>
                                 {st.fullName || st.name} ({st.email})
                               </option>
                             ))}
