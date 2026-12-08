@@ -50,6 +50,7 @@ export default function CustomerStoragePass() {
     handleDeleteStoredItem,
     credentials,
     credentialsLoading,
+    rentalsLoading,
   } = useAccessControl();
 
   const [navigatingBack, setNavigatingBack] = useState(false);
@@ -83,7 +84,9 @@ export default function CustomerStoragePass() {
   }, [urlAgreementId, activeRentals, selectedRentalId, setSelectedRentalId]);
 
   const hasLiveRentals = Boolean(activeRentals && activeRentals.length > 0);
-  const activeUnitCode = (hasLiveRentals && currentUnitCode) ? currentUnitCode : selectedRental?.unitCode || "HN-101";
+  const activeUnitCode = (hasLiveRentals && currentUnitCode) ? currentUnitCode : selectedRental?.unitCode || "";
+  // #87: no fake unit when the customer has no unit to access (all rentals ended or in checkout).
+  const noRental = !rentalsLoading && !selectedRental;
   const isSuspended = credentials?.suspended || credentials?.status === "suspended";
 
   // D13/D16 (#52, #75): no QR at all. Access is by PIN only, and only after handover.
@@ -173,6 +176,24 @@ export default function CustomerStoragePass() {
           </button>
         </div>
 
+        {noRental ? (
+          <div role="status" className="rounded-2xl border border-[#dfe7f5] bg-white p-8 text-center shadow-xs">
+            <span className="material-symbols-outlined text-[48px] text-zinc-300">door_front</span>
+            <h1 className="mt-2 text-xl font-extrabold text-[#0b1c30]">
+              {isVi ? "Bạn chưa có ô kho đang thuê" : "You have no unit in use"}
+            </h1>
+            <p className="mt-1 text-sm text-[#58657a]">
+              {isVi ? "Thẻ mở kho chỉ có khi bạn đang thuê một ô kho đã bàn giao." : "A storage pass is available only for a rented unit after handover."}
+            </p>
+            <button
+              type="button"
+              onClick={() => navigate("/customer/booking")}
+              className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-zinc-900 px-4 py-2 text-sm font-bold text-white hover:bg-zinc-800 transition"
+            >
+              {isVi ? "Đặt kho" : "Book a unit"}
+            </button>
+          </div>
+        ) : (<>
         <div className="rounded-2xl border border-[#dfe7f5] bg-white p-5 shadow-xs sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
@@ -346,7 +367,7 @@ export default function CustomerStoragePass() {
                 <div className="flex items-center justify-between py-3">
                   <span className="text-[#58657a]">{t("common.agreement", "Agreement")}</span>
                   <span className="font-mono font-bold text-[#0b1c30]">
-                    {selectedRental?.agreementNo || "AGR-HN-1006"}
+                    {selectedRental?.agreementNo || "—"}
                   </span>
                 </div>
                 <div className="flex items-center justify-between py-3">
@@ -441,6 +462,7 @@ export default function CustomerStoragePass() {
             </div>
           </div>
         ) : null}
+        </>)}
       </motion.main>
 
       <Footer />
