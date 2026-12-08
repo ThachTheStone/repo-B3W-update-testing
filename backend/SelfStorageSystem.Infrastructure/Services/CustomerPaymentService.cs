@@ -627,6 +627,12 @@ public class CustomerPaymentService : ICustomerPaymentService
     private CheckoutResponse BuildCheckoutResponse(long paymentId, long reservationId, long invoiceId, string invoiceNo, decimal amount, int expiresInSeconds, string transferContent)
     {
         var qrUrl = VietQrUrlBuilder.Build(_vietQrConfig, amount, transferContent);
+        if (string.IsNullOrWhiteSpace(qrUrl))
+        {
+            _logger.LogWarning(
+                "PaymentSettings:VietQr:AccountNo is not configured; returning checkout without QrImageUrl for invoice {InvoiceId}.",
+                invoiceId);
+        }
         return new CheckoutResponse
         {
             PaymentId = paymentId,

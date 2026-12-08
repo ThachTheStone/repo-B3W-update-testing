@@ -5,6 +5,9 @@ import {
   buildSePayQrUrl,
   buildVietQrFallbackUrl,
   durationToMonths,
+  isConfirmedPaidStatus,
+  isUsableQrImageUrl,
+  resolveOrderQrCandidates,
   toLocalIsoDate,
   todayInTimeZone,
 } from "../../constants/sepayConfig.js";
@@ -103,4 +106,59 @@ test("#78: todayInTimeZone uses the facility date, not the browser date", () => 
   assert.equal(toLocalIsoDate(todayInTimeZone("Not/AZone", now)), "2026-12-08");
   const d = todayInTimeZone("Asia/Ho_Chi_Minh", now);
   assert.equal(d.getHours(), 0);
+});
+
+test("#66: live booking never falls back to personal account when checkout lacks bank details", () => {
+  const order = buildBookingQrOrder({
+    draft: { service: "dropoff", duration: "1 tháng", date: new Date(2026, 11, 8) },
+    facility: { id: 1, name: "Cau Giay" },
+    selectedSize: { id: "s", name: "Kho S" },
+    reservation: { reservationId: 10, reservationCode: "RSV-20261208-01002" },
+    checkout: {
+      paymentId: 20,
+      invoiceId: 2,
+      amount: 250000,
+      vietQr: {
+        bankCode: "",
+        accountNo: "",
+        accountName: "",
+        transferContent: "DH2",
+        qrImageUrl: "https://vietqr.app/img?bank=MBBank&acc=&template=qronly&amount=250000&des=DH2",
+      },
+    },
+  });
+
+  assert.equal(order.isLiveOrder, true);
+  assert.equal(order.accountNo, "");
+  assert.equal(order.accountName, "");
+  assert.equal(order.transferContent, "DH2");
+  assert.equal(isUsableQrImageUrl(order.qrImageUrl), false);
+  assert.deepEqual(resolveOrderQrCandidates(order), []);
+});
+
+test("#66: resolveOrderQrCandidates builds SePay primary + VietQR fallback using transferContent", () => {
+  const candidates = resolveOrderQrCandidates({
+    code: "RSV-20261208-01002",
+    transferContent: "DH2",
+    amount: 250000,
+    bankCode: "MBBank",
+    accountNo: "0000000000",
+    accountName: "SELF STORAGE DEMO",
+    qrImageUrl: "https://vietqr.app/img?bank=MBBank&acc=0000000000&template=qronly&showinfo=false&holder=SELF%20STORAGE%20DEMO&amount=250000&des=DH2",
+  });
+
+  assert.equal(candidates.length, 2);
+  assert.ok(candidates[0].startsWith("https://qr.sepay.vn/img?"));
+  assert.equal(new URL(candidates[0]).searchParams.get("des"), "DH2");
+  assert.equal(new URL(candidates[0]).searchParams.get("acc"), "0000000000");
+  assert.ok(candidates[1].startsWith("https://vietqr.app/img?"));
+  assert.equal(new URL(candidates[1]).searchParams.get("des"), "DH2");
+});
+
+test("#66: isConfirmedPaidStatus blocks pending, partial, reconciliation, and expired states", () => {
+  assert.equal(isConfirmedPaidStatus({ paymentStatus: "pending", invoiceStatus: "open", reservationStatus: "pending" }), false);
+  assert.equal(isConfirmedPaidStatus({ paymentStatus: "succeeded", invoiceStatus: "partially_paid", reservationStatus: "pending" }), false);
+  assert.equal(isConfirmedPaidStatus({ paymentStatus: "succeeded", invoiceStatus: "voided", reservationStatus: "expired", requiresReconciliation: true }), false);
+  assert.equal(isConfirmedPaidStatus({ paymentStatus: "succeeded", invoiceStatus: "paid", reservationStatus: "confirmed", requiresReconciliation: true }), false);
+  assert.equal(isConfirmedPaidStatus({ paymentStatus: "succeeded", invoiceStatus: "paid", reservationStatus: "confirmed", requiresReconciliation: false }), true);
 });

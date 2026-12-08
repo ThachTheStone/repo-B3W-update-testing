@@ -1705,8 +1705,9 @@ public partial class CustomerRentalService : ICustomerRentalService
             ? SePayConstants.DefaultInvoicePrefix : _paymentSettings.SePay.InvoicePrefix.Trim();
         var content = invoice == null ? null : $"{prefix}{invoice.Id}";
         var cfg = _paymentSettings.VietQr;
-        var qr = transfer.Status == TransferRequestStatusConstants.PendingPayment && amountDue > 0 && holdUntil > DateTimeOffset.UtcNow
+        var builtQr = transfer.Status == TransferRequestStatusConstants.PendingPayment && amountDue > 0 && holdUntil > DateTimeOffset.UtcNow
             ? VietQrUrlBuilder.Build(cfg, amountDue, content!) : null;
+        var qr = string.IsNullOrWhiteSpace(builtQr) ? null : builtQr;
         return new UnitTransferRequestDto(
             Id: transfer.Id, AgreementId: transfer.AgreementId,
             FromUnitId: transfer.FromUnitId, FromUnitCode: transfer.FromUnit?.UnitCode,
@@ -2036,7 +2037,8 @@ public partial class CustomerRentalService : ICustomerRentalService
                 invoiceId = invoice.Id;
                 paymentContent = $"{_paymentSettings.SePay.InvoicePrefix}{invoice.Id}";
                 var cfg = _paymentSettings.VietQr;
-                paymentQrUrl = VietQrUrlBuilder.Build(cfg, total, paymentContent);
+                var builtQr = VietQrUrlBuilder.Build(cfg, total, paymentContent);
+                paymentQrUrl = string.IsNullOrWhiteSpace(builtQr) ? null : builtQr;
             }
 
             if (transaction != null)

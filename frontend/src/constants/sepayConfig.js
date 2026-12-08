@@ -107,6 +107,10 @@ export function buildBookingQrOrder({
     ? new Date(reservation.holdUntil).getTime()
     : now + (checkout?.expiresInSeconds || 15 * 60) * 1000;
 
+  const cleanAccountNo = String(vietQr?.accountNo || "").trim();
+  const cleanBankCode = String(vietQr?.bankCode || "").trim();
+  const cleanAccountName = String(vietQr?.accountName || "").trim();
+
   return {
     isLiveOrder,
     reservationId: reservation?.reservationId || null,
@@ -116,11 +120,15 @@ export function buildBookingQrOrder({
     code: orderCode,
     transferContent,
     amount: payableAmount,
-    bankCode: vietQr?.bankCode || SEPAY_CONFIG.bankCode,
-    bankName: vietQr?.bankCode && vietQr.bankCode !== "Techcombank" ? vietQr.bankCode : SEPAY_CONFIG.bankDisplayName,
-    accountNo: vietQr?.accountNo || SEPAY_CONFIG.accountNo,
-    accountName: vietQr?.accountName || SEPAY_CONFIG.accountName,
-    qrImageUrl: vietQr?.qrImageUrl || "",
+    bankCode: isLiveOrder ? cleanBankCode : cleanBankCode || SEPAY_CONFIG.bankCode,
+    bankName: isLiveOrder
+      ? cleanBankCode
+      : cleanBankCode && cleanBankCode !== "Techcombank"
+        ? cleanBankCode
+        : SEPAY_CONFIG.bankDisplayName,
+    accountNo: isLiveOrder ? cleanAccountNo : cleanAccountNo || SEPAY_CONFIG.accountNo,
+    accountName: isLiveOrder ? cleanAccountName : cleanAccountName || SEPAY_CONFIG.accountName,
+    qrImageUrl: String(vietQr?.qrImageUrl || "").trim(),
     createdAt: now,
     expiresAt,
     facility: isPickup ? "Lấy hàng tận nhà" : reservation?.facilityName || facility?.name || "",
@@ -164,4 +172,56 @@ export function buildBookingQrOrder({
         }
       : null,
   };
+}
+
+export function isUsableQrImageUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== "string") return false;
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return false;
+    if (parsed.searchParams.has("acc") && !parsed.searchParams.get("acc")?.trim()) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function resolveOrderQrCandidates(order) {
+  if (!order) return [];
+  const memo = String(order.transferContent || order.code || "").trim();
+  const bankCode = String(order.bankCode || "").trim();
+  const accountNo = String(order.accountNo || "").trim();
+  const accountName = String(order.accountName || "").trim();
+  const amount = Number(order.amount) || 0;
+  const candidates = [];
+  const pushUnique = (url) => {
+    if (url && !candidates.includes(url)) candidates.push(url);
+  };
+
+  if (bankCode && accountNo) {
+    pushUnique(buildSePayQrUrl({ amount, description: memo, bankCode, accountNo }));
+    const fallbackUrl = buildVietQrFallbackUrl({ amount, description: memo, bankCode, accountNo, accountName });
+    if (isUsableQrImageUrl(order.qrImageUrl) && !order.qrImageUrl.startsWith(SEPAY_CONFIG.fallbackBaseUrl)) {
+      pushUnique(order.qrImageUrl.trim());
+    }
+    pushUnique(fallbackUrl);
+  } else if (isUsableQrImageUrl(order.qrImageUrl)) {
+    pushUnique(order.qrImageUrl.trim());
+  }
+
+  return candidates;
+}
+
+export function isConfirmedPaidStatus(result) {
+  if (!result || result.requiresReconciliation) return false;
+  const paymentStatus = String(result.paymentStatus || result.status || "").trim().toLowerCase();
+  if (!["succeeded", "paid"].includes(paymentStatus)) return false;
+
+  const invoiceStatus = String(result.invoiceStatus || "").trim().toLowerCase();
+  if (invoiceStatus && invoiceStatus !== "paid") return false;
+
+  const reservationStatus = String(result.reservationStatus || "").trim().toLowerCase();
+  if (reservationStatus && !["confirmed", "converted"].includes(reservationStatus)) return false;
+
+  return true;
 }

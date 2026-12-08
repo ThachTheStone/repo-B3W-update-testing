@@ -154,6 +154,21 @@ public class CustomerReservationAndPaymentTests
     }
 
     [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("__SET_ACCOUNT_NO__")]
+    [InlineData("CHANGE_ME")]
+    public void VietQrUrlBuilder_EmptyOrPlaceholderAccountNo_ReturnsEmptyUrl(string accountNo)
+    {
+        var url = SelfStorageSystem.Infrastructure.Common.VietQrUrlBuilder.Build(
+            new VietQrConfig { BaseUrl = "https://vietqr.app/img", BankCode = "MBBank", AccountNo = accountNo, AccountName = "DEMO" },
+            250000m,
+            "DH2");
+
+        Assert.Equal(string.Empty, url);
+    }
+
+    [Theory]
     [InlineData("Transfer DH108 Customer payment", "DH", 108)]
     [InlineData("SEPAY DH999 rental payment", "DH", 999)]
     [InlineData("DH12345", "DH", 12345)]

@@ -1,13 +1,16 @@
 import { useSignalR } from "../context/SignalRContext";
 import { subscribePaymentRefresh } from "../domain/usecases/paymentRealtime.js";
 import { useCustomerText } from "../hooks/useCustomerText";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import QRCode from "qrcode";
 import Header from "../components/Header";
 import paymentApi from "../services/api/paymentApi";
-import { SEPAY_ORDER_STORAGE_KEY } from "../constants/sepayConfig";
+import {
+  SEPAY_ORDER_STORAGE_KEY,
+  isConfirmedPaidStatus,
+  resolveOrderQrCandidates,
+} from "../constants/sepayConfig";
 
 // QR payment page opened from the tx("Thuê ô kho") flow when the customer picks
 // tx("Thanh toán QR, MoMo Banking"). The booking summary arrives in router state.
@@ -80,17 +83,43 @@ export default function CustomerQrPayment() {
     if (state?.order?.isLiveOrder) return state.order;
     try { return JSON.parse(sessionStorage.getItem(SEPAY_ORDER_STORAGE_KEY) || "null"); } catch { return null; }
   });
-  const [qrSrc, setQrSrc] = useState("");
+  const qrCandidates = useMemo(() => resolveOrderQrCandidates(order), [order]);
+  const [qrIndex, setQrIndex] = useState(0);
+  const [qrFailed, setQrFailed] = useState(false);
+  const qrSrc = !qrFailed && qrIndex < qrCandidates.length ? qrCandidates[qrIndex] : "";
+  const transferMemo = order?.transferContent || order?.code || "";
+
   const [left, setLeft] = useState(() => order?.expiresAt ? Math.max(0, Math.floor((order.expiresAt - Date.now()) / 1000)) : HOLD_SECONDS);
   const [copied, setCopied] = useState(false);
   const [paid, setPaid] = useState(false);
   const [checking, setChecking] = useState(false);
+  const [simulating, setSimulating] = useState(false);
   const [statusError, setStatusError] = useState("");
   const acceptStatus = (result) => {
-    const status = String(result?.paymentStatus || result?.status || "").toLowerCase();
-    if (["succeeded", "paid"].includes(status)) { setPaid(true); return true; }
+    if (isConfirmedPaidStatus(result)) {
+      setPaid(true);
+      setStatusError("");
+      return true;
+    }
     return false;
   };
+  const describePendingStatus = (result) => {
+    if (result?.requiresReconciliation) {
+      return lang === "en"
+        ? "Payment received and queued for manual reconciliation by the facility manager."
+        : "Thanh toán đã ghi nhận và đang chờ Quản lý cơ sở đối chiếu thủ công.";
+    }
+    const invStatus = String(result?.invoiceStatus || "").toLowerCase();
+    if (invStatus === "partially_paid") {
+      return lang === "en"
+        ? "Partial payment received. Please transfer the remaining balance."
+        : "Hệ thống mới nhận thanh toán một phần. Vui lòng chuyển đủ số tiền còn lại.";
+    }
+    return lang === "en"
+      ? "Waiting for payment confirmation."
+      : "Đang chờ xác nhận thanh toán từ hệ thống.";
+  };
+
   useEffect(() => {
     if (!order?.paymentId || paid) return;
     let active = true;
@@ -99,27 +128,40 @@ export default function CustomerQrPayment() {
     check(); const timer = setInterval(check, 5000);
     return () => { active = false; unsubscribe(); clearInterval(timer); };
   }, [order, paid, subscribe]);
-  const confirmPayment = async () => {
-    if (checking || !order?.paymentId) return;
+
+  const checkPaymentStatus = async () => {
+    if (checking || simulating || !order?.paymentId) return;
     setChecking(true); setStatusError("");
     try {
-      if (import.meta.env.DEV && order.invoiceId) await paymentApi.simulateDevSePay(order.invoiceId);
       const result = await paymentApi.getPaymentStatus(order.paymentId);
-      if (!acceptStatus(result)) setStatusError(lang === "en" ? "Waiting for payment confirmation." : "Đang chờ xác nhận thanh toán từ hệ thống.");
-    } catch (err) { setStatusError(err.message || "Không xác nhận được thanh toán."); }
+      if (!acceptStatus(result)) setStatusError(describePendingStatus(result));
+    } catch (err) { setStatusError(err.message || "Không kiểm tra được trạng thái thanh toán."); }
     finally { setChecking(false); }
   };
 
-  useEffect(() => {
-    if (!order) return undefined;
-    let active = true;
-    if (order.qrImageUrl) { setQrSrc(order.qrImageUrl); return undefined; }
-    const payload = order.transferContent || order.code;
-    QRCode.toDataURL(payload, { width: 270, margin: 1, errorCorrectionLevel: "M" })
-      .then((url) => { if (active) setQrSrc(url); })
-      .catch(() => { if (active) setQrSrc(""); });
-    return () => { active = false; };
-  }, [order]);
+  const simulateDevPayment = async () => {
+    if (!import.meta.env.DEV || checking || simulating || !order?.paymentId || !order?.invoiceId) return;
+    setSimulating(true); setStatusError("");
+    try {
+      await paymentApi.simulateDevSePay(order.invoiceId);
+      const result = await paymentApi.getPaymentStatus(order.paymentId);
+      if (!acceptStatus(result)) setStatusError(describePendingStatus(result));
+    } catch (err) { setStatusError(err.message || "Không thể giả lập thanh toán SePay."); }
+    finally { setSimulating(false); }
+  };
+
+  const handleQrError = () => {
+    if (qrIndex + 1 < qrCandidates.length) {
+      setQrIndex((idx) => idx + 1);
+    } else {
+      setQrFailed(true);
+    }
+  };
+
+  const retryQrImage = () => {
+    setQrIndex(0);
+    setQrFailed(false);
+  };
 
   useEffect(() => {
     if (!order || paid || left <= 0) return undefined;
@@ -128,8 +170,9 @@ export default function CustomerQrPayment() {
   }, [order, paid, left]);
 
   const copyCode = async () => {
-    try { await navigator.clipboard.writeText(order.code); setCopied(true); setTimeout(() => setCopied(false), 1500); }
-    catch { /* clipboard blocked: the code stays visible to copy by hand */ }
+    if (!transferMemo) return;
+    try { await navigator.clipboard.writeText(transferMemo); setCopied(true); setTimeout(() => setCopied(false), 1500); }
+    catch { /* clipboard blocked: the memo stays visible to copy by hand */ }
   };
 
   const card = "mx-auto mt-5 max-w-[490px] rounded-[24px] border border-[#dfe7f5] bg-white p-6 text-center shadow-[0_12px_32px_rgba(15,23,42,0.06)]";
@@ -154,7 +197,13 @@ export default function CustomerQrPayment() {
     const mm = String(Math.floor(left / 60)).padStart(2, "0");
     const ss = String(left % 60).padStart(2, "0");
     const rows = [
-      [tx("Kho"), order.facility], [tx("Kích thước"), order.size], [tx("Thời gian thuê"), order.duration], [tx("Ngày gửi"), order.date],
+      [tx("Ngân hàng"), order.bankCode],
+      [tx("Số tài khoản"), order.accountNo],
+      [tx("Chủ tài khoản"), order.accountName],
+      [tx("Kho"), order.facility],
+      [tx("Kích thước"), order.size],
+      [tx("Thời gian thuê"), order.duration],
+      [tx("Ngày gửi"), order.date],
     ].filter(([, v]) => v);
     body = <>
       {paid && <PaidDialog code={order.code} lang={lang} tx={tx} onClose={() => navigate("/customer/my-units")} />}
@@ -170,8 +219,37 @@ export default function CustomerQrPayment() {
         <div className="mt-1 text-[13px] text-[#58657a]">{tx("Mã số:")} <span className="font-bold text-[#0b1c30]">{order.code}</span></div>
         <div className="mt-4 flex flex-col items-center">
           <div className="flex h-[290px] w-[290px] items-center justify-center overflow-hidden rounded-[18px] border-2 border-[#dfe7f5] bg-white p-2.5 shadow-sm">
-            {qrSrc ? <img src={qrSrc} alt={`${lang === "en" ? "Payment QR code for booking" : "Mã QR thanh toán đơn"} ${order.code}`} className="h-full w-full object-contain" />
-              : <span className="text-xs text-[#8996a9]">{tx("Đang tạo mã QR…")}</span>}
+            {qrSrc ? (
+              <img
+                key={qrSrc}
+                src={qrSrc}
+                onError={handleQrError}
+                alt={`${lang === "en" ? "Payment QR code for booking" : "Mã QR thanh toán đơn"} ${order.code}`}
+                className="h-full w-full object-contain"
+              />
+            ) : (
+              <div role="alert" className="flex flex-col items-center justify-center gap-2 px-4 text-center text-xs text-[#b42318]">
+                <span className="material-symbols-outlined text-[32px]" aria-hidden="true">qr_code_2</span>
+                <p className="font-semibold">
+                  {qrCandidates.length === 0
+                    ? (lang === "en"
+                      ? "Bank QR is unavailable because the receiving bank account is not configured."
+                      : "Không thể hiển thị mã QR do hệ thống chưa cấu hình tài khoản ngân hàng nhận tiền.")
+                    : (lang === "en"
+                      ? "Could not load the bank QR image. Please try again or transfer manually."
+                      : "Không tải được ảnh mã QR chuyển khoản. Vui lòng thử lại hoặc chuyển khoản thủ công.")}
+                </p>
+                {qrCandidates.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={retryQrImage}
+                    className="rounded-md border border-[#fecdca] bg-[#fffbfa] px-3 py-1 text-[11px] font-bold text-[#b42318] hover:bg-[#fee4e2]"
+                  >
+                    {lang === "en" ? "Retry QR" : "Tải lại QR"}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
           <div className="mt-2 flex items-center gap-1.5 text-[11px] text-[#8996a9]"><span className="material-symbols-outlined text-[14px] text-emerald-600" aria-hidden="true">verified</span>{tx("Phương thức thanh toán")}</div>
           <div className="mt-3 text-[14px] font-bold text-[#0b1c30]">{tx("Thanh toán QR, MoMo Banking")}</div>
@@ -179,18 +257,38 @@ export default function CustomerQrPayment() {
           <div className="mt-4 w-full space-y-2.5 rounded-[16px] border border-[#e8effd] bg-[#f8faff] p-4 text-left text-[12px]">
             <div className="flex items-center justify-between">
               <span className="text-[#64748b]">{tx("Nội dung chuyển khoản:")}</span>
-              <span className="flex items-center gap-2"><span className="font-mono text-[13px] font-bold text-[#0b1c30]">{order.code}</span>
+              <span className="flex items-center gap-2"><span className="font-mono text-[13px] font-bold text-[#0b1c30]">{transferMemo}</span>
                 <button type="button" onClick={copyCode} className="rounded-md border border-[#dfe7f5] bg-white px-2 py-0.5 text-[11px] font-semibold hover:bg-[#edf3ff]">{copied ? tx("Đã chép") : tx("Sao chép")}</button></span>
             </div>
             {rows.map(([k, v]) => <div key={k} className="flex items-center justify-between border-t border-[#edf2fc] pt-2"><span className="text-[#64748b]">{k}:</span><span className="font-bold text-[#0b1c30]">{tx(v)}</span></div>)}
           </div>
           <p className="mt-4 text-[12px] text-[#58657a]">{tx("Mở ứng dụng ngân hàng hoặc MoMo, quét mã QR và giữ nguyên nội dung chuyển khoản.")}</p>
-          {import.meta.env.DEV && <p className="mt-3 text-sm">{lang === "en" ? "Local test: this button simulates SePay confirmation; no bank transfer is made." : "Test local: nút bên dưới giả lập xác nhận SePay, không chuyển tiền ngân hàng."}</p>}
-          {statusError && <p role="alert" className="mt-3 text-red-600">{statusError}</p>}
+          {statusError && <p role="alert" className="mt-3 text-sm font-medium text-red-600">{statusError}</p>}
           <div className="mt-5 flex w-full gap-3">
             <button type="button" onClick={() => navigate("/customer/booking")} className={`${secondary} flex-1`}>{tx("Hủy thanh toán")}</button>
-            <button type="button" disabled={checking} onClick={confirmPayment} className={`${primary} flex-1`}>{tx("Tôi đã chuyển khoản")}</button>
+            <button type="button" disabled={checking || simulating} onClick={checkPaymentStatus} className={`${primary} flex-1`}>
+              {checking ? tx("Đang kiểm tra…") : (lang === "en" ? "Check payment status" : "Tôi đã chuyển khoản")}
+            </button>
           </div>
+          {import.meta.env.DEV && order.invoiceId && (
+            <div className="mt-3 w-full rounded-[12px] border border-dashed border-amber-300 bg-amber-50/70 p-3 text-center">
+              <p className="text-[11px] text-amber-900">
+                {lang === "en"
+                  ? "Local test only: simulate SePay webhook without a real bank transfer."
+                  : "Chỉ dùng test local: giả lập webhook SePay, không chuyển tiền ngân hàng."}
+              </p>
+              <button
+                type="button"
+                disabled={checking || simulating}
+                onClick={simulateDevPayment}
+                className="mt-2 inline-flex items-center justify-center rounded-[10px] border border-amber-400 bg-white px-4 py-1.5 text-[12px] font-bold text-amber-900 transition hover:bg-amber-100 disabled:opacity-50"
+              >
+                {simulating
+                  ? (lang === "en" ? "Simulating..." : "Đang giả lập...")
+                  : (lang === "en" ? "Simulate SePay (Dev)" : "Giả lập SePay (Dev)")}
+              </button>
+            </div>
+          )}
         </div>
       </div>
     </>;
