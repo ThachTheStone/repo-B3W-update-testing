@@ -108,43 +108,7 @@ public class StaffController : ControllerBase
         return StatusCode(StatusCodes.Status403Forbidden, ApiResponse.Fail("Tính năng đăng ký thuê kho tại quầy của Staff đã được vô hiệu hóa. Khách hàng vui lòng đặt online qua website hoặc ứng dụng."));
     }
 
-    // ==========================================
-    // 📷 NHÓM 3: QUÉT QR (Check-in nhận kho / Check-out dọn kho / Ra vào)
-    // ==========================================
-
-    /// <summary>
-    /// Staff quét mã QR của khách -> Hệ thống giải mã và trả về thông tin Hợp đồng/Yêu cầu chuyển kho kèm hành động tương ứng (VD: "Khách Nguyễn Văn A - Nhận kho HN", hoặc "Khách dọn kho HCM chuyển đi").
-    /// </summary>
-    [HttpPost("qr/verify")]
-    [ProducesResponseType(typeof(ApiResponse<StaffQrVerifyResponse>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> VerifyQr(
-        [FromBody] StaffQrVerifyRequest request,
-        CancellationToken cancellationToken)
-    {
-        if (!TryGetUserId(out var userId))
-            return Unauthorized(ApiResponse.Fail("Cannot identify user identity from token."));
-
-        var result = await _staffService.VerifyQrAsync(userId, request, cancellationToken);
-        return Ok(ApiResponse<StaffQrVerifyResponse>.Ok(result, "QR verified successfully."));
-    }
-
-    /// <summary>
-    /// Sau khi kiểm tra xong, Staff bấm xác nhận trên màn hình quét QR để chốt trạng thái:
-    /// • Nếu là Nhận kho: Kích hoạt hợp đồng, đổi kho sang Occupied.
-    /// • Nếu là Dọn kho HCM (chuyển cơ sở): Đổi trạng thái chuyển kho sang MovedOut_InTransit, nhả kho HCM (hoặc tạo ticket dọn vệ sinh).
-    /// </summary>
-    [HttpPost("qr/confirm-action")]
-    [ProducesResponseType(typeof(ApiResponse<StaffConfirmQrActionResultDto>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> ConfirmQrAction(
-        [FromBody] StaffConfirmQrActionRequest request,
-        CancellationToken cancellationToken)
-    {
-        if (!TryGetUserId(out var userId))
-            return Unauthorized(ApiResponse.Fail("Cannot identify user identity from token."));
-
-        var result = await _staffService.ConfirmQrActionAsync(userId, request, cancellationToken);
-        return Ok(ApiResponse<StaffConfirmQrActionResultDto>.Ok(result, result.Message));
-    }
+    // D16 (#52): QR endpoints (qr/verify, qr/confirm-action) removed. No QR at all; access is by PIN.
 
     // ==========================================
     // 🛠️ NHÓM 4: HỖ TRỢ TICKET VỀ LOGISTICS (Dọn dẹp, Sửa chữa, Kiểm tra kho)

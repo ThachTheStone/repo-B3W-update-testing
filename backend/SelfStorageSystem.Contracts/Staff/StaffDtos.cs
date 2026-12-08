@@ -172,6 +172,9 @@ public record StaffReservationSummaryDto(
 {
     public string[] GoodsCategories { get; init; } = Array.Empty<string>();
     public string? GoodsDescription { get; init; }
+    public long? AssignedStaffId { get; init; }
+    public string? AssignedStaffName { get; init; }
+    public DateTimeOffset? AssignedAt { get; init; }
 }
 
 public record StaffTransferSummaryDto(
@@ -338,6 +341,9 @@ public record StaffReservationLookupDto(
 {
     public string[] GoodsCategories { get; init; } = Array.Empty<string>();
     public string? GoodsDescription { get; init; }
+    public long? AssignedStaffId { get; init; }
+    public string? AssignedStaffName { get; init; }
+    public DateTimeOffset? AssignedAt { get; init; }
 }
 
 public record AssignUnitToReservationRequest(

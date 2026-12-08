@@ -1,6 +1,6 @@
 const {chromium}=require('playwright');
 const assert=require('node:assert/strict');
-const base='http://localhost:5174';
+const base='http://localhost:5173';
 (async()=>{
  const browser=await chromium.launch({headless:true,channel:'msedge'});
  try {
@@ -42,7 +42,7 @@ const base='http://localhost:5174';
    await page.locator('input[type="email"]').fill('test@example.test');
    await page.locator('input[type="tel"]').fill('0900000001');
    await page.locator('[role="gridcell"] button:not([disabled])').first().click();
-   await page.locator('input[name="time"]').first().check();
+   assert.equal(await page.locator('input[name="time"]').count(), 0);
    await page.locator('.goods-trigger').click();
    await page.locator('input[value="household"]').check();
    await page.locator('.goods-done').click();

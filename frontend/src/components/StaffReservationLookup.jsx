@@ -1,9 +1,7 @@
 import { GoodsSummary } from "./BookingGoods";
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLanguage } from "../context/LanguageContext";
 import staffCheckInApi from "../services/api/staffCheckInApi";
-import StaffAssignUnit from "./StaffAssignUnit";
-import QrCameraScanner from "./QrCameraScanner";
 import ReportCheckInIssueModal from "./ReportCheckInIssueModal";
 
 function formatMoney(value) {
@@ -12,8 +10,8 @@ function formatMoney(value) {
 }
 
 const DEFAULT_CHECKLIST = [
-  { itemName: "Door & Electronic Lock", condition: "good", notes: "" },
-  { itemName: "Interior Cleanliness & Dryness", condition: "good", notes: "" },
+  { itemName: "Cửa và khóa điện tử", condition: "good", notes: "" },
+  { itemName: "Vệ sinh và độ khô bên trong", condition: "good", notes: "" },
 ];
 
 export default function StaffReservationLookup({ facilityId: propFacilityId = null, reservations = [], onCheckInComplete }) {
@@ -27,10 +25,7 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
   const displayedReservations = searched ? results : reservations;
   const [error, setError] = useState("");
   const [toastMsg, setToastMsg] = useState("");
-  const [cameraActive, setCameraActive] = useState(false);
 
-  const [reassignReservationId, setReassignReservationId] = useState(null);
-  const [qrReassignOpen, setQrReassignOpen] = useState(false);
   const [issueModalTarget, setIssueModalTarget] = useState(null);
 
   // Active Counter Check-in Modal / Panel state
@@ -75,49 +70,11 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
     setError("");
   }
 
-  async function verifyQrCode(rawCode) {
-    const code = String(rawCode || query || "").trim();
-    if (!code) {
-      setError("Vui lòng nhập hoặc quét mã QR check-in (định dạng v1...).");
-      return;
-    }
-    if (!resolvedFacilityId) {
-      setError("Không xác định được cơ sở được phân công.");
-      return;
-    }
-
-    const currentRequest = ++requestId.current;
-    setLoading(true);
-    setError("");
-    setToastMsg("");
-    setQrData(null);
-    setSearched(true);
-
-    try {
-      const verified = await staffCheckInApi.verifyQr({
-        qrToken: code,
-        facilityId: Number(resolvedFacilityId),
-      });
-      if (currentRequest !== requestId.current) return;
-      setQrData(verified);
-      setResults([]);
-      setToastMsg(`Mã QR hợp lệ cho đơn ${verified?.reservation?.reservationCode || ""}`);
-    } catch (err) {
-      if (currentRequest !== requestId.current) return;
-      setError(err?.message || "Mã QR không hợp lệ hoặc không thuộc cơ sở của bạn.");
-    } finally {
-      if (currentRequest === requestId.current) setLoading(false);
-    }
-  }
-
   async function search(keyword = query.trim()) {
     const trimmed = String(keyword || "").trim();
     if (!trimmed) {
       setError("Nhập mã đặt chỗ (RSV-...), tên, hoặc số điện thoại khách hàng.");
       return;
-    }
-    if (trimmed.startsWith("v1.")) {
-      return verifyQrCode(trimmed);
     }
     if (!resolvedFacilityId) {
       setError("Không xác định được cơ sở được phân công.");
@@ -201,56 +158,25 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
     search(query.trim());
   }
 
-  const handleQrScan = useCallback((scannedCode) => {
-    setCameraActive(false);
-    setQuery(scannedCode);
-    if (String(scannedCode).startsWith("v1.")) {
-      verifyQrCode(scannedCode);
-    } else {
-      search(scannedCode);
-    }
-  }, [resolvedFacilityId, query]);
-
   return (
     <section className="mt-5 rounded-[16px] border border-[#dfe7f5] bg-white p-4 shadow-[0_10px_26px_rgba(15,23,42,0.03)]">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <span className="material-symbols-outlined text-zinc-900">qr_code_scanner</span>
+          <span className="material-symbols-outlined text-zinc-900">person_search</span>
           <h2 className="text-[14px] font-bold text-slate-900">
             {t("staff.checkin_handover", "Check-in & Bàn giao tại quầy")}
           </h2>
         </div>
-
-        <button
-          type="button"
-          onClick={() => setCameraActive((v) => !v)}
-          className={`inline-flex items-center gap-1.5 rounded-[9px] px-3.5 py-1.5 text-xs font-bold transition shadow-xs ${
-            cameraActive
-              ? "border border-emerald-500 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
-              : "bg-zinc-900 text-white hover:bg-zinc-800"
-          }`}
-        >
-          <span className="material-symbols-outlined text-[16px]">
-            {cameraActive ? "videocam_off" : "qr_code_scanner"}
-          </span>
-          <span>{cameraActive ? t("staff_lookup.close_camera_btn", "Đóng Camera") : t("staff_lookup.scan_qr_btn", "Quét mã QR")}</span>
-        </button>
       </div>
-
-      {cameraActive && (
-        <div className="mt-4 max-w-md mx-auto">
-          <QrCameraScanner onScan={handleQrScan} onClose={() => setCameraActive(false)} />
-        </div>
-      )}
 
       <form onSubmit={submitSearch} className="mt-3 flex flex-wrap items-end gap-3">
         <label className="min-w-[260px] flex-1 text-xs font-semibold text-[#58657a]">
-          {t("staff_lookup.enter_code", "Mã đặt chỗ (RSV-...) / Tên / SĐT hoặc Token QR (v1...)")}
+          Mã đặt chỗ (RSV-...) / Tên / SĐT khách
           <input
             autoComplete="off"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="VD: RSV-20261117-00001, SĐT khách, hoặc dán token QR..."
+            placeholder="VD: RSV-20261117-00001, SĐT hoặc tên khách"
             className="mt-1 w-full rounded-[9px] border border-[#dfe7f5] px-3 py-2 text-sm text-[#0b1c30] outline-none focus:border-zinc-900"
           />
         </label>
@@ -263,15 +189,6 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
           >
             {loading ? t("staff_lookup.searching", "Đang tìm...") : t("staff_lookup.search_action", "Tra cứu")}
           </button>
-
-          <button
-            type="button"
-            disabled={loading || !query.trim()}
-            onClick={() => verifyQrCode(query.trim())}
-            className="rounded-[9px] border border-indigo-300 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-700 transition hover:bg-indigo-100 disabled:opacity-50"
-          >
-            {t("staff_lookup.verify_qr", "Xác minh QR")}
-          </button>
         </div>
       </form>
 
@@ -282,9 +199,9 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
         </div>
       )}
 
-      {error && !checkInTarget && <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+      {error && <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
 
-      {/* 1-Time Issued PIN Display Banner after Atomic Check-in */}
+      {/* Check-in Completion Banner (D13 / Issue #57: PIN is never exposed to Staff) */}
       {completedCheckIn && (
         <div className="mt-4 rounded-2xl border-2 border-emerald-400 bg-emerald-50 p-4 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -294,31 +211,16 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
                 Hợp đồng {completedCheckIn.agreementNo} · Ô kho {completedCheckIn.unitCode} ({completedCheckIn.unitStatus})
               </div>
               <div className="mt-1 text-xs text-slate-600">
-                Mã PIN 6 số dùng 1 lần để mở khóa thông minh (vui lòng cấp trực tiếp cho khách):
+                Mã PIN mở kho của khách hàng (đã gửi qua email xác nhận) đã được kích hoạt và hiển thị trên cổng khách hàng.
               </div>
             </div>
-            <div className="flex items-center gap-3">
-              <div className="rounded-xl bg-white px-4 py-2 font-mono text-2xl font-black tracking-[0.25em] text-emerald-700 border border-emerald-300">
-                {completedCheckIn.issuedPin}
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  navigator.clipboard?.writeText(completedCheckIn.issuedPin);
-                  setToastMsg("Đã sao chép mã PIN.");
-                }}
-                className="rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
-              >
-                Copy PIN
-              </button>
-              <button
-                type="button"
-                onClick={() => setCompletedCheckIn(null)}
-                className="text-xs text-slate-500 hover:text-slate-800"
-              >
-                Đóng
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={() => setCompletedCheckIn(null)}
+              className="rounded-lg border border-emerald-300 bg-white px-3 py-1.5 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
+            >
+              Đóng
+            </button>
           </div>
         </div>
       )}
@@ -359,39 +261,6 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
           </div>
 
           <GoodsSummary categories={qrData.reservation?.goodsCategories} description={qrData.reservation?.goodsDescription} />
-          {Array.isArray(qrData.availableBackupUnits) && qrData.availableBackupUnits.length > 0 && (
-            <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50/60 p-3 text-xs">
-              <div className="font-bold text-amber-900 mb-1.5">
-                Ô kho dự phòng cùng loại & kích thước ({qrData.availableBackupUnits.length} ô sẵn sàng):
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {qrData.availableBackupUnits.slice(0, 8).map((bu) => (
-                  <button
-                    key={bu.unitId}
-                    type="button"
-                    onClick={async () => {
-                      try {
-                        setLoading(true);
-                        await staffCheckInApi.assignUnit(qrData.reservation.reservationId, {
-                          storageUnitId: bu.unitId,
-                          reason: "Đổi sang ô kho dự phòng tại quầy",
-                        });
-                        setToastMsg(`Đã đổi sang ô kho dự phòng ${bu.unitCode}.`);
-                        await verifyQrCode(query);
-                      } catch (err) {
-                        setError(err?.message || "Không thể đổi ô kho dự phòng.");
-                      } finally {
-                        setLoading(false);
-                      }
-                    }}
-                    className="rounded-lg border border-amber-300 bg-white px-2.5 py-1 font-semibold text-amber-900 hover:bg-amber-100"
-                  >
-                    Đổi sang {bu.unitCode}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
 
           <div className="mt-3 flex flex-wrap items-center justify-end gap-2 border-t border-indigo-100 pt-3">
             <button
@@ -414,15 +283,6 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
 
             <button
               type="button"
-              onClick={() => setQrReassignOpen((v) => !v)}
-              className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800 hover:bg-amber-100"
-            >
-              <span className="material-symbols-outlined text-[16px]">swap_horiz</span>
-              <span>{qrReassignOpen ? "Đóng đổi kho" : "Đổi ô kho"}</span>
-            </button>
-
-            <button
-              type="button"
               onClick={() =>
                 openCheckInForm({
                   reservationId: qrData.reservation?.reservationId,
@@ -437,21 +297,6 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
               <span>Tiến hành KYC & Bàn giao</span>
             </button>
           </div>
-
-          {qrReassignOpen && qrData.reservation?.reservationId && (
-            <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50/70 p-2.5">
-              <StaffAssignUnit
-                reservationId={qrData.reservation.reservationId}
-                facilityId={qrData.unit?.facilityId || resolvedFacilityId}
-                unitTypeId={qrData.availableBackupUnits?.[0]?.unitTypeId}
-                currentUnitCode={qrData.unit?.unitCode}
-                onAssigned={async () => {
-                  setQrReassignOpen(false);
-                  await verifyQrCode(query);
-                }}
-              />
-            </div>
-          )}
         </div>
       )}
 
@@ -467,7 +312,7 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
                 Khách hàng: {checkInTarget.customerName} · Ô kho: {checkInTarget.unitCode || "Chưa gán"}
               </p>
             </div>
-            <button type="button" onClick={() => { setCheckInTarget(null); setError(""); }} className="text-xs font-semibold text-slate-500 hover:text-slate-800">
+            <button type="button" onClick={() => setCheckInTarget(null)} className="text-xs font-semibold text-slate-500 hover:text-slate-800">
               Hủy
             </button>
           </div>
@@ -505,9 +350,9 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
                 onChange={(e) => setOverallCondition(e.target.value)}
                 className="mt-1 w-full rounded-lg border border-[#dfe7f5] bg-white px-2.5 py-2 text-xs"
               >
-                <option value="good">Tốt (Good)</option>
-                <option value="acceptable">Đạt yêu cầu (Acceptable)</option>
-                <option value="damaged">Có hư hỏng nhẹ (Damaged)</option>
+                <option value="good">Tốt</option>
+                <option value="acceptable">Đạt yêu cầu</option>
+                <option value="damaged">Có hư hỏng nhẹ</option>
               </select>
             </label>
           </div>
@@ -535,10 +380,10 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
                   }
                   className="rounded border border-slate-200 px-2 py-1 text-xs"
                 >
-                  <option value="good">Good</option>
-                  <option value="acceptable">Acceptable</option>
-                  <option value="damaged">Damaged</option>
-                  <option value="missing">Missing</option>
+                  <option value="good">Tốt</option>
+                  <option value="acceptable">Đạt yêu cầu</option>
+                  <option value="damaged">Hư hỏng</option>
+                  <option value="missing">Thiếu</option>
                 </select>
               </div>
             ))}
@@ -562,7 +407,7 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
           </div>
 
           {error && (
-            <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
+            <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
               {error}
             </p>
           )}
@@ -581,94 +426,75 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
       )}
 
       {/* Lookup Reservation List */}
+      {!qrData && displayedReservations.length === 0 && !loading && (
+        <div className="mt-4 rounded-xl border border-dashed border-[#dfe7f5] bg-[#f8faff] p-5 text-center text-xs text-slate-500">
+          {searched
+            ? "Không tìm thấy đơn nhận kho được giao cho bạn khớp từ khóa."
+            : "Chưa có đơn nhận kho nào được Quản lý cơ sở giao cho bạn."}
+        </div>
+      )}
+
       {!qrData && displayedReservations.length > 0 && (
         <div className="mt-4 grid gap-3">
-          {displayedReservations.map((item) => {
-            const isReassignOpen = reassignReservationId === item.reservationId;
-            return (
-              <article key={item.reservationId} className="rounded-xl border border-[#dfe7f5] bg-[#f8faff] p-3.5 text-xs shadow-xs">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <strong className="text-sm font-bold text-[#0b1c30]">{item.reservationCode}</strong>
-                    <span className="rounded-full bg-[#eef4ff] px-2 py-0.5 text-[11px] font-semibold text-zinc-900">
-                      {item.status}
-                    </span>
-                  </div>
-                  <span className="font-bold text-slate-900">{formatMoney(item.quotedTotal)}</span>
-                </div>
-
-                <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
-                  <span className="font-semibold text-slate-800">{item.customerName}</span>
-                  <span className="text-right text-slate-500">{item.customerPhone || "—"}</span>
-                  <span className="text-slate-600">
-                    Ô kho: <strong>{item.assignedUnitCode || "Chưa gán"}</strong> ({item.unitTypeName})
-                  </span>
-                  <span className="text-right text-slate-500">
-                    {item.startDate} → {item.endDate}
+          {displayedReservations.map((item) => (
+            <article key={item.reservationId} className="rounded-xl border border-[#dfe7f5] bg-[#f8faff] p-3.5 text-xs shadow-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <strong className="text-sm font-bold text-[#0b1c30]">{item.reservationCode}</strong>
+                  <span className="rounded-full bg-[#eef4ff] px-2 py-0.5 text-[11px] font-semibold text-zinc-900">
+                    {item.status}
                   </span>
                 </div>
+                <span className="font-bold text-slate-900">{formatMoney(item.quotedTotal)}</span>
+              </div>
 
-                <GoodsSummary categories={item.goodsCategories} description={item.goodsDescription} />
-                <div className="mt-3 flex flex-wrap justify-end gap-2 border-t border-[#dfe7f5] pt-2.5">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setIssueModalTarget({
-                        facilityId: item.facilityId || resolvedFacilityId,
-                        reservationId: item.reservationId,
-                        storageUnitId: item.assignedUnitId,
-                        unitCode: item.assignedUnitCode,
-                        customerName: item.customerName,
-                      })
-                    }
-                    className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100"
-                  >
-                    Báo sự cố
-                  </button>
+              <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
+                <span className="font-semibold text-slate-800">{item.customerName}</span>
+                <span className="text-right text-slate-500">{item.customerPhone || "—"}</span>
+                <span className="text-slate-600">
+                  Ô kho: <strong>{item.assignedUnitCode || "Chưa gán"}</strong> ({item.unitTypeName})
+                </span>
+                <span className="text-right text-slate-500">
+                  {item.startDate} → {item.endDate}
+                </span>
+              </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setReassignReservationId(isReassignOpen ? null : item.reservationId)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-800 hover:bg-amber-100"
-                  >
-                    <span className="material-symbols-outlined text-[16px]">swap_horiz</span>
-                    <span>{isReassignOpen ? "Đóng đổi kho" : "Đổi ô kho"}</span>
-                  </button>
+              <GoodsSummary categories={item.goodsCategories} description={item.goodsDescription} />
+              <div className="mt-3 flex flex-wrap justify-end gap-2 border-t border-[#dfe7f5] pt-2.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setIssueModalTarget({
+                      facilityId: item.facilityId || resolvedFacilityId,
+                      reservationId: item.reservationId,
+                      storageUnitId: item.assignedUnitId,
+                      unitCode: item.assignedUnitCode,
+                      customerName: item.customerName,
+                    })
+                  }
+                  className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100"
+                >
+                  Báo sự cố
+                </button>
 
-                  <button
-                    type="button"
-                    onClick={() =>
-                      openCheckInForm({
-                        reservationId: item.reservationId,
-                        reservationCode: item.reservationCode,
-                        customerName: item.customerName,
-                        unitCode: item.assignedUnitCode,
-                      })
-                    }
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#0e7b4c] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#0b633d]"
-                  >
-                    <span className="material-symbols-outlined text-[16px]">how_to_reg</span>
-                    <span>KYC & Bàn giao</span>
-                  </button>
-                </div>
-
-                {(isReassignOpen || !item.assignedUnitCode) && (
-                  <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50/70 p-2.5">
-                    <StaffAssignUnit
-                      reservationId={item.reservationId}
-                      facilityId={item.facilityId}
-                      unitTypeId={item.unitTypeId}
-                      currentUnitCode={item.assignedUnitCode}
-                      onAssigned={async () => {
-                        setReassignReservationId(null);
-                        await search(query.trim() || item.reservationCode);
-                      }}
-                    />
-                  </div>
-                )}
-              </article>
-            );
-          })}
+                <button
+                  type="button"
+                  onClick={() =>
+                    openCheckInForm({
+                      reservationId: item.reservationId,
+                      reservationCode: item.reservationCode,
+                      customerName: item.customerName,
+                      unitCode: item.assignedUnitCode,
+                    })
+                  }
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#0e7b4c] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#0b633d]"
+                >
+                  <span className="material-symbols-outlined text-[16px]">how_to_reg</span>
+                  <span>KYC & Bàn giao</span>
+                </button>
+              </div>
+            </article>
+          ))}
         </div>
       )}
 

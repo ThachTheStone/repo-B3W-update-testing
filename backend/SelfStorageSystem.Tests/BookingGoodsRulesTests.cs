@@ -15,6 +15,13 @@ public class BookingGoodsRulesTests
     [InlineData("thuc pham bo sung")]
     [InlineData("qua sung")]
     [InlineData("hang cam")]
+    // #76: new keywords must not block common goods
+    [InlineData("Phao cứu sinh và áo phao")]
+    [InlineData("Kiểm tra hộp sách cũ")]
+    [InlineData("Máy nén khí mini")]
+    [InlineData("Bộ dao kéo nhà bếp")]
+    [InlineData("Đồ chơi cho thú cưng")]
+    [InlineData("Tủ lạnh, máy giặt")]
     public void ValidGoods_DoNotMatchSubstrings(string text) =>
         Assert.False(BookingGoodsRules.ContainsProhibitedContent(text));
 
@@ -34,6 +41,22 @@ public class BookingGoodsRulesTests
     [InlineData("gun, documents")]
     [InlineData("a drug.")]
     [InlineData("chất nổ")]
+    // #76 (Q6): items that passed before
+    [InlineData("Bình gas")]
+    [InlineData("binh ga mini")]
+    [InlineData("xăng dầu")]
+    [InlineData("can xang 20 lit")]
+    [InlineData("thuốc phiện")]
+    [InlineData("dao găm")]
+    [InlineData("Pháo hoa Tết")]
+    [InlineData("thanh kiếm cổ")]
+    [InlineData("cần sa khô")]
+    [InlineData("đạn dược")]
+    [InlineData("axit sunfuric")]
+    [InlineData("thuốc trừ sâu")]
+    [InlineData("động vật sống")]
+    [InlineData("propane tank")]
+    [InlineData("diesel")]
     public void ProhibitedGoods_MatchWholeWordsAfterNormalization(string text) =>
         Assert.True(BookingGoodsRules.ContainsProhibitedContent(text));
 

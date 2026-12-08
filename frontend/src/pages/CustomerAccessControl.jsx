@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAccessControl } from "../hooks/useAccessControl";
 import { useLanguage } from "../context/LanguageContext";
+import { apiErrorText } from "../domain/usecases/apiErrorText";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import PageBackground from "../components/PageBackground";
@@ -103,7 +104,7 @@ export default function CustomerAccessControl() {
       setPinModal((m) => ({
         ...m,
         loading: false,
-        error: err?.message || label("Không thể cập nhật mã PIN", "Failed to update PIN"),
+        error: apiErrorText(err, lang, err?.message || label("Không thể cập nhật mã PIN", "Failed to update PIN")),
       }));
     } finally {
       pinLock.current = false;
@@ -159,8 +160,8 @@ export default function CustomerAccessControl() {
             </h1>
             <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400">
               {label(
-                "Xem mã PIN mở khóa, thẻ truy cập QR và quản lý danh sách thành viên ủy quyền mở ô kho.",
-                "View keypad unlock PIN, digital QR storage pass, and manage shared access members."
+                "Xem mã PIN mở khóa, thẻ mở kho và quản lý danh sách thành viên ủy quyền mở ô kho.",
+                "View your unlock PIN and storage pass, and manage shared access members."
               )}
             </p>
           </div>
@@ -432,7 +433,7 @@ export default function CustomerAccessControl() {
                       }`}
                     >
                       <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                        {isSuspended ? "lock" : navigatingOut ? "progress_activity" : "qr_code_2"}
+                        {isSuspended ? "lock" : navigatingOut ? "progress_activity" : "pin"}
                       </span>
                       <span>
                         {isSuspended
@@ -441,13 +442,13 @@ export default function CustomerAccessControl() {
                           ? label("Đang tải dữ liệu...", "Loading...")
                           : navigatingOut
                           ? label("Đang mở thẻ...", "Opening Pass...")
-                          : label("Thẻ truy cập QR / Storage Pass & PIN", "Storage Pass & PIN (QR)")}
+                          : label("Thẻ mở kho & mã PIN", "Storage Pass & PIN")}
                       </span>
                     </button>
                     <p className="mt-2 text-center text-[11px] text-slate-500 dark:text-zinc-400">
                       {label(
-                        "Quét mã QR tại cổng kiểm soát ra vào và quầy làm việc cơ sở",
-                        "Scan QR pass at facility security gates and counter"
+                        "Ra vào kho bằng mã PIN 6 số, không dùng mã QR",
+                        "Access the unit with your 6-digit PIN; no QR code is used"
                       )}
                     </p>
                   </div>

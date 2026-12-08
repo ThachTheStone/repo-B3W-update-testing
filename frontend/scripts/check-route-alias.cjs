@@ -2,7 +2,7 @@ const {chromium}=require(process.cwd()+'/node_modules/playwright');const assert=
 (async()=>{const b=await chromium.launch({headless:true,channel:'msedge'});try{const p=await b.newPage();
 await p.addInitScript(()=>{sessionStorage.setItem('accessToken','test');sessionStorage.setItem('currentUser',JSON.stringify({id:1,roles:['Customer'],fullName:'Route test'}));});
 await p.route('**/api/v1/**',r=>r.fulfill({json:{success:true,data:r.request().url().includes('/auth/me')?{id:1,roles:['Customer'],fullName:'Route test'}:[]}}));
-await p.goto('http://localhost:5174/customer/dashboard');
+await p.goto('http://localhost:5173/customer/dashboard');
 const state={checkout:{paymentId:987,invoiceId:654,amount:1234567,invoiceNo:'INV-TEST',vietQr:{qrImageUrl:'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==',amount:1234567,transferContent:'ALIAS-KEEP'}},reservation:{reservationId:321,reservationCode:'RSV-ALIAS'},renewalId:456};
 await p.evaluate(state=>{history.pushState({usr:state,key:'alias-test',idx:1},'', '/checkout?source=renewal#payment');dispatchEvent(new PopStateEvent('popstate'));},state);
 await p.waitForURL('**/customer/checkout?source=renewal#payment'); console.log('URL/state redirect reached');assert.deepEqual(await p.evaluate(()=>history.state.usr),state);

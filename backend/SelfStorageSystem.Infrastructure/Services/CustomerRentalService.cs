@@ -1,4 +1,4 @@
-﻿using SelfStorageSystem.Infrastructure.Common;
+using SelfStorageSystem.Infrastructure.Common;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using SelfStorageSystem.Contracts.Customer;
@@ -472,17 +472,9 @@ public partial class CustomerRentalService : ICustomerRentalService
 
 
 
-        // Generate Gate QR Token (canonical HMAC v1 token when IQrTokenService is available)
+        // D16 (#52): no gate QR. Access is by PIN only.
         var qrExpiresAt = now.AddSeconds(_rentalSettings.QrTtlSeconds);
-        var gateQrToken = _qrTokenService != null
-            ? _qrTokenService.IssueToken(
-                "gate",
-                agreement.ReservationId > 0 ? agreement.ReservationId : null,
-                agreement.Id,
-                customerId,
-                agreement.FacilityId,
-                TimeSpan.FromSeconds(_rentalSettings.QrTtlSeconds))
-            : GenerateGateAccessJwt(agreement, activeAlloc?.StorageUnitId ?? 0, qrExpiresAt);
+        string? gateQrToken = null;
 
         var decryptedPin = PinProtectionHelper.Decrypt(pinCred.DisplayHint);
         if (string.IsNullOrEmpty(decryptedPin))
@@ -582,6 +574,12 @@ public partial class CustomerRentalService : ICustomerRentalService
             .Where(f => f.Id == agreement.FacilityId)
             .Select(f => f.Timezone)
             .FirstOrDefaultAsync(cancellationToken);
+
+        // BR-RSV-04 / D14: the PIN sent by email stays pending until Staff completes the handover.
+        if (agreement.CheckedInAt == null)
+        {
+            throw AppException.FromError(RentalErrors.AgreementNotCheckedIn);
+        }
 
         // 5. BR-REN-03: If access is suspended due to debt/overdue/suspended credential, reject PIN change
         var now = DateTimeOffset.UtcNow;
@@ -820,7 +818,7 @@ public partial class CustomerRentalService : ICustomerRentalService
 
         var pinCred = agreement.AccessCredentials.FirstOrDefault(c => c.CredentialType == CredentialTypeConstants.Pin);
 
-        if (pinCred == null || pinCred.Status == CredentialStatusConstants.Suspended)
+        if (pinCred == null || pinCred.Status != CredentialStatusConstants.Active)
 
         {
 
@@ -1320,41 +1318,8 @@ public partial class CustomerRentalService : ICustomerRentalService
                 await transaction.CommitAsync(cancellationToken);
             }
 
-            if (_realtimeNotifier != null)
-            {
-                await _realtimeNotifier.SendUnitStatusChangeAsync(agreement.FacilityId, new
-                {
-                    eventType = "move_out_requested",
-                    agreementId = agreement.Id,
-                    agreementNo = agreement.AgreementNo,
-                    facilityId = agreement.FacilityId,
-                    moveOutRequestId = moveOut.Id
-                });
-
-                var facilityStaffIds = await _dbContext.StaffFacilityAssignments
-                    .AsNoTracking()
-                    .Where(s => s.FacilityId == agreement.FacilityId && (s.EndsAt == null || s.EndsAt > nowMoveOut))
-                    .Select(s => s.EmployeeId)
-                    .Distinct()
-                    .ToListAsync(cancellationToken);
-
-                foreach (var staffId in facilityStaffIds)
-                {
-                    await _realtimeNotifier.SendNotificationToUserAsync(
-                        staffId,
-                        "Yêu cầu trả kho mới",
-                        $"Khách hàng yêu cầu trả kho cho hợp đồng {agreement.AgreementNo} (ngày dự kiến {moveOut.RequestedMoveOutDate:dd/MM/yyyy}).",
-                        new { eventType = "move_out_requested", agreementId = agreement.Id, moveOutRequestId = moveOut.Id });
-                }
-            }
-
-            var moveOutQrToken = _qrTokenService?.IssueToken(
-                "move_out",
-                agreement.ReservationId > 0 ? agreement.ReservationId : null,
-                agreement.Id,
-                customerId,
-                agreement.FacilityId,
-                TimeSpan.FromDays(14));
+            // D16 (#52): no move-out QR.
+            string? moveOutQrToken = null;
 
             return new MoveOutResponseDto(
                 Id: moveOut.Id,

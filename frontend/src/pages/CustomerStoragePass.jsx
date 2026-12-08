@@ -1,4 +1,3 @@
-import QRCode from "qrcode";
 import SelectDropdown from "@/components/ui/select-dropdown";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -6,6 +5,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useAccessControl } from "../hooks/useAccessControl";
 import { useLanguage } from "../context/LanguageContext";
+import { apiErrorText } from "../domain/usecases/apiErrorText";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import PageBackground from "../components/PageBackground";
@@ -40,8 +40,6 @@ export default function CustomerStoragePass() {
     selectedRentalId,
     setSelectedRentalId,
     currentUnitCode,
-    checkInQrValue,
-    matchingReservation,
     currentFacilityCheckIn,
     isUnitUnlocked,
     verifyUnlockPin,
@@ -52,9 +50,9 @@ export default function CustomerStoragePass() {
     handleDeleteStoredItem,
     credentials,
     credentialsLoading,
+    rentalsLoading,
   } = useAccessControl();
 
-  const [qrCopied, setQrCopied] = useState(false);
   const [navigatingBack, setNavigatingBack] = useState(false);
 
   const handleBackToAccess = () => {
@@ -86,58 +84,13 @@ export default function CustomerStoragePass() {
   }, [urlAgreementId, activeRentals, selectedRentalId, setSelectedRentalId]);
 
   const hasLiveRentals = Boolean(activeRentals && activeRentals.length > 0);
-  const activeUnitCode = (hasLiveRentals && currentUnitCode) ? currentUnitCode : selectedRental?.unitCode || "HN-101";
+  const activeUnitCode = (hasLiveRentals && currentUnitCode) ? currentUnitCode : selectedRental?.unitCode || "";
+  // #87: no fake unit when the customer has no unit to access (all rentals ended or in checkout).
+  const noRental = !rentalsLoading && !selectedRental;
   const isSuspended = credentials?.suspended || credentials?.status === "suspended";
 
-  const [qrImageUrl, setQrImageUrl] = useState("");
-
-  const qrDisplayCode = useMemo(() => {
-    if (checkInQrValue) {
-      return checkInQrValue;
-    }
-    if (!selectedRental?.checkedInAt && matchingReservation?.reservationCode) {
-      return matchingReservation.reservationCode;
-    }
-    return selectedRental?.agreementNo || "";
-  }, [selectedRental?.checkedInAt, selectedRental?.agreementNo, matchingReservation?.reservationCode, checkInQrValue]);
-
-  useEffect(() => {
-    let active = true;
-    const payload = qrDisplayCode || checkInQrValue;
-    if (!payload) {
-      setQrImageUrl("");
-      return;
-    }
-    QRCode.toDataURL(payload, {
-      width: 280,
-      margin: 2,
-      errorCorrectionLevel: "L",
-      color: {
-        dark: "#000000",
-        light: "#ffffff",
-      },
-    })
-      .then((url) => {
-        if (active) setQrImageUrl(url);
-      })
-      .catch(() => {
-        if (active) setQrImageUrl("");
-      });
-    return () => {
-      active = false;
-    };
-  }, [qrDisplayCode, checkInQrValue]);
-
-  const handleCopyQrValue = async () => {
-    if (!checkInQrValue) return;
-    try {
-      await navigator.clipboard.writeText(checkInQrValue);
-      setQrCopied(true);
-      setTimeout(() => setQrCopied(false), 2500);
-    } catch {
-      // ignore
-    }
-  };
+  // D13/D16 (#52, #75): no QR at all. Access is by PIN only, and only after handover.
+  const awaitingHandover = Boolean(selectedRental) && !selectedRental.checkedInAt;
 
   const handleOpenUnlockModal = () => {
     if (isSuspended) return;
@@ -163,7 +116,7 @@ export default function CustomerStoragePass() {
       setUnlockPin("");
       setUnlockError("");
     } catch (err) {
-      setUnlockError(err?.message || t("common.error", "Incorrect PIN"));
+      setUnlockError(apiErrorText(err, lang, err?.message || t("common.error", "Incorrect PIN")));
     } finally {
       setUnlockLoading(false);
     }
@@ -190,7 +143,7 @@ export default function CustomerStoragePass() {
       setDeclareModalOpen(false);
       setDeclareRows([createEmptyItemRow()]);
     } catch (err) {
-      setDeclareError(err?.message || t("common.error", "Failed to save items"));
+      setDeclareError(apiErrorText(err, lang, err?.message || t("common.error", "Failed to save items")));
     } finally {
       setDeclareSaving(false);
     }
@@ -223,12 +176,30 @@ export default function CustomerStoragePass() {
           </button>
         </div>
 
+        {noRental ? (
+          <div role="status" className="rounded-2xl border border-[#dfe7f5] bg-white p-8 text-center shadow-xs">
+            <span className="material-symbols-outlined text-[48px] text-zinc-300">door_front</span>
+            <h1 className="mt-2 text-xl font-extrabold text-[#0b1c30]">
+              {isVi ? "Bạn chưa có ô kho đang thuê" : "You have no unit in use"}
+            </h1>
+            <p className="mt-1 text-sm text-[#58657a]">
+              {isVi ? "Thẻ mở kho chỉ có khi bạn đang thuê một ô kho đã bàn giao." : "A storage pass is available only for a rented unit after handover."}
+            </p>
+            <button
+              type="button"
+              onClick={() => navigate("/customer/booking")}
+              className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-zinc-900 px-4 py-2 text-sm font-bold text-white hover:bg-zinc-800 transition"
+            >
+              {isVi ? "Đặt kho" : "Book a unit"}
+            </button>
+          </div>
+        ) : (<>
         <div className="rounded-2xl border border-[#dfe7f5] bg-white p-5 shadow-xs sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <div className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-bold text-zinc-900 dark:text-zinc-100">
-                <span className="material-symbols-outlined text-[16px]">qr_code_scanner</span>
-                {t("my_units.storage_pass", "Storage Pass")}
+                <span className="material-symbols-outlined text-[16px]">pin</span>
+                {isVi ? "Thẻ mở kho" : "Storage Pass"}
               </div>
               <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-[#0b1c30] sm:text-3xl">
                 {t("common.unit", "Unit")} {activeUnitCode}
@@ -267,62 +238,56 @@ export default function CustomerStoragePass() {
           <div className="rounded-2xl border border-[#dfe7f5] bg-white p-6 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#dfe7f5] pb-4">
               <div>
-                <div className="text-xs font-bold uppercase tracking-wider text-[#8996a9]">{t("my_units.storage_pass", "Gate Pass")}</div>
+                <div className="text-xs font-bold uppercase tracking-wider text-[#8996a9]">{isVi ? "Thẻ mở kho" : "Storage Pass"}</div>
                 <div className="text-lg font-extrabold text-[#0b1c30]">
                   {selectedRental?.facilityName || t("common.facility", "Facility")}
                 </div>
               </div>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
-                <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-                {t("status.active", "Active")}
-              </span>
+              {awaitingHandover ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800">
+                  <span className="h-2 w-2 rounded-full bg-amber-500" />
+                  {isVi ? "Chờ bàn giao" : "Awaiting handover"}
+                </span>
+              ) : isSuspended ? (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-xs font-bold text-rose-700">
+                  <span className="h-2 w-2 rounded-full bg-rose-500" />
+                  {isVi ? "Tạm khóa" : "Suspended"}
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-700">
+                  <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                  {isVi ? "Đang hoạt động" : "Active"}
+                </span>
+              )}
             </div>
 
             <div className="mt-6 flex flex-col items-center rounded-2xl border border-[#dfe7f5] bg-[#f8faff] p-6 text-center">
-              <div className="relative rounded-2xl border-4 border-zinc-900 dark:border-zinc-100/15 bg-white p-4 shadow-md transition hover:scale-[1.01]">
-                {qrImageUrl ? (
-                  <img
-                    src={qrImageUrl}
-                    alt={`QR ${activeUnitCode}`}
-                    className="h-64 w-64 object-contain sm:h-72 sm:w-72"
-                  />
-                ) : (
-                  <div className="h-64 w-64 flex flex-col items-center justify-center sm:h-72 sm:w-72 text-zinc-400 text-xs">
-                    <span className="material-symbols-outlined text-[48px] mb-2 text-zinc-300">qr_code_2</span>
-                    <span>{isSuspended ? (isVi ? "Mã QR tạm khóa" : "Access pass suspended") : (isVi ? "Đang tải mã truy cập..." : "Loading access pass...")}</span>
-                  </div>
-                )}
-                <div className="absolute -bottom-2.5 left-1/2 -translate-x-1/2 rounded-full bg-zinc-900 text-white px-3 py-0.5 text-[10px] font-extrabold uppercase tracking-widest text-white shadow">
-                  {t("my_units.storage_pass", "GATE")}
-                </div>
-              </div>
-
-              <div className="mt-6 w-full max-w-[420px] rounded-xl border border-[#dfe7f5] bg-white p-3 shadow-xs">
-                <div className="text-[10px] font-bold uppercase tracking-wider text-[#8996a9]">{t("table.code", "Code")}</div>
-                <div className="mt-1 flex items-center justify-between gap-2">
-                  <code className="truncate font-mono text-xs font-bold text-[#0b1c30]">
-                    {checkInQrValue || (isSuspended ? (isVi ? "MÃ TẠM KHÓA" : "SUSPENDED") : (isVi ? "Đang tải mã..." : "Loading..."))}
-                  </code>
-                  <button
-                    type="button"
-                    onClick={handleCopyQrValue}
-                    className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#eef4ff] px-3 py-1.5 text-xs font-bold text-zinc-900 dark:text-zinc-100 hover:bg-[#dce8ff] transition"
-                  >
-                    <span className="material-symbols-outlined text-[15px]">
-                      {qrCopied ? "check" : "content_copy"}
-                    </span>
-                    {qrCopied ? t("common.copied", "Copied") : t("common.copy", "Copy")}
-                  </button>
-                </div>
-              </div>
+              <span className="material-symbols-outlined text-[48px] text-zinc-400">pin</span>
+              <p className="mt-3 max-w-[420px] text-sm font-semibold text-[#0b1c30]">
+                {awaitingHandover
+                  ? (isVi ? "Chưa bàn giao. Khi đến nhận kho, mang theo email xác nhận đặt kho và CCCD. Mã PIN trong email có hiệu lực sau khi bàn giao." : "Not handed over yet. Bring your booking confirmation email and ID card when you collect the unit. The PIN in the email works after handover.")
+                  : isSuspended
+                    ? (isVi ? "Quyền ra vào kho đang tạm khóa. Vui lòng thanh toán hóa đơn quá hạn hoặc liên hệ cơ sở." : "Access is suspended. Please pay overdue invoices or contact the facility.")
+                    : (isVi ? "Ra vào kho bằng mã PIN 6 số. Bấm nút bên dưới và nhập PIN để mở kho." : "Access the unit with your 6-digit PIN. Use the button below and enter your PIN.")}
+              </p>
+              {!awaitingHandover && (
+                <button
+                  type="button"
+                  onClick={handleBackToAccess}
+                  className="mt-3 inline-flex items-center gap-1 rounded-lg bg-[#eef4ff] px-3 py-1.5 text-xs font-bold text-zinc-900 hover:bg-[#dce8ff] transition"
+                >
+                  <span className="material-symbols-outlined text-[15px]">visibility</span>
+                  {isVi ? "Xem hoặc đổi mã PIN" : "View or change PIN"}
+                </button>
+              )}
 
               {currentFacilityCheckIn && (
                 <div className="mt-4 flex w-full max-w-[420px] items-center gap-3 rounded-xl border border-[#abefc6] bg-[#ecfdf3] p-3 text-left text-[#027a48]">
                   <span className="material-symbols-outlined text-[24px] text-[#12b76a]">verified</span>
                   <div className="text-xs">
-                    <div className="font-bold">{t("status.checked_in", "Checked In")}</div>
+                    <div className="font-bold">{isVi ? "Đã vào kho" : "Entered the facility"}</div>
                     <div className="text-[11px] text-[#067647]">
-                      {currentFacilityCheckIn.timeLabel || t("status.checked_in", "Checked In")}
+                      {currentFacilityCheckIn.timeLabel || (isVi ? "Đã vào kho" : "Entered the facility")}
                     </div>
                   </div>
                 </div>
@@ -402,7 +367,7 @@ export default function CustomerStoragePass() {
                 <div className="flex items-center justify-between py-3">
                   <span className="text-[#58657a]">{t("common.agreement", "Agreement")}</span>
                   <span className="font-mono font-bold text-[#0b1c30]">
-                    {selectedRental?.agreementNo || "AGR-HN-1006"}
+                    {selectedRental?.agreementNo || "—"}
                   </span>
                 </div>
                 <div className="flex items-center justify-between py-3">
@@ -497,6 +462,7 @@ export default function CustomerStoragePass() {
             </div>
           </div>
         ) : null}
+        </>)}
       </motion.main>
 
       <Footer />

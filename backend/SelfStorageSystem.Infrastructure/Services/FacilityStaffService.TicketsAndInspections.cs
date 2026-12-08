@@ -7,6 +7,7 @@ using SelfStorageSystem.Application.Settings;
 using SelfStorageSystem.Contracts.Common;
 using SelfStorageSystem.Contracts.Staff;
 using SelfStorageSystem.Domain.Common;
+using SelfStorageSystem.Infrastructure.Common;
 using SelfStorageSystem.Domain.Constants;
 using SelfStorageSystem.Domain.Entities;
 using SelfStorageSystem.Domain.Errors;
@@ -637,28 +638,68 @@ public partial class FacilityStaffService : IFacilityStaffService
             .Include(i => i.Agreement).ThenInclude(a => a!.UnitAllocations).ThenInclude(ua => ua.StorageUnit)
             .Include(i => i.InspectionItems)
             .Where(i => i.FacilityId == targetFacilityId &&
-                (i.InspectionType == InspectionTypeConstants.CheckOut || i.InspectionType == "move_out"));
+                        (i.InspectionType.ToLower() == InspectionTypeConstants.CheckOut ||
+                         i.InspectionType.ToLower() == InspectionTypeConstants.MoveOut));
 
         var inspections = await inspectionQuery.OrderByDescending(i => i.CreatedAt).ToListAsync(cancellationToken);
-        var inspectionByAgreement = inspections.Where(i => i.AgreementId.HasValue).GroupBy(i => i.AgreementId!.Value).ToDictionary(g => g.Key, g => g.First());
+        var inspectionsByAgreement = inspections
+            .Where(i => i.AgreementId.HasValue)
+            .GroupBy(i => i.AgreementId!.Value)
+            .ToDictionary(g => g.Key, g => g.ToList());
+
+        var agreementIds = moveOuts.Select(m => m.AgreementId)
+            .Concat(inspections.Where(i => i.AgreementId.HasValue).Select(i => i.AgreementId!.Value))
+            .Distinct()
+            .ToList();
+        var unpaidRentInvoices = agreementIds.Count == 0
+            ? new List<Invoice>()
+            : await _dbContext.Invoices
+                .AsNoTracking()
+                .Where(MoveOutDebtSettlement.IsUnpaidRentInvoiceOfAny(agreementIds))
+                .ToListAsync(cancellationToken);
+        var unpaidRentByAgreement = unpaidRentInvoices
+            .GroupBy(i => i.AgreementId!.Value)
+            .ToDictionary(g => g.Key, g => g.Sum(MoveOutDebtSettlement.Outstanding));
+        decimal UnpaidRentOf(long? agreementId) =>
+            agreementId.HasValue && unpaidRentByAgreement.TryGetValue(agreementId.Value, out var debt) ? debt : 0m;
 
         var result = new List<StaffAssignedInspectionDto>();
 
         foreach (var m in moveOuts)
         {
-            inspectionByAgreement.TryGetValue(m.AgreementId, out var insp);
+            Inspection? insp = null;
+            if (inspectionsByAgreement.TryGetValue(m.AgreementId, out var agrInspections))
+            {
+                insp = agrInspections.FirstOrDefault(i =>
+                    i.CreatedAt >= m.CreatedAt ||
+                    string.Equals(i.Status, InspectionStatusConstants.Draft, StringComparison.OrdinalIgnoreCase));
+            }
 
             var alloc = m.Agreement.UnitAllocations.FirstOrDefault(ua => ua.Status == AllocationStatusConstants.Active)
                         ?? m.Agreement.UnitAllocations.FirstOrDefault();
             var unit = alloc?.StorageUnit;
             var deposit = m.Agreement.DepositBalance;
             var totalDamage = insp?.InspectionItems?.Sum(item => item.ChargeAmount) ?? 0m;
-            var penalty = totalDamage > deposit ? totalDamage - deposit : 0m;
-            var refund = totalDamage < deposit ? deposit - totalDamage : 0m;
 
-            var itemStatus = insp != null 
+            var itemStatus = insp != null
                 ? (insp.Status.Equals("completed", StringComparison.OrdinalIgnoreCase) || insp.Status.Equals("resolved", StringComparison.OrdinalIgnoreCase) ? "completed" : "pending")
                 : (m.Status.Equals("completed", StringComparison.OrdinalIgnoreCase) ? "completed" : "pending");
+
+            var isInspected = itemStatus == "completed";
+            var penalty = isInspected && totalDamage > deposit ? totalDamage - deposit : 0m;
+            var refund = isInspected && totalDamage < deposit ? deposit - totalDamage : 0m;
+            var unpaidRentDebt = isInspected ? 0m : UnpaidRentOf(m.AgreementId);
+
+            // #77: after settlement the deposit balance is already reduced, so recomputing from it
+            // shows wrong amounts. Use what the settlement stored on the move-out request.
+            if (isInspected && m.NetRefundAmount.HasValue)
+            {
+                deposit = m.Agreement.DepositSnapshot;
+                totalDamage = m.DamageDeductionAmount;
+                unpaidRentDebt = m.OverdueDeductionAmount;
+                refund = m.NetRefundAmount.Value;
+                penalty = refund > 0m ? 0m : Math.Max(0m, totalDamage + unpaidRentDebt - deposit);
+            }
 
             if (!string.IsNullOrWhiteSpace(status) && !string.Equals(itemStatus, status.Trim(), StringComparison.OrdinalIgnoreCase))
             {
@@ -678,6 +719,7 @@ public partial class FacilityStaffService : IFacilityStaffService
                 CustomerName = m.Agreement.Customer?.FullName ?? string.Empty,
                 CustomerPhone = m.Agreement.Customer?.User?.PhoneNumber ?? string.Empty,
                 DepositAmount = deposit,
+                UnpaidRentDebt = unpaidRentDebt,
                 Status = itemStatus,
                 InspectionType = insp?.InspectionType ?? InspectionTypeConstants.CheckOut,
                 OverallCondition = insp?.OverallCondition ?? (itemStatus == "completed" ? OverallConditionConstants.Good : OverallConditionConstants.Acceptable),
@@ -724,6 +766,7 @@ public partial class FacilityStaffService : IFacilityStaffService
                 CustomerName = insp.Agreement?.Customer?.FullName ?? string.Empty,
                 CustomerPhone = insp.Agreement?.Customer?.User?.PhoneNumber ?? string.Empty,
                 DepositAmount = deposit,
+                UnpaidRentDebt = itemStatus == "completed" ? 0m : UnpaidRentOf(insp.AgreementId),
                 Status = itemStatus,
                 InspectionType = insp.InspectionType,
                 OverallCondition = insp.OverallCondition,
@@ -773,10 +816,9 @@ public partial class FacilityStaffService : IFacilityStaffService
                     .ThenInclude(ua => ua.StorageUnit)
             .Include(i => i.Agreement)
                 .ThenInclude(a => a!.MoveOutRequest)
-            .FirstOrDefaultAsync(i =>
-                i.Id == inspectionId &&
-                (i.InspectionType == InspectionTypeConstants.CheckOut || i.InspectionType == "move_out"),
-                cancellationToken);
+            .FirstOrDefaultAsync(i => i.Id == inspectionId &&
+                (i.InspectionType.ToLower() == InspectionTypeConstants.CheckOut ||
+                 i.InspectionType.ToLower() == InspectionTypeConstants.MoveOut), cancellationToken);
 
         if (inspection == null)
         {
@@ -785,11 +827,12 @@ public partial class FacilityStaffService : IFacilityStaffService
                 .Include(i => i.Agreement).ThenInclude(a => a!.Customer)
                 .Include(i => i.Agreement).ThenInclude(a => a!.UnitAllocations).ThenInclude(ua => ua.StorageUnit)
                 .Include(i => i.Agreement).ThenInclude(a => a!.MoveOutRequest)
-                .FirstOrDefaultAsync(i =>
-                    (i.InspectionType == InspectionTypeConstants.CheckOut || i.InspectionType == "move_out") &&
-                    (i.AgreementId == inspectionId ||
-                     (i.Agreement != null && i.Agreement.MoveOutRequest != null && i.Agreement.MoveOutRequest.Id == inspectionId)),
-                    cancellationToken);
+                .Where(i => (i.InspectionType.ToLower() == InspectionTypeConstants.CheckOut ||
+                             i.InspectionType.ToLower() == InspectionTypeConstants.MoveOut) &&
+                            (i.AgreementId == inspectionId ||
+                             (i.Agreement != null && i.Agreement.MoveOutRequest != null && i.Agreement.MoveOutRequest.Id == inspectionId)))
+                .OrderByDescending(i => i.CreatedAt)
+                .FirstOrDefaultAsync(cancellationToken);
         }
 
         if (inspection == null)
@@ -1037,6 +1080,21 @@ public partial class FacilityStaffService : IFacilityStaffService
             resolvedPaymentId = depPayment.Id;
         }
 
+        // BR-FIN-02 (#72, decision 08/12): unpaid rent is taken from the deposit first, then damage.
+        // From here on "deposit" is the deposit left after the debt.
+        var depositBeforeDebt = deposit;
+        var unpaidRentInvoices = await _dbContext.Invoices
+            .Where(MoveOutDebtSettlement.IsUnpaidRentInvoice(agreement.Id))
+            .ToListAsync(cancellationToken);
+        var debtDeduction = MoveOutDebtSettlement.ApplyDepositToDebt(deposit, unpaidRentInvoices, now);
+        var debtNote = string.Empty;
+        if (debtDeduction > 0m)
+        {
+            deposit -= debtDeduction;
+            agreement.DepositBalance = deposit;
+            debtNote = $" Đã trừ nợ tiền thuê chưa trả {debtDeduction:N0} đ vào cọc {depositBeforeDebt:N0} đ.";
+        }
+
         // TH1: Không hư hại (DamageCost == 0) -> Hoàn 100% cọc còn lại (nếu hợp đồng chưa bị thanh lý)
         if (damage == 0m)
         {
@@ -1051,7 +1109,9 @@ public partial class FacilityStaffService : IFacilityStaffService
                     AgreementId = agreement.Id,
                     Amount = refundAmount,
                     Currency = "VND",
-                    Reason = $"Hoàn trả 100% tiền cọc cho hợp đồng #{agreement.AgreementNo}. Nghiệm thu hiện trạng tốt, không hư hại.",
+                    Reason = debtDeduction > 0m
+                        ? $"Hoàn phần cọc còn lại cho hợp đồng #{agreement.AgreementNo}. Nghiệm thu hiện trạng tốt, không hư hại.{debtNote}"
+                        : $"Hoàn trả 100% tiền cọc cho hợp đồng #{agreement.AgreementNo}. Nghiệm thu hiện trạng tốt, không hư hại.",
                     Provider = "pending_choice",
                     IdempotencyKey = $"REFUND-AGR-{agreement.Id}-{now.ToUnixTimeSeconds()}",
                     Status = "pending",
@@ -1087,7 +1147,7 @@ public partial class FacilityStaffService : IFacilityStaffService
                     AgreementId = agreement.Id,
                     Amount = refundAmount,
                     Currency = "VND",
-                    Reason = $"Khấu trừ chi phí thiệt hại hư hại {damage:N0} đ từ tiền cọc {deposit:N0} đ. Số tiền cọc còn lại hoàn cho khách: {refundAmount:N0} đ.",
+                    Reason = $"Khấu trừ chi phí thiệt hại hư hại {damage:N0} đ từ tiền cọc {deposit:N0} đ. Số tiền cọc còn lại hoàn cho khách: {refundAmount:N0} đ.{debtNote}",
                     Provider = "pending_choice",
                     IdempotencyKey = $"REFUND-AGR-{agreement.Id}-{now.ToUnixTimeSeconds()}",
                     Status = "pending",
@@ -1182,6 +1242,13 @@ public partial class FacilityStaffService : IFacilityStaffService
             }
         }
 
+        if (debtDeduction > 0m)
+        {
+            settlementSummary += debtNote;
+            if (damage == 0m && refundAmount > 0m)
+                settlementSummary = settlementSummary.Replace("hoàn trả 100% tiền cọc", "hoàn trả phần cọc còn lại");
+        }
+
         if (unit != null)
         {
             unit.PhysicalStatus = nextUnitStatus;
@@ -1233,6 +1300,7 @@ public partial class FacilityStaffService : IFacilityStaffService
         if (moveOut != null)
         {
             moveOut.DamageDeductionAmount = damage;
+            moveOut.OverdueDeductionAmount = debtDeduction;
             moveOut.NetRefundAmount = refundAmount;
             if (extraPenalty == 0 && refundAmount == 0)
             {
@@ -1284,7 +1352,7 @@ public partial class FacilityStaffService : IFacilityStaffService
             InspectionId = inspection.Id,
             AgreementId = agreement.Id,
             AgreementNo = agreement.AgreementNo,
-            OriginalDeposit = deposit,
+            OriginalDeposit = depositBeforeDebt,
             DamageCost = damage,
             RefundAmount = refundAmount,
             ExtraPenalty = extraPenalty,

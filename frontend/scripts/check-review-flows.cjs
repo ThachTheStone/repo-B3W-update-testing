@@ -1,8 +1,8 @@
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
-const base = process.env.TEST_BASE_URL || 'http://localhost:5174';
+const base = process.env.TEST_BASE_URL || 'http://localhost:5173';
 const user = { id: 1, roles: ['Customer'], fullName: 'Review fixture', email: 'review@example.test', phoneNumber: '0900000001' };
-const facility = { id: 2, name: 'Review facility' };
+const facility = { id: 2, name: 'Review facility', openingTime: '08:30:00', closingTime: '20:15:00' };
 const type = { id: 1, code: 'STD-S', storageMode: 'standard', sizeCode: 'small', name: 'Storage S', areaM2: 4, widthM: 2, lengthM: 2, heightM: 2.5, volumeM3: 10 };
 const quote = { rentSubtotal: 1234567, durationMonths: 1, totalTaxAmount: 0, depositAmount: 0, discountAmount: 0, bookingFee: 0, firstPaymentAmount: 1234567, totalContractAmount: 1234567 };
 (async () => {
@@ -39,10 +39,13 @@ const quote = { rentSubtotal: 1234567, durationMonths: 1, totalTaxAmount: 0, dep
       await page.locator('input[type="email"]').fill(user.email);
       await page.locator('input[type="tel"]').fill(user.phoneNumber);
       await page.locator('[role="gridcell"] button:not([disabled])').first().click();
-      await page.locator('input[name="time"]').first().check();
+      assert.equal(await page.locator('input[name="time"]').count(), 0);
+      await page.getByText('08:30 – 20:15', { exact: false }).waitFor();
+      assert.equal(await page.locator('.booking-next').isDisabled(), true, 'Goods still required without appointment slots');
       await page.locator('.goods-trigger').click();
       await page.locator('input[name="goodsCategory"][value="household"]').check();
       await page.locator('.goods-done').click();
+      assert.equal(await page.locator('.booking-next').isEnabled(), true, 'Date and goods suffice without a time slot');
       await page.locator('.booking-next').click();
       await page.getByRole('status').filter({ hasText: lang === 'vi' ? 'Đang tải báo giá' : 'Loading quote' }).waitFor();
       assert.equal(await page.locator('.quote-total').count(), 0);

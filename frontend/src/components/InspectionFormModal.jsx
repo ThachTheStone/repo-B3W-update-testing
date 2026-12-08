@@ -3,6 +3,7 @@ import { useLanguage } from "../context/LanguageContext";
 import { useState, useMemo } from "react";
 import staffInspectionService from "../api/staffInspectionService";
 import MediaUpload from "./MediaUpload";
+import { settleDepositWithUnpaidRent } from "../domain/usecases/moveOutSettlement";
 
 function formatMoney(amount) {
   if (amount == null || isNaN(amount)) return "0 ₫";
@@ -49,11 +50,13 @@ const DEFAULT_DAMAGE_ITEMS = [
 
 export default function InspectionFormModal({ inspection, isOpen, onClose, onSuccess }) {
   const { t, formatCurrency } = useLanguage();
-  const deposit = Number(
+  // #72: tiền thuê chưa trả được trừ vào cọc trước khi trừ hư hại (cùng công thức với backend).
+  const { originalDeposit, debtDeduction, depositAfterDebt: deposit } = settleDepositWithUnpaidRent(
     inspection?.depositAmount ??
     inspection?.deposit ??
     inspection?.securityDeposit ??
-    0
+    0,
+    inspection?.unpaidRentDebt
   );
 
   const [hasDamage, setHasDamage] = useState(false);
@@ -205,9 +208,10 @@ export default function InspectionFormModal({ inspection, isOpen, onClose, onSuc
       role="dialog"
       aria-modal="true"
       aria-labelledby="inspection-modal-title"
+      data-lenis-prevent
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs"
     >
-      <div className="relative w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl border border-slate-100 max-h-[92vh] overflow-y-auto">
+      <div className="relative w-full max-w-2xl rounded-2xl bg-white p-6 shadow-2xl border border-slate-100 max-h-[92vh] overflow-y-auto overscroll-contain">
         {/* Header */}
         <div className="flex items-start justify-between border-b border-slate-100 pb-3">
           <div>
@@ -242,9 +246,15 @@ export default function InspectionFormModal({ inspection, isOpen, onClose, onSuc
             <span className="text-slate-600 font-medium">Tiền đặt cọc ban đầu (Deposit):</span>
           </div>
           <span className="text-sm font-extrabold text-zinc-900 dark:text-zinc-100">
-            {formatMoney(deposit)}
+            {formatMoney(originalDeposit)}
           </span>
         </div>
+        {debtDeduction > 0 && (
+          <div role="note" className="mt-2 flex items-center justify-between rounded-xl bg-amber-50 p-3 text-xs border border-amber-200 text-amber-900">
+            <span className="font-medium">Trừ tiền thuê chưa trả vào cọc:</span>
+            <span className="text-sm font-extrabold">- {formatMoney(debtDeduction)}</span>
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           {/* Toggle: Kho có bị hư hại / bẩn không? */}
@@ -296,10 +306,12 @@ export default function InspectionFormModal({ inspection, isOpen, onClose, onSuc
             <div className="rounded-2xl border border-emerald-300 bg-emerald-50/80 p-4 text-xs space-y-2 shadow-xs">
               <div className="flex items-center gap-2 font-bold text-emerald-800 text-sm">
                 <span className="material-symbols-outlined text-[20px] text-emerald-600">verified</span>
-                <span>{t("staff_inspections.intact_refund", "Kho nguyên vẹn: Hoàn trả 100% cọc")}</span>
+                <span>{debtDeduction > 0 ? "Kho nguyên vẹn: Hoàn trả phần cọc còn lại" : t("staff_inspections.intact_refund", "Kho nguyên vẹn: Hoàn trả 100% cọc")}</span>
               </div>
               <p className="text-emerald-950">
-                {t("staff_inspections.intact_refund", "Kho đạt tiêu chuẩn sạch sẽ, không có hư hại. Hoàn trả 100% cọc.")}
+                {debtDeduction > 0
+                  ? "Kho đạt tiêu chuẩn sạch sẽ, không có hư hại. Hoàn trả phần cọc còn lại sau khi trừ tiền thuê chưa trả."
+                  : t("staff_inspections.intact_refund", "Kho đạt tiêu chuẩn sạch sẽ, không có hư hại. Hoàn trả 100% cọc.")}
               </p>
               <div className="flex items-center justify-between border-t border-emerald-200 pt-2 font-semibold">
                 <span className="text-slate-600">Chi phí hư hại (DamageCost):</span>
@@ -307,7 +319,7 @@ export default function InspectionFormModal({ inspection, isOpen, onClose, onSuc
               </div>
               <div className="flex items-center justify-between font-bold text-sm">
                 <span className="text-slate-800">Số tiền hoàn cọc cho khách:</span>
-                <span className="text-emerald-700 font-extrabold">{formatMoney(deposit)} (100%)</span>
+                <span className="text-emerald-700 font-extrabold">{formatMoney(deposit)}{debtDeduction > 0 ? "" : " (100%)"}</span>
               </div>
             </div>
           )}
@@ -486,8 +498,14 @@ export default function InspectionFormModal({ inspection, isOpen, onClose, onSuc
             <div className="space-y-1.5 pt-1 text-slate-700">
               <div className="flex justify-between">
                 <span>Tiền cọc của khách hàng:</span>
-                <span className="font-semibold text-slate-900">{formatMoney(deposit)}</span>
+                <span className="font-semibold text-slate-900">{formatMoney(originalDeposit)}</span>
               </div>
+              {debtDeduction > 0 && (
+                <div className="flex justify-between">
+                  <span>Trừ tiền thuê chưa trả:</span>
+                  <span className="font-semibold text-rose-600">- {formatMoney(debtDeduction)}</span>
+                </div>
+              )}
               <div className="flex justify-between">
                 <span>Chi phí khấu trừ hư hại:</span>
                 <span className="font-semibold text-rose-600">- {formatMoney(calculation.damageCost)}</span>
@@ -503,7 +521,9 @@ export default function InspectionFormModal({ inspection, isOpen, onClose, onSuc
                 </div>
                 <p className="text-[11px] text-emerald-800">
                   {calculation.damageCost === 0
-                    ? "✓ Kho sạch sẽ: Hoàn trả 100% tiền đặt cọc cho khách hàng."
+                    ? (debtDeduction > 0
+                      ? `✓ Kho sạch sẽ: Hoàn trả phần cọc còn lại sau khi trừ ${formatMoney(debtDeduction)} tiền thuê chưa trả.`
+                      : "✓ Kho sạch sẽ: Hoàn trả 100% tiền đặt cọc cho khách hàng.")
                     : `✓ Tiền cọc đủ bù đắp thiệt hại. Hoàn lại ${formatMoney(calculation.refundAmount)} sau khi trừ ${formatMoney(calculation.damageCost)} tiền sửa chữa.`}
                 </p>
               </div>

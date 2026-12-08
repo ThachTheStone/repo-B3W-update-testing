@@ -47,7 +47,7 @@ await page.getByRole('button',{name:/Kho S/}).click();
 assert.equal(await page.getByLabel('Thể tích lưu trữ (m³)').inputValue(),'7.5');
 await page.getByRole('button',{name:'Tiếp tục →',exact:true}).click();
 await page.locator('.rdp-day_button:not([disabled])').last().click();
-await page.getByLabel('Ca 1:').check();
+if (await page.locator('input[name="time"]').count()) throw new Error('Appointment slots must not be shown');
 await page.screenshot({path:join(tmpdir(),'gobox-booking-details-desktop.png'),fullPage:true});
 await page.getByRole('button',{name:'Xem báo giá →'}).click();
 await page.getByRole('heading',{name:'Xem báo giá của bạn',exact:true}).waitFor();

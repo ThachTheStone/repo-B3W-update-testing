@@ -5,21 +5,22 @@ import { useLanguage } from "../context/LanguageContext";
 export default function RefundPreview({ agreementId, requestedMoveOutDate }) {
   const panelId = useId();
   const lock = useRef(false);
-  const { t, formatCurrency } = useLanguage();
+  const { t, formatCurrency, lang } = useLanguage();
+  const en = lang === "en";
   const [preview, setPreview] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [opened, setOpened] = useState(false);
 
+  // #74: explicit Vietnamese labels (the t() fallbacks were English). Unused rent refund and
+  // early termination fee are always 0 since #72 (no rent refund on early move-out), so they are not shown.
   const fieldDefs = [
-    { label: t("common.deposit", "Original Deposit"), key: "originalDeposit" },
-    { label: t("common.deposit_balance", "Deposit Balance"), key: "depositBalance" },
-    { label: t("moveout.unused_rent_refund", "Unused Rent Refund"), key: "estimatedUnusedRentRefund" },
-    { label: t("common.cleaning_fee", "Cleaning Fee"), key: "estimatedCleaningFee" },
-    { label: t("common.repair_fee", "Repair Fee"), key: "estimatedRepairFee" },
-    { label: t("moveout.early_termination_fee", "Early Termination Fee"), key: "earlyTerminationFee" },
-    { label: t("moveout.unpaid_charges", "Unpaid Debt / Invoices"), key: "unpaidDebt" },
-    { label: t("common.net_refund", "Estimated Net Refund"), key: "estimatedNetRefund", isBold: true },
+    { label: en ? "Original deposit" : "Tiền cọc ban đầu", key: "originalDeposit" },
+    { label: en ? "Deposit balance" : "Số dư tiền cọc", key: "depositBalance" },
+    { label: en ? "Unpaid rent / invoices" : "Tiền thuê / hóa đơn chưa thanh toán", key: "unpaidDebt" },
+    { label: en ? "Cleaning fee (after inspection)" : "Phí vệ sinh (sau nghiệm thu)", key: "estimatedCleaningFee" },
+    { label: en ? "Repair fee (after inspection)" : "Phí sửa chữa (sau nghiệm thu)", key: "estimatedRepairFee" },
+    { label: en ? "Estimated net refund" : "Ước tính tiền cọc hoàn lại", key: "estimatedNetRefund", isBold: true },
   ];
 
   async function load() {
@@ -78,11 +79,11 @@ export default function RefundPreview({ agreementId, requestedMoveOutDate }) {
             <p className="mt-1.5 text-[10px] text-slate-400">
               *{t("moveout.estimate_note", "Chỉ mang tính chất ước tính dựa trên biên bản kiểm tra kho.")}
             </p>
-            {preview.note && (
-              <p className="mt-1 text-[10px] text-slate-500 italic">
-                {preview.note}
-              </p>
-            )}
+            <p className="mt-1 text-[10px] text-slate-500 italic">
+              {en
+                ? (preview.note || "Final refund is decided after the on-site inspection. Unpaid rent is deducted from the deposit.")
+                : "Số tiền hoàn cuối cùng được chốt sau khi nhân viên nghiệm thu kho. Tiền thuê chưa trả được trừ vào cọc. Trả kho sớm không được hoàn tiền thuê."}
+            </p>
           </div>
         )}
       </div>

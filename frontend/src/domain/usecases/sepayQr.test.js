@@ -6,6 +6,7 @@ import {
   buildVietQrFallbackUrl,
   durationToMonths,
   toLocalIsoDate,
+  todayInTimeZone,
 } from "../../constants/sepayConfig.js";
 
 test("buildSePayQrUrl builds valid SePay QR URL with bank, account, amount and memo", () => {
@@ -82,6 +83,8 @@ test("buildBookingQrOrder preserves live BE reservation, checkout, unitCode, and
     },
   });
 
+  assert.equal(order.date, "10/12/2026");
+  assert.equal(order.storage.date, "10/12/2026");
   assert.equal(order.isLiveOrder, true);
   assert.equal(order.code, "RSV-20261206-00042");
   assert.equal(order.transferContent, "DH77");
@@ -89,4 +92,15 @@ test("buildBookingQrOrder preserves live BE reservation, checkout, unitCode, and
   assert.equal(order.storage.unitCode, "A-101");
   assert.equal(order.customer.name, "Nguyen Van A");
   assert.equal(order.breakdown.total, 3920000);
+});
+
+test("#78: todayInTimeZone uses the facility date, not the browser date", () => {
+  // 00:50 on 08/12 in Vietnam is 17:50 UTC on 07/12.
+  const now = new Date("2026-12-07T17:50:00Z");
+  assert.equal(toLocalIsoDate(todayInTimeZone("Asia/Ho_Chi_Minh", now)), "2026-12-08");
+  assert.equal(toLocalIsoDate(todayInTimeZone("UTC", now)), "2026-12-07");
+  assert.equal(toLocalIsoDate(todayInTimeZone(undefined, now)), "2026-12-08");
+  assert.equal(toLocalIsoDate(todayInTimeZone("Not/AZone", now)), "2026-12-08");
+  const d = todayInTimeZone("Asia/Ho_Chi_Minh", now);
+  assert.equal(d.getHours(), 0);
 });

@@ -15,8 +15,8 @@ export function resolveLoginDestination(user, path = "") {
     ["/customer/", CUSTOMER_ROLES],
     ["/staff/", [...STAFF_ROLES, ...MANAGER_ROLES]],
     ["/manager/", [...MANAGER_ROLES, ...ADMIN_ROLES]],
-    ["/ops/", [...BUSINESS_OPERATIONS_ROLES, ...ADMIN_ROLES]],
     ["/admin/", ADMIN_ROLES],
+    ["/ops/", BUSINESS_OPERATIONS_ROLES],
   ];
   if (route === "/account/profile" && getDefaultRouteForUser(user) !== "/access-denied") return next;
   if (groups.some(([prefix, allowed]) => route.startsWith(prefix) && hasAnyRole(roles, allowed))) return next;

@@ -20,13 +20,8 @@ function ManagementShell() {
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const closeMobileSidebar = useCallback(() => setMobileSidebarOpen(false), []);
 
-  // Check if current route is an Admin/Operations route or user is Admin/Operations
-  const isAdminView = Boolean(
-    profile?.isAdmin ||
-      profile?.isOperations ||
-      pathname.startsWith("/admin/") ||
-      pathname.startsWith("/ops/")
-  );
+  // Check if current route is an Admin route or user is Admin
+  const isAdminView = Boolean(profile?.isAdmin || profile?.isOperations || pathname.startsWith("/admin/"));
 
   // Khớp item menu đang kích hoạt: chính xác hoặc tiền tố cho các trang chi tiết
   const activeId = sidebarNav
@@ -34,7 +29,7 @@ function ManagementShell() {
     .find(
       (item) =>
         pathname === item.to ||
-        (item.to !== "/admin/dashboard" && item.to !== "/ops/dashboard" && pathname.startsWith(item.to))
+        (item.to !== "/admin/dashboard" && pathname.startsWith(item.to))
     )?.id;
 
   // Hiển thị thanh FacilitySwitcher khi đang ở các trang Manager để quản lý kho
@@ -48,8 +43,7 @@ function ManagementShell() {
         isOpen={mobileSidebarOpen}
         onClose={closeMobileSidebar}
         isAdmin={Boolean(isAdminView)}
-        homeTo={profile?.isAdmin ? "/admin/dashboard" : profile?.isOperations ? "/ops/dashboard" : "/manager/dashboard"}
-        consoleLabel={profile?.isOperations ? "Business Operations Console" : undefined}
+        homePath={profile?.isOperations ? "/ops/dashboard" : profile?.isAdmin ? "/admin/dashboard" : "/manager/dashboard"}
       />
       <div className="flex min-w-0 flex-1 flex-col w-full">
         <AdminTopbar
@@ -60,7 +54,7 @@ function ManagementShell() {
           logout={logout}
           onToggleMobileSidebar={() => setMobileSidebarOpen((prev) => !prev)}
         />
-        {isManagerRoute && <FacilitySwitcher />}
+        {(isManagerRoute || pathname === "/ops/pricing") && <FacilitySwitcher />}
         <main id="admin-content" className="admin-content min-w-0 flex-1 w-full px-4 py-6 lg:px-8 lg:py-8">
           <Outlet />
         </main>

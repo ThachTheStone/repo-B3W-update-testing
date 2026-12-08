@@ -4,12 +4,23 @@ import { Link } from "react-router-dom";
 import managerService from "../api/managerCoreService";
 import { useManagerFacility } from "../context/ManagerFacilityContext";
 import { FacilityBarActions } from "../components/FacilitySwitcher";
+import { GoodsSummary } from "../components/BookingGoods";
 import { formatVnd } from "../lib/utils";
 
 export default function ManagerDashboard() {
-  const { t, formatCurrency } = useLanguage();
+  const { t, lang } = useLanguage();
+  // #74: inline labels that had only English text.
+  const L = (vi, en) => (lang === "en" ? en : vi);
   const { facilityId, loading: facilityLoading } = useManagerFacility();
   const [data, setData] = useState(null);
+  const [checkIns, setCheckIns] = useState([]);
+  const [staffList, setStaffList] = useState([]);
+  const [staffDrafts, setStaffDrafts] = useState({});
+  const [unitDrafts, setUnitDrafts] = useState({});
+  const [swapOpenId, setSwapOpenId] = useState(null);
+  const [busyReservationId, setBusyReservationId] = useState(null);
+  const [checkInNotice, setCheckInNotice] = useState("");
+  const [checkInError, setCheckInError] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -21,14 +32,84 @@ export default function ManagerDashboard() {
     setLoading(true);
     setError("");
     try {
-      const res = await managerService.getDashboard(facilityId);
-      setData(res);
+      const [dashRes, checkInsRes, staffRes] = await Promise.all([
+        managerService.getDashboard(facilityId),
+        managerService.getFacilityCheckIns(facilityId, { status: "confirmed" }).catch(() => []),
+        managerService.getFacilityStaff(facilityId, { pageSize: 100 }).catch(() => ({ items: [] })),
+      ]);
+      setData(dashRes);
+      const list = Array.isArray(checkInsRes) ? checkInsRes : [];
+      setCheckIns(list);
+      const staffItems = Array.isArray(staffRes?.items)
+        ? staffRes.items
+        : Array.isArray(staffRes)
+        ? staffRes
+        : [];
+      setStaffList(staffItems.filter((s) => String(s.status || "active").toLowerCase() === "active"));
+      setStaffDrafts((prev) => {
+        const next = { ...prev };
+        list.forEach((item) => {
+          if (next[item.reservationId] === undefined) {
+            next[item.reservationId] = item.assignedStaffId ? String(item.assignedStaffId) : "";
+          }
+        });
+        return next;
+      });
     } catch (err) {
       setError(err?.message || "Unable to load facility dashboard.");
     } finally {
       setLoading(false);
     }
   }, [facilityId, facilityLoading]);
+
+  async function handleAssignStaff(reservationId) {
+    const selectedStaffId = staffDrafts[reservationId];
+    setBusyReservationId(reservationId);
+    setCheckInError("");
+    setCheckInNotice("");
+    try {
+      const res = await managerService.assignCheckInStaff(reservationId, {
+        staffUserId: selectedStaffId ? Number(selectedStaffId) : null,
+      });
+      setCheckInNotice(
+        res?.assignedStaffName
+          ? `Đã giao đơn ${res.reservationCode} cho nhân viên ${res.assignedStaffName}.`
+          : `Đã gỡ phân công nhân viên cho đơn ${res?.reservationCode || reservationId}.`
+      );
+      await loadDashboard();
+    } catch (err) {
+      setCheckInError(err?.message || "Không thể giao việc nhận kho cho nhân viên.");
+    } finally {
+      setBusyReservationId(null);
+    }
+  }
+
+  async function handleSwapUnit(item) {
+    const draft = unitDrafts[item.reservationId] || {};
+    const targetUnitId = draft.storageUnitId || item.availableBackupUnits?.[0]?.unitId;
+    if (!targetUnitId) return;
+
+    setBusyReservationId(item.reservationId);
+    setCheckInError("");
+    setCheckInNotice("");
+    try {
+      const res = await managerService.assignReservationUnit(item.reservationId, {
+        storageUnitId: Number(targetUnitId),
+        reason: draft.reason?.trim() || "Quản lý cơ sở điều phối đổi ô kho trước khi bàn giao",
+      });
+      setSwapOpenId(null);
+      setCheckInNotice(
+        `Đã đổi ô kho đơn ${res.reservationCode}: ${res.oldUnitCode || "—"} → ${res.newUnitCode}${
+          res.customerNotifiedByEmail ? " (đã gửi email cho khách)." : "."
+        }`
+      );
+      await loadDashboard();
+    } catch (err) {
+      setCheckInError(err?.message || "Không thể đổi ô kho cho đơn đặt chỗ.");
+    } finally {
+      setBusyReservationId(null);
+    }
+  }
 
   useEffect(() => {
     if (!facilityLoading && !facilityId) {
@@ -187,7 +268,7 @@ export default function ManagerDashboard() {
 
                 <div className="flex items-center justify-between rounded-md border border-slate-100 bg-slate-50/70 p-3">
                   <div>
-                    <div className="text-xs font-bold text-slate-800">Check-out</div>
+                    <div className="text-xs font-bold text-slate-800">{L("Khách trả kho", "Move-outs")}</div>
 
                   </div>
                   <div className="text-xl font-bold text-slate-900">
@@ -198,7 +279,7 @@ export default function ManagerDashboard() {
                 <div className="flex items-center justify-between rounded-md border border-slate-100 bg-slate-50/70 p-3">
                   <div>
                     <div className="text-xs font-bold text-slate-800">{t("manager.unit_inspections", "Kiểm tra ô kho")}</div>
-                    <div className="text-xs text-slate-500">Maintenance &amp; condition review</div>
+                    <div className="text-xs text-slate-500">{L("Bảo trì và kiểm tra tình trạng", "Maintenance & condition review")}</div>
                   </div>
                   <div className="text-xl font-bold text-slate-900">
                     {stats.dailySchedule.todayInspectionsCount}
@@ -211,7 +292,7 @@ export default function ManagerDashboard() {
                   to="/manager/tickets"
                   className="block text-center text-xs font-semibold text-blue-600 hover:underline"
                 >
-                  View Facility Tickets &amp; Tasks &rarr;
+                  {L("Xem sự cố và nhiệm vụ của cơ sở →", "View Facility Tickets & Tasks →")}
                 </Link>
               </div>
             </div>
@@ -219,40 +300,191 @@ export default function ManagerDashboard() {
             {/* Inventory Distribution */}
             <div className="rounded-lg border border-slate-200 bg-white p-4 lg:col-span-2">
               <div className="flex items-center justify-between border-b border-slate-100 pb-3">
-                <h2 className="text-sm font-bold text-slate-900">Unit Status Distribution</h2>
+                <h2 className="text-sm font-bold text-slate-900">{L("Phân bố trạng thái ô kho", "Unit Status Distribution")}</h2>
                 <Link to="/manager/units" className="text-xs font-semibold text-blue-600 hover:underline">
-                  Units &amp; Layout &rarr;
+                  {L("Ô kho và mặt bằng →", "Units & Layout →")}
                 </Link>
               </div>
 
               <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
                 <div className="rounded-md border border-slate-200 bg-slate-50 p-3 text-center">
-                  <div className="text-xs font-medium text-slate-500">Total</div>
+                  <div className="text-xs font-medium text-slate-500">{L("Tổng", "Total")}</div>
                   <div className="mt-1 text-xl font-bold text-slate-900">{stats.totalUnits}</div>
-                  <div className="mt-0.5 text-xs text-slate-400">All Units</div>
+                  <div className="mt-0.5 text-xs text-slate-400">{L("Tất cả ô kho", "All Units")}</div>
                 </div>
                 <div className="rounded-md border border-blue-200 bg-blue-50/70 p-3 text-center">
-                  <div className="text-xs font-medium text-blue-700">Occupied</div>
+                  <div className="text-xs font-medium text-blue-700">{L("Đang thuê", "Occupied")}</div>
                   <div className="mt-1 text-xl font-bold text-blue-900">{stats.occupiedUnits}</div>
-                  <div className="mt-0.5 text-xs text-blue-600">Active</div>
+                  <div className="mt-0.5 text-xs text-blue-600">{L("Đang hoạt động", "Active")}</div>
                 </div>
                 <div className="rounded-md border border-emerald-200 bg-emerald-50/70 p-3 text-center">
-                  <div className="text-xs font-medium text-emerald-700">Available</div>
+                  <div className="text-xs font-medium text-emerald-700">{L("Trống", "Available")}</div>
                   <div className="mt-1 text-xl font-bold text-emerald-900">{stats.availableUnits}</div>
-                  <div className="mt-0.5 text-xs text-emerald-600">Ready</div>
+                  <div className="mt-0.5 text-xs text-emerald-600">{L("Sẵn sàng", "Ready")}</div>
                 </div>
                 <div className="rounded-md border border-amber-200 bg-amber-50/70 p-3 text-center">
-                  <div className="text-xs font-medium text-amber-700">Reserved</div>
+                  <div className="text-xs font-medium text-amber-700">{L("Đã giữ chỗ", "Reserved")}</div>
                   <div className="mt-1 text-xl font-bold text-amber-900">{stats.reservedUnits}</div>
-                  <div className="mt-0.5 text-xs text-amber-600">Pending</div>
+                  <div className="mt-0.5 text-xs text-amber-600">{L("Chờ nhận kho", "Pending")}</div>
                 </div>
                 <div className="rounded-md border border-rose-200 bg-rose-50/70 p-3 text-center">
-                  <div className="text-xs font-medium text-rose-700">Maintenance</div>
+                  <div className="text-xs font-medium text-rose-700">{L("Bảo trì", "Maintenance")}</div>
                   <div className="mt-1 text-xl font-bold text-rose-900">{stats.maintenanceUnits}</div>
-                  <div className="mt-0.5 text-xs text-rose-600">Repair</div>
+                  <div className="mt-0.5 text-xs text-rose-600">{L("Đang sửa", "Repair")}</div>
                 </div>
               </div>
             </div>
+          </div>
+          {/* Row 3: Pending Check-ins — FM assigns Staff & swaps Units (Flow 2, D7/D13) */}
+          <div className="rounded-lg border border-slate-200 bg-white p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <div>
+                <h2 className="text-sm font-bold text-slate-900">
+                  Việc nhận kho chờ bàn giao ({checkIns.length})
+                </h2>
+                <p className="text-xs text-slate-500">
+                  Giao nhân viên phụ trách nhận kho và đổi ô kho (nếu cần) trước khi khách đến.
+                </p>
+              </div>
+            </div>
+
+            {checkInNotice && (
+              <div className="mt-3 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
+                {checkInNotice}
+              </div>
+            )}
+            {checkInError && (
+              <div role="alert" className="mt-3 rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800">
+                {checkInError}
+              </div>
+            )}
+
+            {checkIns.length === 0 ? (
+              <div className="py-6 text-center text-xs text-slate-400">
+                Hiện không có đơn đặt chỗ nào ở trạng thái chờ nhận kho (confirmed).
+              </div>
+            ) : (
+              <div className="mt-3 space-y-3">
+                {checkIns.map((item) => {
+                  const isBusy = busyReservationId === item.reservationId;
+                  const isSwapOpen = swapOpenId === item.reservationId;
+                  const backupUnits = item.availableBackupUnits || [];
+                  const draftUnit = unitDrafts[item.reservationId] || {};
+                  return (
+                    <div key={item.reservationId} className="rounded-lg border border-slate-200 bg-slate-50/60 p-3 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-bold text-slate-900">{item.reservationCode}</span>
+                          <span className="rounded bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700 border border-blue-200">
+                            Ô {item.assignedUnitCode || "Chưa gán"} · {item.unitTypeName}
+                          </span>
+                          <span
+                            className={`rounded px-2 py-0.5 text-[11px] font-semibold border ${
+                              item.assignedStaffName
+                                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                : "bg-amber-50 text-amber-700 border-amber-200"
+                            }`}
+                          >
+                            {item.assignedStaffName ? `Staff: ${item.assignedStaffName}` : "Chưa giao Staff"}
+                          </span>
+                        </div>
+                        <span className="text-slate-500">
+                          Nhận kho: <strong className="text-slate-800">{item.startDate}</strong> → {item.endDate}
+                        </span>
+                      </div>
+
+                      <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-slate-600">
+                        <span>
+                          Khách: <strong className="text-slate-800">{item.customerName}</strong> ({item.customerPhone || "—"})
+                        </span>
+                        <span className="font-semibold text-slate-800">{formatVnd(item.quotedTotal)}</span>
+                      </div>
+
+                      <GoodsSummary categories={item.goodsCategories} description={item.goodsDescription} />
+
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-2.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <select
+                            aria-label={`Chọn nhân viên cho đơn ${item.reservationCode}`}
+                            value={staffDrafts[item.reservationId] ?? ""}
+                            onChange={(e) =>
+                              setStaffDrafts((prev) => ({ ...prev, [item.reservationId]: e.target.value }))
+                            }
+                            className="h-8 rounded-md border border-slate-300 bg-white px-2 text-xs text-slate-800"
+                          >
+                            <option value="">-- Chưa giao nhân viên --</option>
+                            {staffList.map((st) => (
+                              <option key={st.userId || st.id} value={String(st.userId || st.id)}>
+                                {st.fullName || st.name} ({st.email})
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => handleAssignStaff(item.reservationId)}
+                            className="h-8 rounded-md bg-slate-900 px-3 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+                          >
+                            {isBusy ? "Đang lưu..." : "Giao việc"}
+                          </button>
+                        </div>
+
+                        {backupUnits.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => setSwapOpenId(isSwapOpen ? null : item.reservationId)}
+                            className="h-8 rounded-md border border-amber-300 bg-amber-50 px-3 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+                          >
+                            {isSwapOpen ? "Đóng đổi ô" : `Đổi ô kho (${backupUnits.length} ô trống)`}
+                          </button>
+                        )}
+                      </div>
+
+                      {isSwapOpen && backupUnits.length > 0 && (
+                        <div className="mt-2.5 flex flex-wrap items-center gap-2 rounded-md border border-amber-200 bg-amber-50/70 p-2.5">
+                          <select
+                            value={draftUnit.storageUnitId || String(backupUnits[0].unitId)}
+                            onChange={(e) =>
+                              setUnitDrafts((prev) => ({
+                                ...prev,
+                                [item.reservationId]: { ...prev[item.reservationId], storageUnitId: e.target.value },
+                              }))
+                            }
+                            className="h-8 rounded-md border border-amber-300 bg-white px-2 text-xs text-slate-800"
+                          >
+                            {backupUnits.map((bu) => (
+                              <option key={bu.unitId} value={String(bu.unitId)}>
+                                {bu.unitCode} ({bu.unitTypeName})
+                              </option>
+                            ))}
+                          </select>
+                          <input
+                            type="text"
+                            value={draftUnit.reason || ""}
+                            onChange={(e) =>
+                              setUnitDrafts((prev) => ({
+                                ...prev,
+                                [item.reservationId]: { ...prev[item.reservationId], reason: e.target.value },
+                              }))
+                            }
+                            placeholder="Lý do đổi ô (tùy chọn)"
+                            className="h-8 flex-1 min-w-[180px] rounded-md border border-amber-300 bg-white px-2.5 text-xs"
+                          />
+                          <button
+                            type="button"
+                            disabled={isBusy}
+                            onClick={() => handleSwapUnit(item)}
+                            className="h-8 rounded-md bg-amber-600 px-3 text-xs font-semibold text-white hover:bg-amber-700 disabled:opacity-50"
+                          >
+                            Xác nhận đổi ô
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </>
       )}

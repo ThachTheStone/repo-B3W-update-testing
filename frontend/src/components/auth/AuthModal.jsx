@@ -1,3 +1,4 @@
+import { apiErrorPair } from "../../domain/usecases/apiErrorText";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import authApi from "../../services/api/authApi";
@@ -61,8 +62,15 @@ function Divider({ children }) {
   );
 }
 
+// Backend errors carry an English message plus a stable errorCode; known codes are translated (#53).
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 export default function AuthModal({ mode, onModeChange, onClose, lang = "vi", next }) {
   const L = (vi, en) => (lang === "vi" ? vi : en);
+  // Messages are kept as [vi, en] pairs and translated when drawn, so switching VIE/ENG re-translates
+  // an error that is already on screen. Server text that has no translation stays a plain string.
+  const T = (vi, en) => [vi, en];
+  const show = (msg) => (Array.isArray(msg) ? L(msg[0], msg[1]) : msg);
   const dialogRef = useRef(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -84,9 +92,18 @@ export default function AuthModal({ mode, onModeChange, onClose, lang = "vi", ne
   const [cooldown, setCooldown] = useState(0);
 
   // Server/network failures get a plain message; validation errors keep the server's wording.
-  const errText = (err, fallback) => (!err?.status || err.status >= 500
-    ? L("Máy chủ GoBox đang không phản hồi. Vui lòng thử lại sau ít phút.", "GoBox is not responding right now. Please try again in a few minutes.")
-    : err?.message || fallback);
+  const errText = (err, fallback) => {
+    if (!err?.status || err.status >= 500) {
+      return T("Máy chủ GoBox đang không phản hồi. Vui lòng thử lại sau ít phút.", "GoBox is not responding right now. Please try again in a few minutes.");
+    }
+    const known = apiErrorPair(err);
+    if (known) return T(known[0], known[1]);
+    // ASP.NET model validation answers 400 with an English ProblemDetails title and no errorCode.
+    if (err.status === 400 && err?.raw?.errors && !err?.raw?.errorCode) {
+      return T("Thông tin nhập chưa hợp lệ. Vui lòng kiểm tra lại.", "Some details are not valid. Please check and try again.");
+    }
+    return err?.message || fallback;
+  };
 
   const switchMode = (next) => { setError(""); setInfo(""); onModeChange(next); };
 
@@ -128,15 +145,15 @@ export default function AuthModal({ mode, onModeChange, onClose, lang = "vi", ne
 
   const finish = (res) => {
     const token = res?.data?.accessToken;
-    if (!token) { setError(L("Máy chủ không trả về phiên đăng nhập.", "The server did not return a session.")); return; }
-    setInfo(L("Đăng nhập thành công! Đang chuyển tới tài khoản…", "Signed in! Taking you to your account…"));
+    if (!token) { setError(T("Máy chủ không trả về phiên đăng nhập.", "The server did not return a session.")); return; }
+    setInfo(T("Đăng nhập thành công! Đang chuyển tới tài khoản…", "Signed in! Taking you to your account…"));
     handOffToApp(token, next);
   };
 
   const onGoogle = useCallback(async (idToken) => {
     setError(""); setBusy(true);
     try { finish(await authApi.googleLogin(idToken)); }
-    catch (err) { setError(errText(err, L("Đăng nhập Google thất bại.", "Google sign-in failed."))); }
+    catch (err) { setError(errText(err, T("Đăng nhập Google thất bại.", "Google sign-in failed."))); }
     finally { setBusy(false); }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lang]);
@@ -145,7 +162,10 @@ export default function AuthModal({ mode, onModeChange, onClose, lang = "vi", ne
     e.preventDefault();
     setError(""); setInfo(""); setUnverified(false);
     const cleanEmail = email.trim();
-    if (!cleanEmail || !password) { setError(L("Vui lòng nhập email và mật khẩu.", "Please enter your email and password.")); return; }
+    if (!cleanEmail || !password) { setError(T("Vui lòng nhập email và mật khẩu.", "Please enter your email and password.")); return; }
+    // Email format only. Password length is not checked at sign-in: older accounts (and the local test
+    // accounts, password "1") may have short passwords; the server decides, with one message for both cases.
+    if (!EMAIL_PATTERN.test(cleanEmail)) { setError(T("Email không hợp lệ. Vui lòng kiểm tra lại.", "Please enter a valid email address.")); return; }
     setBusy(true);
     try {
       const res = await authApi.login({ email: cleanEmail, password });
@@ -153,9 +173,9 @@ export default function AuthModal({ mode, onModeChange, onClose, lang = "vi", ne
       else localStorage.removeItem(STORAGE_KEYS.REMEMBERED_EMAIL);
       finish(res);
     } catch (err) {
-      const msg = errText(err, L("Đăng nhập thất bại.", "Sign-in failed."));
+      const msg = errText(err, T("Đăng nhập thất bại.", "Sign-in failed."));
       setError(msg);
-      if (/chưa (được )?kích hoạt|not activated|otp/i.test(msg)) setUnverified(true);
+      if (err?.raw?.errorCode === "Auth.AccountNotActivated" || /chưa (được )?kích hoạt|not activated|otp/i.test(show(msg))) setUnverified(true);
     } finally { setBusy(false); }
   };
 
@@ -167,43 +187,44 @@ export default function AuthModal({ mode, onModeChange, onClose, lang = "vi", ne
       identityNumber: reg.identityNumber.trim(), password: reg.password,
     };
     if (!data.fullName || !data.email || !data.phoneNumber || !data.identityNumber || !data.password) {
-      setError(L("Vui lòng điền đầy đủ các ô bắt buộc.", "Please fill in every required field.")); return;
+      setError(T("Vui lòng điền đầy đủ các ô bắt buộc.", "Please fill in every required field.")); return;
     }
-    if (!/^\d{9,12}$/.test(data.identityNumber)) { setError(L("Số CCCD phải gồm 9–12 chữ số.", "ID number must be 9–12 digits.")); return; }
-    if (data.password.length < 6) { setError(L("Mật khẩu cần ít nhất 6 ký tự.", "Password needs at least 6 characters.")); return; }
-    if (data.password !== reg.confirm) { setError(L("Mật khẩu nhập lại không khớp.", "Passwords do not match.")); return; }
-    if (!agree) { setError(L("Bạn cần đồng ý với điều khoản để tiếp tục.", "Please accept the terms to continue.")); return; }
+    if (!EMAIL_PATTERN.test(data.email)) { setError(T("Email không hợp lệ. Vui lòng kiểm tra lại.", "Please enter a valid email address.")); return; }
+    if (!/^\d{9,12}$/.test(data.identityNumber)) { setError(T("Số CCCD phải gồm 9–12 chữ số.", "ID number must be 9–12 digits.")); return; }
+    if (data.password.length < 6) { setError(T("Mật khẩu cần ít nhất 6 ký tự.", "Password needs at least 6 characters.")); return; }
+    if (data.password !== reg.confirm) { setError(T("Mật khẩu nhập lại không khớp.", "Passwords do not match.")); return; }
+    if (!agree) { setError(T("Bạn cần đồng ý với điều khoản để tiếp tục.", "Please accept the terms to continue.")); return; }
     setBusy(true);
     try {
       const res = await authApi.register(data);
-      const devOtp = res?.data?.devOtpCode;
       setOtpEmail(data.email);
       setOtp("");
       setCooldown(Number(res?.data?.cooldownSeconds ?? res?.cooldownSeconds ?? 60) || 60);
       onModeChange("otp");
+      const devOtp = res?.data?.devOtpCode;
       setInfo(
         devOtp
-          ? L(`Chế độ Dev (chưa cấu hình SMTP): Mã OTP là ${devOtp}`, `Dev mode (SMTP not configured): OTP is ${devOtp}`)
-          : (res?.message || L(`Đã gửi mã OTP 6 số tới ${data.email}.`, `A 6-digit code was sent to ${data.email}.`))
+          ? T(`Chế độ Dev (chưa cấu hình SMTP): Mã OTP là ${devOtp}`, `Dev mode (SMTP not configured): OTP is ${devOtp}`)
+          : (res?.message || T(`Đã gửi mã OTP 6 số tới ${data.email}.`, `A 6-digit code was sent to ${data.email}.`))
       );
     } catch (err) {
-      setError(errText(err, L("Đăng ký thất bại.", "Sign-up failed.")));
+      setError(errText(err, T("Đăng ký thất bại.", "Sign-up failed.")));
     } finally { setBusy(false); }
   };
 
   const openOtpForLoginEmail = () => {
     setOtpEmail(email.trim()); setOtp(""); setError("");
     onModeChange("otp");
-    setInfo(L(`Nhập mã OTP đã gửi tới ${email.trim()}.`, `Enter the code sent to ${email.trim()}.`));
+    setInfo(T(`Nhập mã OTP đã gửi tới ${email.trim()}.`, `Enter the code sent to ${email.trim()}.`));
   };
 
   const submitOtp = async (e) => {
     e.preventDefault();
     setError("");
-    if (!/^\d{6}$/.test(otp.trim())) { setError(L("Mã OTP gồm đúng 6 chữ số.", "The code has exactly 6 digits.")); return; }
+    if (!/^\d{6}$/.test(otp.trim())) { setError(T("Mã OTP gồm đúng 6 chữ số.", "The code has exactly 6 digits.")); return; }
     setBusy(true);
     try { finish(await authApi.verifyOtp({ email: otpEmail, otpCode: otp.trim() })); }
-    catch (err) { setError(errText(err, L("Mã OTP không đúng hoặc đã hết hạn.", "Invalid or expired code."))); }
+    catch (err) { setError(errText(err, T("Mã OTP không đúng hoặc đã hết hạn.", "Invalid or expired code."))); }
     finally { setBusy(false); }
   };
 
@@ -215,11 +236,11 @@ export default function AuthModal({ mode, onModeChange, onClose, lang = "vi", ne
       const devOtp = res?.data?.devOtpCode;
       setInfo(
         devOtp
-          ? L(`Chế độ Dev: Mã OTP mới là ${devOtp}`, `Dev mode: new OTP is ${devOtp}`)
-          : (res?.message || L("Đã gửi lại mã OTP.", "A new code has been sent."))
+          ? T(`Chế độ Dev (chưa cấu hình SMTP): Mã OTP là ${devOtp}`, `Dev mode (SMTP not configured): OTP is ${devOtp}`)
+          : (res?.message || T("Đã gửi lại mã OTP.", "A new code has been sent."))
       );
       setCooldown(Number(res?.data?.cooldownSeconds ?? res?.cooldownSeconds ?? 60) || 60);
-    } catch (err) { setError(errText(err, L("Không gửi lại được mã.", "Could not resend the code."))); }
+    } catch (err) { setError(errText(err, T("Không gửi lại được mã.", "Could not resend the code."))); }
     finally { setBusy(false); }
   };
 
@@ -246,8 +267,8 @@ export default function AuthModal({ mode, onModeChange, onClose, lang = "vi", ne
             <GoogleSignInButton onCredential={onGoogle} lang={lang} />
             <Divider>{L("Hoặc đăng nhập với GoBox", "Or sign in with GoBox")}</Divider>
             <form onSubmit={submitLogin} className="space-y-3" noValidate>
-              <Notice tone="error">{error}</Notice>
-              <Notice>{info}</Notice>
+              <Notice tone="error">{show(error)}</Notice>
+              <Notice>{show(info)}</Notice>
               {unverified && (
                 <button type="button" onClick={openOtpForLoginEmail} className={`${linkBtn} text-[13px]`}>
                   {L("Tài khoản chưa kích hoạt — nhập mã OTP", "Account not activated — enter your code")}
@@ -279,7 +300,7 @@ export default function AuthModal({ mode, onModeChange, onClose, lang = "vi", ne
 
         {mode === "register" && (
           <form onSubmit={submitRegister} className="mt-5 space-y-3" noValidate>
-            <Notice tone="error">{error}</Notice>
+            <Notice tone="error">{show(error)}</Notice>
             <Field id="auth-reg-name" label={L("Họ tên", "Full name")}>
               <input id="auth-reg-name" autoComplete="name" required value={reg.fullName} onChange={patchReg("fullName")} placeholder={L("Họ và tên", "Full name")} className={inputCls} />
             </Field>
@@ -326,8 +347,8 @@ export default function AuthModal({ mode, onModeChange, onClose, lang = "vi", ne
             <p className="text-[14px] text-ds-muted dark:text-zinc-400">
               {L("Nhập mã 6 số đã gửi tới", "Enter the 6-digit code sent to")} <strong className="text-ds-ink dark:text-zinc-100">{otpEmail}</strong>
             </p>
-            <Notice tone="error">{error}</Notice>
-            <Notice>{info}</Notice>
+            <Notice tone="error">{show(error)}</Notice>
+            <Notice>{show(info)}</Notice>
             <Field id="auth-otp" label={L("Mã OTP", "Verification code")}>
               <input id="auth-otp" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required value={otp}
                 onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="••••••"

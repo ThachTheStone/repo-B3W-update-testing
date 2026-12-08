@@ -342,7 +342,9 @@ function CustomerPaymentCheckout() {
                 </div>
                 {partialInfo && (
                   <div className="mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
-                    Partial payment received: {formatCurrency(partialInfo.paidAmount)} / {formatCurrency(partialInfo.totalAmount)}. Please transfer remaining {formatCurrency(partialInfo.remainingAmount)}.
+                    {lang === "en"
+                      ? `Partial payment received: ${formatCurrency(partialInfo.paidAmount)} / ${formatCurrency(partialInfo.totalAmount)}. Please transfer the remaining ${formatCurrency(partialInfo.remainingAmount)}.`
+                      : `Đã nhận một phần: ${formatCurrency(partialInfo.paidAmount)} / ${formatCurrency(partialInfo.totalAmount)}. Vui lòng chuyển nốt ${formatCurrency(partialInfo.remainingAmount)}.`}
                   </div>
                 )}
 

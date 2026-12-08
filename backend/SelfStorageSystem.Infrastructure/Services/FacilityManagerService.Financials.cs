@@ -355,13 +355,13 @@ public partial class FacilityManagerService : IFacilityManagerService
             .Include(r => r.Agreement)
                 .ThenInclude(a => a!.Customer)
             .Include(r => r.Agreement)
-                .ThenInclude(a => a!.MoveOutRequest)
-            .Include(r => r.Agreement)
                 .ThenInclude(a => a!.Invoices)
                     .ThenInclude(i => i.InvoiceLines)
             .Include(r => r.Agreement)
                 .ThenInclude(a => a!.Inspections)
                     .ThenInclude(i => i.InspectionItems)
+            .Include(r => r.Agreement)
+                .ThenInclude(a => a!.MoveOutRequest)
             .Include(r => r.RefundApproval)
             .Where(r => r.Agreement != null && r.Agreement.FacilityId == facilityId)
             .OrderByDescending(r => r.CreatedAt)
@@ -397,14 +397,7 @@ public partial class FacilityManagerService : IFacilityManagerService
                 ? r.Amount
                 : Math.Max(0m, deposit - estimatedDeductions);
 
-            var (bankName, accNumber, holder, _) = ExtractBankInfo(r.Reason);
-            if (string.IsNullOrWhiteSpace(accNumber) && r.Agreement?.MoveOutRequest != null)
-            {
-                var (moBank, moAcc, moHolder, _) = ExtractBankInfo(r.Agreement.MoveOutRequest.Reason);
-                bankName ??= moBank;
-                accNumber ??= moAcc;
-                holder ??= moHolder;
-            }
+            var (bankName, accNumber, holder, _) = RefundBankInfo(r);
 
             return new ManagerRefundApprovalDto
 
