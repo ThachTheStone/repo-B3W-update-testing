@@ -159,7 +159,7 @@ public partial class CustomerRentalService
                 Reason: mo.Reason,
                 CreatedAt: mo.CreatedAt,
                 MoveOutRequestId: mo.Id,
-                MoveOutQrToken: _qrTokenService?.IssueToken("move_out", agreement.ReservationId > 0 ? agreement.ReservationId : null, agreement.Id, customerId, agreement.FacilityId, TimeSpan.FromDays(14)),
+                MoveOutQrToken: null, // D16 (#52): no move-out QR
                 BankName: mo.BankName,
                 BankAccountNo: mo.BankAccountNo,
                 BankAccountHolder: mo.BankAccountHolder,

@@ -429,17 +429,8 @@ public class CustomerReservationService : ICustomerReservationService
         var invoice = reservation.Invoices.OrderByDescending(i => i.CreatedAt).FirstOrDefault();
         var redemption = reservation.PromotionRedemptions.FirstOrDefault();
 
+        // D13/D16 (#52): no check-in QR.
         string? checkInQrToken = null;
-        if (reservation.Status == ReservationStatusConstants.Confirmed)
-        {
-            checkInQrToken = _qrTokenService?.IssueToken(
-                "checkin",
-                reservation.Id,
-                reservation.RentalAgreement?.Id,
-                reservation.CustomerId,
-                reservation.FacilityId,
-                TimeSpan.FromDays(90));
-        }
 
         return new ReservationDetailDto
         {

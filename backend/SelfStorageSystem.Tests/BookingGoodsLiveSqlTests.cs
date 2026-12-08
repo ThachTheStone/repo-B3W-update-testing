@@ -75,8 +75,7 @@ public class BookingGoodsLiveSqlTests : IClassFixture<SqlServerCleanInstallFixtu
         var lookup=await Read(await staff.GetAsync("/api/v1/staff/reservations/lookup?facilityId=1&status=confirmed"));
         var rows=lookup.ValueKind==JsonValueKind.Array?lookup:lookup.GetProperty("items");
         Goods(rows.EnumerateArray().Single(x=>x.GetProperty("reservationId").GetInt64()==id));
-        var paymentStatus = await Read(await customer.GetAsync($"/api/v1/payments/{payment.GetProperty("paymentId").GetInt64()}/status"));
-        Goods((await Read(await staff.PostAsJsonAsync("/api/v1/staff/check-ins/verify-qr", new VerifyCheckInQrRequest(paymentStatus.GetProperty("checkInQrToken").GetString()!, 1)))).GetProperty("reservation"));
+        // D13/D16 (#52): no check-in QR; staff works from the lookup row above.
         var confirmed=await Read(await staff.PostAsJsonAsync("/api/v1/staff/check-ins/confirm",new ConfirmCheckInRequest {
             ReservationId=id,
             IdentityVerification=new IdentityVerificationInput {Method="government_id",DocumentNumber=await fixture.GetIdentityNumberByEmailAsync("customer.one@example.test"),FullNameMatched=true},

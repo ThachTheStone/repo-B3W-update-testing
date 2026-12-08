@@ -70,49 +70,11 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
     setError("");
   }
 
-  async function verifyQrCode(rawCode) {
-    const code = String(rawCode || query || "").trim();
-    if (!code) {
-      setError("Vui lòng nhập hoặc quét mã QR check-in (định dạng v1...).");
-      return;
-    }
-    if (!resolvedFacilityId) {
-      setError("Không xác định được cơ sở được phân công.");
-      return;
-    }
-
-    const currentRequest = ++requestId.current;
-    setLoading(true);
-    setError("");
-    setToastMsg("");
-    setQrData(null);
-    setSearched(true);
-
-    try {
-      const verified = await staffCheckInApi.verifyQr({
-        qrToken: code,
-        facilityId: Number(resolvedFacilityId),
-      });
-      if (currentRequest !== requestId.current) return;
-      setQrData(verified);
-      setResults([]);
-      setToastMsg(`Mã QR hợp lệ cho đơn ${verified?.reservation?.reservationCode || ""}`);
-    } catch (err) {
-      if (currentRequest !== requestId.current) return;
-      setError(err?.message || "Mã QR không hợp lệ hoặc không thuộc cơ sở của bạn.");
-    } finally {
-      if (currentRequest === requestId.current) setLoading(false);
-    }
-  }
-
   async function search(keyword = query.trim()) {
     const trimmed = String(keyword || "").trim();
     if (!trimmed) {
       setError("Nhập mã đặt chỗ (RSV-...), tên, hoặc số điện thoại khách hàng.");
       return;
-    }
-    if (trimmed.startsWith("v1.")) {
-      return verifyQrCode(trimmed);
     }
     if (!resolvedFacilityId) {
       setError("Không xác định được cơ sở được phân công.");

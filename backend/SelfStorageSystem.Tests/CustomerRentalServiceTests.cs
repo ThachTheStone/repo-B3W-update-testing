@@ -423,7 +423,7 @@ public class CustomerRentalServiceTests
 
         // Access must remain Active, must not be suspended by voided or transfer invoice
         Assert.Equal(CredentialStatusConstants.Active, credentials.Status);
-        Assert.NotNull(credentials.GateQrToken);
+        Assert.Null(credentials.GateQrToken); // D16 (#52): no gate QR, access by PIN only
         Assert.Null(credentials.SuspendedReason);
         Assert.NotNull(credentials.KeypadPin);
     }
@@ -496,7 +496,7 @@ public class CustomerRentalServiceTests
 
         Assert.Equal(CredentialStatusConstants.Active, result.Status);
         Assert.Equal("847291", result.KeypadPin);
-        Assert.NotNull(result.GateQrToken);
+        Assert.Null(result.GateQrToken); // D16 (#52): no gate QR, access by PIN only
         Assert.Equal(120, result.QrExpiresInSeconds); // 120s TTL for clock skew resilience
     }
 

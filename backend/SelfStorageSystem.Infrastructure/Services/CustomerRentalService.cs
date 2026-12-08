@@ -472,17 +472,9 @@ public partial class CustomerRentalService : ICustomerRentalService
 
 
 
-        // Generate Gate QR Token (canonical HMAC v1 token when IQrTokenService is available)
+        // D16 (#52): no gate QR. Access is by PIN only.
         var qrExpiresAt = now.AddSeconds(_rentalSettings.QrTtlSeconds);
-        var gateQrToken = _qrTokenService != null
-            ? _qrTokenService.IssueToken(
-                "gate",
-                agreement.ReservationId > 0 ? agreement.ReservationId : null,
-                agreement.Id,
-                customerId,
-                agreement.FacilityId,
-                TimeSpan.FromSeconds(_rentalSettings.QrTtlSeconds))
-            : GenerateGateAccessJwt(agreement, activeAlloc?.StorageUnitId ?? 0, qrExpiresAt);
+        string? gateQrToken = null;
 
         var decryptedPin = PinProtectionHelper.Decrypt(pinCred.DisplayHint);
         if (string.IsNullOrEmpty(decryptedPin))
@@ -1326,13 +1318,8 @@ public partial class CustomerRentalService : ICustomerRentalService
                 await transaction.CommitAsync(cancellationToken);
             }
 
-            var moveOutQrToken = _qrTokenService?.IssueToken(
-                "move_out",
-                agreement.ReservationId > 0 ? agreement.ReservationId : null,
-                agreement.Id,
-                customerId,
-                agreement.FacilityId,
-                TimeSpan.FromDays(14));
+            // D16 (#52): no move-out QR.
+            string? moveOutQrToken = null;
 
             return new MoveOutResponseDto(
                 Id: moveOut.Id,

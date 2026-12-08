@@ -150,7 +150,7 @@
   - Khi thanh toán đơn đặt kho (`Reservation`):
     1. Ghi `Payment(succeeded)` + `PaymentAllocation`, cập nhật `Invoice -> paid`.
     2. Chuyển `Reservation -> confirmed`, tạo `RentalAgreement(status = 'draft')`.
-    3. Sinh mã `checkInQrToken` ký HMAC-SHA256 (`v1.<payload>.<signature>`).
+    3. Không sinh mã QR nhận kho (D13/D16, #52). Trường `checkInQrToken` luôn là `null`; khách nhận email xác nhận kèm ô kho và PIN.
     4. Lưu `Notification` và bắn SignalR realtime (`ReservationConfirmed`, `UnitStatusChanged`) cho cả `Customer` (`user_{customerId}`) và `Staff` tại chi nhánh (`facility_{facilityId}`).
 
 ---
@@ -161,7 +161,9 @@
 - **Query:** `facilityId?: long`, `query?: string` *(mã đơn / tên / SĐT / CCCD)*, `status?: string (default "confirmed")`
 - **Response `200 OK`:** Danh sách đơn đặt chỗ `confirmed` tại chi nhánh kèm thông tin khách hàng (`customerName`, `customerPhone`, `identityNumberMasked`) và ô kho hiện tại (`assignedUnitId`, `assignedUnitCode`, `unitTypeId`, `unitTypeName`, `dimensions`).
 
-### `4.2` `POST /api/v1/staff/check-ins/verify-qr` — `[Authorize(Roles = "Staff,Manager")]`
+### `4.2` `POST /api/v1/staff/check-ins/verify-qr` — **ĐÃ GỠ (D13/D16, #52)**
+> Endpoint này và `POST /api/v1/staff/qr/verify`, `POST /api/v1/staff/qr/confirm-action` đã bị gỡ, gọi vào trả `404`. Staff tìm đơn bằng `4.1` (mã đơn, SĐT, tên, CCCD) rồi kiểm tra CCCD và bàn giao. Phần dưới chỉ giữ để tham khảo lịch sử.
+
 - **Nghiệp vụ (Xác thực kép Bước 1 + Trả sẵn danh sách ô kho dự phòng cùng loại & kích thước):**
   - Staff quét mã QR Check-in của Customer (`qrToken`) **VÀ** có thể nhập ngay số `identityNumber (CCCD)` của Customer (hoặc nhập ở bước xác nhận).
   - Hệ thống kiểm tra chữ ký HMAC của `qrToken`, kiểm tra đơn ở trạng thái `confirmed`, đối chiếu `identityNumber` (nếu truyền lên) với `customer_profiles.identity_number`, và **luôn truy vấn trả về danh sách `availableBackupUnits[]`** gồm toàn bộ các ô kho đang trống (`available`) có **cùng `unitTypeId` và đúng kích thước** tại chi nhánh đó để Staff thấy ngay trên màn hình check-in!
@@ -292,12 +294,12 @@
   - Ở commit `ed6b64a` (`AccessControl.jsx:303`), điều kiện `isAwaitingCheckIn || (!displayPin && !credentialsLoading)` khiến toàn bộ khung hiển thị Mã PIN hiện tại và nút Đổi mã PIN bị ẩn đi nếu `displayPin` rỗng hoặc seed thiếu `DisplayHint` mã hóa.
   - **Quy tắc chuẩn hóa:**
     - Khi hợp đồng chưa Check-in (`status == 'draft'` hoặc `checkedInAt == null`): hiển thị thông báo *"Chờ Check-in tại quầy để kích hoạt mã PIN"* (khách chưa xem/đổi được PIN).
-    - Ngay sau khi hoàn tất Check-in (`status == 'active'` và `checkedInAt != null`): **luôn hiển thị khung Mã PIN hiện tại (`keypadPin`) + nút Đổi mã PIN (`Change PIN`) đặt cùng với 2 nút quét QR hiện có**!
+    - Ngay sau khi hoàn tất Check-in (`status == 'active'` và `checkedInAt != null`): **luôn hiển thị khung Mã PIN hiện tại (`keypadPin`) + nút Đổi mã PIN (`Change PIN`) ** (không còn nút QR, D16 #52)!
 - **Endpoints:**
   - `GET /api/v1/rentals/my` (`[Authorize(Roles = "Customer")]`) -> `RentalSummaryDto[]` (kèm `depositBalance`, `hasNegativeDepositDebt`, `isExpiringSoon`, `checkedInAt`).
   - `GET /api/v1/rentals/{agreementId:long}/access-credentials` (`[Authorize(Roles = "Customer")]`):
     - Chỉ cho phép khi `agreement.Status == "active"` và `agreement.CheckedInAt != null` (nếu chưa check-in trả `409 Rental.CheckInRequired`).
-    - Trả `{ credentialId, credentialType: "pin", keypadPin: "482910", status: "active", gateQrToken: "v1....", qrExpiresInSeconds: 60 }`.
+    - Trả `{ credentialId, credentialType: "pin", keypadPin: "482910", status: "active", gateQrToken: null, qrExpiresInSeconds: 60 }` (`gateQrToken` luôn `null` từ #52, ra vào kho bằng PIN).
   - `PUT /api/v1/rentals/{agreementId:long}/pin` (`[Authorize(Roles = "Customer")]`):
     - Request: `{ "currentPin": "482910", "newPin": "739204" }` (6 chữ số, không trùng PIN cũ, không thuộc chuỗi yếu `123456` / `000000`).
     - Chỉ cho phép khi hợp đồng đang `active` (chặn `409` nếu chưa check-in hoặc đang `overdue`).
@@ -386,7 +388,7 @@
      ```
      *(Validation: `requestedMoveOutDate >= facilityToday`, `bankName` required, `bankAccountNo` required `6..32` ký tự, `bankAccountHolder` required).*
    - **Response `201 Created`:**
-     `{ "moveOutRequestId": 31, "agreementId": 88, "status": "requested", "requestedMoveOutDate": "2026-11-25", "bankName": "MB Bank", "bankAccountNo": "0817495759", "bankAccountHolder": "NGUYEN MINH ANH", "moveOutQrToken": "v1...." }`
+     `{ "moveOutRequestId": 31, "agreementId": 88, "status": "requested", "requestedMoveOutDate": "2026-11-25", "bankName": "MB Bank", "bankAccountNo": "0817495759", "bankAccountHolder": "NGUYEN MINH ANH", "moveOutQrToken": null }` (`moveOutQrToken` luôn `null` từ #52)
 
 3. **`POST /api/v1/staff/move-outs/{moveOutId:long}/inspect`** — `[Authorize(Roles = "Staff,Manager")]`
    - **Nghiệp vụ (Staff nghiệm thu thực tế & Khấu trừ tiền cọc / Kích hoạt cảnh báo nợ âm):**
