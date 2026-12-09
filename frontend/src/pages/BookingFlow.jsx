@@ -337,7 +337,7 @@ export default function BookingFlow() {
               <button type="button" disabled={step === 1 ? !canNext1 : !canNext2} onClick={() => goStep(step + 1)} className={primaryBtn}>
                 {step === 1 ? "Tiếp tục →" : "Giữ chỗ & thanh toán →"}
               </button>
-              {step === 1 && <Link to="/storage" className={`mt-4 block rounded-[4px] text-center text-[16px] font-medium text-ds-primary-active hover:underline dark:text-[#85B8FF] ${focusRing}`}>So sánh tất cả kho</Link>}
+              {step === 1 && <Link to="/customer/booking" className={`mt-4 block rounded-[4px] text-center text-[16px] font-medium text-ds-primary-active hover:underline dark:text-[#85B8FF] ${focusRing}`}>Chọn kho để thuê</Link>}
             </div>
           )}
         </aside>

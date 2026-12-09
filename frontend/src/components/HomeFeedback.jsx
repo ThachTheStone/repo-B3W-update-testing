@@ -1,0 +1,49 @@
+import StartBookingLink from "./StartBookingLink";
+import { useEffect, useRef } from "react";
+import containerStorage from "../assets/reviews/container-storage.webp";
+
+
+function CustomerFeedbackQuote({ label }) {
+  return <figure className="gobox-feedback-testimonial">
+    <blockquote className="gobox-feedback-message">
+      {label("Công ty chúng tôi đã từng gặp khó trong việc lưu trữ. Nhờ ơn Gobox, chúng tôi đã có cho mình giải pháp ", "Our company used to struggle with storage. Thanks to GoBox, we found a solution that is ")}
+      <strong className="gobox-feedback-highlight">{label('“Rẻ, tiện, chất lượng”', '“affordable, convenient, and high-quality”')}</strong>
+      {label(" xứng đáng tới từng xu.", " — worth every penny.")}
+    </blockquote>
+    <figcaption className="gobox-feedback-attribution">
+      <strong>Chu Nguyên Chương</strong>
+      <span>Co-Founder Đại Minh Company</span>
+    </figcaption>
+  </figure>;
+}
+
+export default function HomeFeedback({ label }) {
+  const sectionRef = useRef(null);
+  useEffect(() => {
+    const header = document.querySelector(".gobox-public-header");
+    if (!header) return;
+    const measure = () => sectionRef.current?.style.setProperty("--feedback-header-height", `${header.getBoundingClientRect().height}px`);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, []);
+  return <section ref={sectionRef} className="gobox-feedback" aria-labelledby="gobox-feedback-title">
+    <h2 id="gobox-feedback-title">{label(
+      "Đừng chỉ nghe GoBox nói — khám phá vì sao các thương hiệu hàng đầu tin tưởng GoBox",
+      "Don’t just take our word for it — see why GoBox is trusted by industry-leading brands"
+    )}</h2>
+    <div className="gobox-feedback-card">
+      <div className="gobox-feedback-copy">
+        <CustomerFeedbackQuote label={label} />
+      </div>
+      <figure className="gobox-feedback-image">
+        <img src={containerStorage} alt={label("Minh hoạ hàng hoá xếp trên kệ bên trong container kho", "Illustration of goods on shelves inside a storage container")} loading="lazy" width="1254" height="1254" />
+      </figure>
+    </div>
+        <div className="gobox-brand-statement">
+          <p>{label("“Giữ điều trân quý. Thêm chỗ cho điều mới.”", "“Keep what matters. Make room for what’s next.”")}</p>
+          <StartBookingLink>{label("Bắt đầu đặt kho ngay", "Start booking now")}</StartBookingLink>
+        </div>
+  </section>;
+}

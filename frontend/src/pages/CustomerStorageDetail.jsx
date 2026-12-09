@@ -99,7 +99,7 @@ export default function CustomerStorageDetail() {
           <p className="mt-1.5 text-xs text-slate-500">
             {unitError || label("Vui lòng chọn một ô kho khả dụng từ danh sách.", "Please pick an available storage unit from the catalog.")}
           </p>
-          <Link to="/storage?available=true" className="mt-5 rounded-xl bg-zinc-900 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-zinc-800 transition">
+          <Link to="/customer/booking" className="mt-5 rounded-xl bg-zinc-900 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-zinc-800 transition">
             {label("Xem danh sách kho trống", "Browse Available Units")}
           </Link>
         </main>

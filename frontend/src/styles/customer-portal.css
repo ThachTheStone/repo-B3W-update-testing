@@ -1,4 +1,4 @@
-/* Customer portal uses the shared Trello layer; no navigation or business changes. */
+/* Structural customer styles. Home Core colours are owned by home-core-portals.css. */
 .customer-portal{--cp-ink:var(--g5-ink);--cp-muted:var(--g5-muted);--cp-line:var(--g5-line);--cp-blue:#0065FF;--cp-bg:#FFFFFF;--cp-surface:#FFFFFF;--cp-raised:#F1F2F4;--cp-soft:#DEEBFF;--cp-link:#0052CC;--cp-on-primary:#FFFFFF;position:relative;min-height:100dvh;background:var(--cp-bg);color:var(--cp-ink);font-family:inherit}
 .customer-sidebar{position:fixed;inset:0 auto 0 0;width:260px;background:var(--cp-surface);border-right:1px solid var(--cp-line);z-index:40;display:flex;flex-direction:column}
 .customer-brand{height:90px;display:flex;align-items:center;padding:24px;border-bottom:1px solid var(--cp-line)}

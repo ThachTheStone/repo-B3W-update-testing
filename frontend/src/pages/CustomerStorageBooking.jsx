@@ -22,6 +22,7 @@ import reservationApi from "../services/api/reservationApi";
 import paymentApi from "../services/api/paymentApi";
 import { SEPAY_ORDER_STORAGE_KEY, buildBookingQrOrder, durationToMonths, toLocalIsoDate, todayInTimeZone } from "../constants/sepayConfig";
 import "../styles/booking.css";
+import warehousePhoto from "../assets/about/warehouse-warm.webp";
 
 const steps = ["service", "space", "details", "quote", "complete"];
 function Panel({ title, icon: Icon, children }) {
@@ -31,7 +32,7 @@ export default function CustomerStorageBooking() {
   const { tx, lang, money: localizedMoney } = useCustomerText();
 const titles = [tx("Dịch vụ & địa điểm"), tx("Chọn kích thước"), tx("Thông tin & lịch gửi"), tx("Xem báo giá"), tx("Hoàn tất")];
 const services = [
-  { id: "dropoff", name: tx("Giao tại kho"), icon: Package, photo: getStorageUnitPhoto("S-DRY"), description: tx("Tôi tự mang đồ đến. Tôi muốn truy cập 24/7 với chìa khóa riêng để chủ động quản lý đồ đạc của mình.") },
+  { id: "dropoff", name: tx("Giao tại kho"), icon: Package, photo: warehousePhoto, description: tx("Tôi tự mang đồ đến. Tôi muốn truy cập 24/7 với chìa khóa riêng để chủ động quản lý đồ đạc của mình.") },
   { id: "pickup", comingSoon: true, name: tx("Lấy hàng tận nhà"), icon: Truck, photo: getStorageUnitPhoto("XL-CLIMATE"), description: tx("Tôi muốn GoBox đến lấy. Tôi muốn các bạn thu gom, lưu trữ và trả lại đồ trong khi tôi tập trung vào việc khác.") },
 ];
 

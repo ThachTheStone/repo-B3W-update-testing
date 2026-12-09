@@ -1,0 +1,13 @@
+html body .gobox-start-booking { display: inline-flex; align-items: center; justify-content: center; gap: 24px; min-height: 48px; padding: 14px 28px; background: #282828; border: 1px solid #282828; color: #fff !important; font-size: 17px; font-weight: 500; text-decoration: none; cursor: pointer; }
+html body .gobox-start-booking:hover { background: #4e493f; }
+.gobox-start-booking:focus-visible { outline: 2px solid #9b442c; outline-offset: 4px; }
+.gobox-start-booking:disabled { opacity: .55; cursor: wait; }
+html body .gobox-public-header .gobox-start-booking { min-height: 44px; padding: 10px 16px; gap: 12px; font-size: 15px; white-space: nowrap; }
+@media (max-width: 480px) {
+  html body .gobox-public-header .gobox-wordmark { width: 112px; height: 44px; }
+  html body .gobox-public-header .gobox-start-booking { padding: 10px 8px; gap: 6px; font-size: 13px; }
+  .gobox-public-header .gobox-start-booking svg { width: 16px; height: 16px; }
+  html body .gobox-public-header .gobox-language-trigger { width: 36px; }
+  html body .gobox-public-header > div:first-child { column-gap: 8px; padding-inline: 8px; }
+}
+.gobox-brand-statement .gobox-start-booking { margin-top: 20px; }

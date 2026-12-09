@@ -1,5 +1,7 @@
 # SWP391 — Self Storage
 
+> **Chuẩn UI hiện hành: [GoBox Home Core](docs/design/HOME_CORE.md)** (09/12/2026). Home là thiết kế chủ đạo thay thế Genesis/Trello; Customer và Staff áp dụng cùng phong cách. Manager/Admin tạm giữ UI, chỉ đồng bộ logo. Xem [phạm vi kiểm chứng](docs/design/HOME_CORE_VALIDATION.md).
+
 Monorepo gồm Backend (.NET 8 + SQL Server) và Frontend (React 19 + Vite + Tailwind CSS) của hệ thống Self Storage.
 
 > **Trước khi commit hoặc push**, đọc [WORKFLOW.md](WORKFLOW.md): quy trình làm việc giữa repo này (toàn bộ code) và repo nộp theo ngày `SWP_BL3W_FULL`.

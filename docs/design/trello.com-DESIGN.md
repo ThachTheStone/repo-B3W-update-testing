@@ -384,6 +384,8 @@ coverage:
 
 # Design System Inspired by Trello
 
+> Historical reference. Use [GoBox Home Core](HOME_CORE.md) for current product design.
+
 ## 1. Visual Theme & Atmosphere
 
 Trello's design system embodies a modern, productivity-focused aesthetic with a sharp, clean visual language built on bold primary blues and crisp neutrals. The atmosphere is energetic yet professional—designed to minimize cognitive friction and keep teams focused on tasks. The design philosophy prioritizes clarity over decoration, using generous whitespace, purposeful color blocking, and minimal shadows to create distinct depth without visual noise. The brand's signature electric blue (`{colors.primary}` — `#0065FF`) commands attention in call-to-action surfaces and navigation, while a carefully calibrated neutral scale provides a calm, organized backdrop. Decorative accent colors and SVG gradients add personality to hero sections without overwhelming the functional core.

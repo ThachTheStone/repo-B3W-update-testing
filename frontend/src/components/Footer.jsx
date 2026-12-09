@@ -1,6 +1,9 @@
 import { useLanguage } from "../context/LanguageContext";
+import { useAuth } from "../hooks/useAuth";
+import { getDefaultRouteForUser } from "../constants/roles";
+import { useLocation } from "react-router-dom";
 import { appUrl, siteUrl } from "../config/portals";
-import { BrandMark } from "./BrandLogo";
+import goboxWordmark from "../assets/brand/gobox-wordmark.png";
 import { SUPPORT_EMAIL, SUPPORT_HOTLINE } from "../constants/brand";
 
 // Shared footer on every page that has one: brand + tagline, three short link columns
@@ -24,27 +27,41 @@ function Column({ title, items }) {
   );
 }
 
-// `expanded` is still accepted from older pages; every footer now shows the same content.
-// eslint-disable-next-line no-unused-vars
-function Footer({ expanded = false }) {
+function Footer() {
   const { lang } = useLanguage();
+  const { user } = useAuth();
+  const { pathname } = useLocation();
+  const sharedPage = /^\/(help|account)(\/|$)/.test(pathname);
+  let dashboard;
+  if (pathname.startsWith("/customer/")) dashboard = "/customer/dashboard";
+  else if (pathname.startsWith("/staff/")) dashboard = "/staff/dashboard";
+  else if (sharedPage && user) dashboard = getDefaultRouteForUser(user);
+  const isCustomer = dashboard === "/customer/dashboard";
   const label = (vi, en) => (lang === "vi" ? vi : en);
 
   const columns = [
     {
-      title: label("Dịch vụ", "Services"),
-      items: [
-        [label("Xem kho", "View units"), appUrl("/storage")],
-        [label("Đặt kho ngay", "Book now"), appUrl("/customer/booking")],
-        [label("Bảng giá", "Pricing"), appUrl("/storage")],
+      title: dashboard && !isCustomer ? label("Công việc", "Workspace") : label("Dịch vụ", "Services"),
+      items: isCustomer ? [
+        [label("Thuê ô kho", "Rent a unit"), "/customer/booking"],
+        [label("Kho của tôi", "My units"), "/customer/my-units"],
+        [label("Thanh toán & hóa đơn", "Payments & invoices"), "/customer/billing"],
+      ] : dashboard === "/staff/dashboard" ? [
+        [label("Tổng quan", "Dashboard"), dashboard],
+        [label("Lịch trực", "Shifts"), "/staff/shifts"],
+        [label("Kiểm tra kho", "Inspections"), "/staff/inspections"],
+      ] : dashboard ? [[label("Tổng quan", "Dashboard"), dashboard]] : [
+        [label("Địa điểm kho", "Locations"), siteUrl("/locations")],
+        [label("Đặt kho ngay", "Book now"), siteUrl("/storage")],
+        [label("Bảng giá", "Pricing"), siteUrl("/storage")],
       ],
     },
     {
       title: label("Hỗ trợ", "Help"),
       items: [
-        [label("Trung tâm trợ giúp", "Help centre"), appUrl("/help")],
-        [label("Gửi yêu cầu hỗ trợ", "Submit a request"), appUrl("/customer/support")],
-        [label("Liên hệ", "Contact"), siteUrl("/contact")],
+        [label("Trung tâm trợ giúp", "Help centre"), dashboard ? "/help" : appUrl("/help")],
+        ...(isCustomer ? [[label("Gửi yêu cầu hỗ trợ", "Submit a request"), "/customer/support"]] : []),
+        [label("Liên hệ", "Contact"), dashboard ? `mailto:${SUPPORT_EMAIL}` : siteUrl("/contact")],
       ],
     },
     {
@@ -62,12 +79,8 @@ function Footer({ expanded = false }) {
       <div className="mx-auto max-w-[1280px] px-6 pb-8 pt-10 sm:px-16">
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
           <div>
-            <a href={siteUrl("/home")} className="inline-flex items-center gap-2 text-white" aria-label="GoBox Self Storage">
-              <BrandMark className="h-9 w-9 text-white" />
-              <span className="flex flex-col leading-none">
-                <span className="font-display text-[18px] font-bold">GoBox</span>
-                <span className="mt-0.5 text-[10px] text-[#DFE1E6]">Self Storage</span>
-              </span>
+            <a href={dashboard || siteUrl("/home")} className="inline-flex items-center gap-2 text-white" aria-label={dashboard ? label("Về bảng điều khiển GoBox", "GoBox dashboard") : label("Trang chủ GoBox", "GoBox home")}>
+              <img src={goboxWordmark} className="gobox-footer-wordmark" alt="GoBox — Hiring • Storage" width="2172" height="724" />
             </a>
             <p className="mt-3 max-w-[230px] text-[14px] leading-relaxed text-[#DFE1E6]">
               {label(

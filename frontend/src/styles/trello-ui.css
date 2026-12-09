@@ -1,6 +1,8 @@
-/* Trello-inspired visual layer, based on docs/trello.com-DESIGN.md.
+/* LEGACY compatibility layer; design authority is docs/design/HOME_CORE.md.
+   Retained for management screens awaiting migration. Do not use as a new UI reference.
+   Trello-inspired visual layer, based on docs/trello.com-DESIGN.md.
    Loaded after genesis-ui.css and overrides its look only: no markup, routes or behaviour.
-   Remove the import in main.jsx to go back to the Genesis look.
+   Do not remove globally while Manager/Admin remain on the legacy shell.
    Demo: design canvas artboard "06 · Trang chủ GoBox".
 
    Rules from the design doc:
@@ -260,3 +262,7 @@ html.dark .ds-hero-panel { background: #101722; }
 /* Brand mark on the navy footer: white "G", blue box */
 .ds-footer .g5-mark { color: #FFFFFF; }
 .ds-footer .g5-mark-box { fill: #0065FF; }
+
+/* Public home: readable copy alongside the existing warehouse image. */
+.g5-about-copy { text-align: left; }
+.g5-about-copy p { text-wrap: pretty; }

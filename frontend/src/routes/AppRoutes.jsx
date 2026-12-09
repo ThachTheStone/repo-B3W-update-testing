@@ -2,6 +2,7 @@ import { loginReturnPath, resolveLoginDestination } from "../domain/usecases/log
 import { lazy, Suspense } from "react";
 import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import PageTransition from "../components/PageTransition";
+import PortalVisualTheme from "../components/PortalVisualTheme";
 import Header, { HeaderShellContext } from "../components/Header";
 import CustomerLayouts from "../layouts/CustomerLayouts";
 import StaffLayouts from "../layouts/StaffLayouts";
@@ -15,6 +16,7 @@ import { canonicalPath } from "../constants/routePaths";
 
 // Eagerly loaded critical guest routes for instant response
 import CustomerHome from "../pages/CustomerHome";
+import Locations from "../pages/Locations";
 import ContactPage from "../pages/ContactPage";
 import AuthScene from "../pages/AuthScene";
 import AuthHandoff from "../pages/AuthHandoff";
@@ -101,10 +103,10 @@ function GuestAuth() {
 // Every page that shows the GoBox top menu shares one header: it stays in place while only the page below changes.
 // (Help centre, sign-in and the manager/admin console draw their own chrome.)
 const SHELL_PATHS = [
-  "/home", "/contact", "/customer/support", "/customer/storage-detail", "/customer/legacy-booking", "/account/profile",
+  "/home", "/locations", "/contact", "/customer/support", "/customer/storage-detail", "/customer/legacy-booking", "/account/profile",
   "/customer/dashboard", "/storage", "/customer/booking", "/customer/qr-payment", "/customer/my-units", "/customer/access-control", "/customer/storage-pass", "/customer/storage-management",
   "/customer/billing", "/customer/checkout", "/customer/payment", "/customer/reservations",
-  "/staff/dashboard", "/staff/shifts",
+  "/staff",
 ];
 const usesSharedHeader = (pathname) => SHELL_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
@@ -132,6 +134,7 @@ function AppRoutes() {
   const shell = usesSharedHeader(location.pathname);
   return (
     <HeaderShellContext.Provider value={shell}>
+    <PortalVisualTheme />
     {shell && <Header shell />}
     <PageTransition>
       <Suspense fallback={<RouteSuspenseFallback />}>
@@ -147,6 +150,8 @@ function AppRoutes() {
           {/* Public customer browsing */}
           <Route element={<CustomerLayouts />}>
             <Route path="/home" element={<CustomerHome />} />
+            <Route path="/locations" element={<Locations />} />
+            <Route path="/case-study" element={<Navigate to="/home" replace />} />
             <Route path="/contact" element={<ContactPage />} />
             {/* Public help centre; "Gửi yêu cầu" there leads to /support */}
             <Route path="/help" element={<HelpCenter />} />
