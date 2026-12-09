@@ -66,7 +66,7 @@ function RefundBankForm({ refund, onDone }) {
           {refund.facilityName && <p className="text-slate-500">{refund.facilityName}</p>}
         </div>
         <span className="font-bold text-amber-700">
-          {t("refunds.refund_amount_needed", "Cần hoàn cọc")}: {formatCurrency ? formatCurrency(refund.amount) : `${refund.amount} ₫`}
+          {t("refunds.refund_amount_needed", "Cần hoàn tiền")}: {formatCurrency ? formatCurrency(refund.amount) : `${refund.amount} ₫`}
         </span>
       </div>
 

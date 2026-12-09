@@ -11,6 +11,7 @@ using SelfStorageSystem.Contracts.Customer.Reservations;
 using SelfStorageSystem.Domain.Constants;
 using SelfStorageSystem.Domain.Entities;
 using SelfStorageSystem.Domain.Exceptions;
+using SelfStorageSystem.Infrastructure.Common;
 using SelfStorageSystem.Infrastructure.Persistence;
 using SelfStorageSystem.Infrastructure.Services;
 using Xunit;
@@ -797,6 +798,98 @@ public class CustomerReservationAndPaymentTests
         Assert.NotNull(savedReservation.UnitAllocation);
         Assert.Equal(55, savedReservation.UnitAllocation.StorageUnitId);
         Assert.Equal(StorageUnitStatusConstants.Reserved, unit.PhysicalStatus);
+    }
+
+    [Theory]
+    [InlineData("HN-CG", "AGR-HN-CG-20261209-0004")]
+    [InlineData(" hcm q1 ", "AGR-HCM-Q1-20261209-0004")]
+    [InlineData("HCM_D7", "AGR-HCM-D7-20261209-0004")]
+    [InlineData("", "AGR-20261209-0004")]
+    [InlineData(null, "AGR-20261209-0004")]
+    [InlineData("---", "AGR-20261209-0004")]
+    public void AgreementNoBuilder_UsesNormalizedFacilityCode_AndFallsBackWhenMissing(string? facilityCode, string expected)
+    {
+        var ts = new DateTimeOffset(2026, 12, 9, 10, 0, 0, TimeSpan.Zero);
+        var actual = AgreementNoBuilder.Build(facilityCode, ts, 4);
+        Assert.Equal(expected, actual);
+        Assert.StartsWith(StaffConstants.AgreementPrefix, actual);
+    }
+
+    [Fact]
+    public async Task SePayWebhook_FullPaymentAtCauGiayFacility_UsesFacilityCodeInAgreementNo()
+    {
+        using var dbContext = CreateInMemoryDbContext();
+        var user = new User { Id = 104, Email = "cg104@example.com", PasswordHash = "hash", Status = "active" };
+        var customer = new CustomerProfile { UserId = 104, FullName = "Customer CG", User = user };
+        var facility = new Facility
+        {
+            Id = 2,
+            Code = "HN-CG",
+            Name = "Cau Giay Self Storage",
+            AddressLine = "Cau Giay",
+            City = "Ha Noi",
+            Timezone = "Asia/Ho_Chi_Minh",
+            Status = "active"
+        };
+        var unitType = new UnitType { Id = 14, Name = "Frozen Small", Code = "FRZ-S", IsActive = true };
+        var reservation = new Reservation
+        {
+            Id = 42,
+            CustomerId = 104,
+            FacilityId = 2,
+            UnitTypeId = 14,
+            FacilityRateId = 1,
+            ReservationCode = "RSV-20261209-00042",
+            StartDate = DateOnly.FromDateTime(DateTime.UtcNow),
+            EndDate = DateOnly.FromDateTime(DateTime.UtcNow.AddMonths(1)),
+            MonthlyRateSnapshot = 1000000m,
+            DepositSnapshot = 1000000m,
+            Status = ReservationStatusConstants.Pending,
+            HoldUntil = DateTimeOffset.UtcNow.AddMinutes(15)
+        };
+        var invoice = new Invoice
+        {
+            Id = 420,
+            CustomerId = 104,
+            ReservationId = 42,
+            InvoiceNo = "INV-CG-420",
+            IssueDate = DateOnly.FromDateTime(DateTime.UtcNow),
+            DueDate = DateOnly.FromDateTime(DateTime.UtcNow),
+            Currency = "VND",
+            TotalAmount = 2000000m,
+            PaidAmount = 0m,
+            Status = InvoiceStatusConstants.Open
+        };
+
+        dbContext.Users.Add(user);
+        dbContext.CustomerProfiles.Add(customer);
+        dbContext.Facilities.Add(facility);
+        dbContext.UnitTypes.Add(unitType);
+        dbContext.Reservations.Add(reservation);
+        dbContext.Invoices.Add(invoice);
+        await dbContext.SaveChangesAsync();
+
+        var paymentService = new CustomerPaymentService(
+            dbContext,
+            Mock.Of<IEmailService>(),
+            Options.Create(new PaymentSettings { SePay = new SePayConfig { ApiKey = "TestKey", InvoicePrefix = "DH" } }),
+            NullLogger<CustomerPaymentService>.Instance);
+
+        var payload = new SePayWebhookPayload
+        {
+            Id = 104001,
+            Content = $"DH{invoice.Id}",
+            TransferAmount = 2000000m
+        };
+
+        var processed = await paymentService.ProcessSePayWebhookAsync(payload);
+
+        Assert.True(processed);
+        var agreement = await dbContext.RentalAgreements.FirstOrDefaultAsync(a => a.ReservationId == reservation.Id);
+        Assert.NotNull(agreement);
+        Assert.StartsWith("AGR-HN-CG-", agreement.AgreementNo);
+        Assert.EndsWith("-0042", agreement.AgreementNo);
+        Assert.DoesNotContain("AGR-HCM-", agreement.AgreementNo);
     }
 }
 

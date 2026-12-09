@@ -8,6 +8,7 @@ using SelfStorageSystem.Domain.Constants;
 using SelfStorageSystem.Domain.Entities;
 using SelfStorageSystem.Domain.Errors;
 using SelfStorageSystem.Domain.Exceptions;
+using SelfStorageSystem.Infrastructure.Common;
 
 namespace SelfStorageSystem.Infrastructure.Services;
 
@@ -481,9 +482,15 @@ public partial class FacilityStaffService
                 }
                 if (policyId <= 0) policyId = 1;
 
+                var facilityCode = reservation.Facility?.Code
+                    ?? await _dbContext.Facilities.AsNoTracking()
+                        .Where(f => f.Id == reservation.FacilityId)
+                        .Select(f => f.Code)
+                        .FirstOrDefaultAsync(cancellationToken);
+
                 agreement = new RentalAgreement
                 {
-                    AgreementNo = $"{StaffConstants.AgreementPrefix}{now:yyyyMMdd}-{reservation.Id:D4}",
+                    AgreementNo = AgreementNoBuilder.Build(facilityCode, now, reservation.Id),
                     CustomerId = reservation.CustomerId,
                     FacilityId = reservation.FacilityId,
                     ReservationId = reservation.Id,

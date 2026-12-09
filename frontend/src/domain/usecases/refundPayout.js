@@ -15,3 +15,31 @@ export async function uploadRefundProof(file, upload) {
   if (!/^https?:\/\//i.test(url)) throw new Error("Chưa tải được chứng từ lên máy chủ. Vui lòng thử lại.");
   return url;
 }
+
+// Issue #103: only move-out deposit settlements are "deposit minus deductions".
+// Cancellation / late / overpayment refunds must be paid exactly as the server priced them.
+const NON_DEPOSIT_REFUND_TYPES = new Set(["cancellation", "payment_adjustment"]);
+
+export function isDepositSettlementRefund(refund) {
+  const type = String(refund?.refundType || "").trim().toLowerCase();
+  if (type) return !NON_DEPOSIT_REFUND_TYPES.has(type);
+  // Legacy payloads without refundType: a refund larger than the deposit cannot be a deposit return.
+  const amount = Number(refund?.amount || 0);
+  const deposit = Number(refund?.originalDeposit || 0);
+  return !(deposit > 0 && amount > deposit);
+}
+
+export function resolveRefundDisplay(refund) {
+  const amount = Math.max(0, Number(refund?.amount || 0));
+  const originalDeposit = Math.max(0, Number(refund?.originalDeposit || 0));
+  if (!isDepositSettlementRefund(refund)) {
+    return { isDepositSettlement: false, baseAmount: amount, deductions: 0, netRefund: amount };
+  }
+  const recommended = Number(refund?.recommendedRefundAmount);
+  const netRefund = Number.isFinite(recommended) && recommended > 0
+    ? recommended
+    : amount > 0 ? amount : originalDeposit;
+  let deductions = Math.max(0, Number(refund?.estimatedDeductions || 0));
+  if (deductions === 0 && originalDeposit > netRefund) deductions = originalDeposit - netRefund;
+  return { isDepositSettlement: true, baseAmount: originalDeposit, deductions, netRefund };
+}
