@@ -55,8 +55,8 @@ if (configArgs.Length > 0)
 
 // #66: local demo needs a receiving account, otherwise the QR payment page has no bank QR.
 // Development only, and only when no account is configured: a real account in appsettings,
-// user secrets or environment variables always wins. The demo account does not exist, so a
-// scanned QR cannot move real money.
+// user secrets or environment variables always wins. 0000000000 is a placeholder number, not an
+// account anyone owns (not verified with the bank): use "Giả lập SePay (Dev)" and never pay by scanning it.
 if (builder.Environment.IsDevelopment() &&
     string.IsNullOrWhiteSpace(builder.Configuration["PaymentSettings:VietQr:AccountNo"]))
 {
