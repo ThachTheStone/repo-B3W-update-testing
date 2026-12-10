@@ -1421,6 +1421,19 @@ public partial class FacilityManagerService : IFacilityManagerService
 
         var employee = await _dbContext.EmployeeProfiles.FindAsync(new object[] { request.EmployeeId }, cancellationToken);
 
+        // #70: only the assigned Staff is told about the move-out inspection.
+        if (_realtimeNotifier != null)
+        {
+            await _realtimeNotifier.SendTaskAssignmentAsync(request.EmployeeId, new
+            {
+                eventType = "move_out_inspection_assigned",
+                title = $"Bạn được giao nghiệm thu trả kho hợp đồng {agreement.AgreementNo}",
+                inspectionId = inspection.Id,
+                agreementId = agreement.Id,
+                facilityId = agreement.FacilityId
+            });
+        }
+
 
 
         return new ManagerInspectionDetailDto

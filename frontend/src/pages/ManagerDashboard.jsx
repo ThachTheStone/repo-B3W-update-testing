@@ -6,7 +6,7 @@ import { useManagerFacility } from "../context/ManagerFacilityContext";
 import { FacilityBarActions } from "../components/FacilitySwitcher";
 import { GoodsSummary } from "../components/BookingGoods";
 import { formatVnd } from "../lib/utils";
-import { getStaffOptionId, toStaffUserId } from "../domain/usecases/staffAssignment";
+import { parseStaffSelection, staffOptionId } from "../domain/usecases/staffAssignment";
 
 export default function ManagerDashboard() {
   const { t, lang } = useLanguage();
@@ -64,19 +64,17 @@ export default function ManagerDashboard() {
   }, [facilityId, facilityLoading]);
 
   async function handleAssignStaff(reservationId) {
-    const selectedStaffId = staffDrafts[reservationId];
-    const staffUserId = toStaffUserId(selectedStaffId);
+    const selection = parseStaffSelection(staffDrafts[reservationId]);
     setCheckInError("");
     setCheckInNotice("");
-    if (!staffUserId.ok) {
-      // Never send null for an invalid selection: the API would treat it as "remove the assignment".
-      setCheckInError("Không xác định được nhân viên đã chọn. Vui lòng tải lại trang rồi chọn lại nhân viên.");
+    if (!selection.ok) {
+      setCheckInError("Không xác định được nhân viên đã chọn. Vui lòng tải lại trang và chọn lại.");
       return;
     }
     setBusyReservationId(reservationId);
     try {
       const res = await managerService.assignCheckInStaff(reservationId, {
-        staffUserId: staffUserId.value,
+        staffUserId: selection.staffUserId,
       });
       setCheckInNotice(
         res?.assignedStaffName
@@ -421,7 +419,7 @@ export default function ManagerDashboard() {
                           >
                             <option value="">-- Chưa giao nhân viên --</option>
                             {staffList.map((st) => (
-                              <option key={getStaffOptionId(st)} value={getStaffOptionId(st)}>
+                              <option key={staffOptionId(st)} value={staffOptionId(st)}>
                                 {st.fullName || st.name} ({st.email})
                               </option>
                             ))}

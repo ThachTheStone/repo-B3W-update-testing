@@ -118,6 +118,7 @@ export function useStorageDetail() {
             categoryName,
             typeName: categoryName,
             fitNote: unitType?.description || "",
+            storageMode: picked.storageMode ?? unitType?.storageMode ?? (unitType?.code?.startsWith("FRZ-") || picked.unitCode?.includes("-FRZ-") ? "frozen" : null),
             rentPrice: picked.monthlyRate ?? picked.monthlyPrice ?? 0,
             image: picked.imageUrl || getStorageUnitPhoto(unitType?.code, picked.id),
           });
@@ -142,12 +143,7 @@ export function useStorageDetail() {
   const [agreeTerms, setAgreeTerms] = useState(true);
   const [agreeLock, setAgreeLock] = useState(true);
 
-  const [holdCountdown, setHoldCountdown] = useState(BUSINESS_CONFIG.RESERVATION.HOLD_TIMEOUT_SECONDS);
-  useEffect(() => {
-    if (holdCountdown <= 0) return;
-    const id = setInterval(() => setHoldCountdown((s) => Math.max(0, s - 1)), 1000);
-    return () => clearInterval(id);
-  }, [holdCountdown]);
+  const holdMinutes = BUSINESS_CONFIG.RESERVATION.HOLD_TIMEOUT_MINUTES;
 
   const today = useMemo(() => new Date(new Date().setHours(0, 0, 0, 0)), []);
   const tomorrow = useMemo(() => addDays(today, 1), [today]);
@@ -176,7 +172,8 @@ export function useStorageDetail() {
   }, [moveInOption, today, tomorrow, friday, customDate]);
 
   const isCustomDateInvalid = moveInOption === "custom" && (!customDate || customDate < minCustomDateISO);
-  const holdCountdownStr = `${String(Math.floor(holdCountdown / 60)).padStart(2, "0")}:${String(holdCountdown % 60).padStart(2, "0")}`;
+  // Pre-confirmation screen displays the hold policy duration statically; live countdown starts after booking confirmation.
+  const holdCountdownStr = `${String(holdMinutes).padStart(2, "0")}:00`;
   const resolvedStartDateLabel = formatDateCompact(resolvedStartDate, isVi);
 
   const [pricing, setPricing] = useState(null);
@@ -231,7 +228,8 @@ export function useStorageDetail() {
   const [bookingLoading, setBookingLoading] = useState(false);
   const [bookingError, setBookingError] = useState("");
 
-  const canSubmit = !getGoodsError(goods.goodsCategories, goods.goodsDescription, lang) && Boolean(unit) && agreeTerms && agreeLock && !pricingLoading && !bookingLoading && !isCustomDateInvalid && !pricingError;
+  const unitStorageMode = unit?.storageMode ?? (unit?.unitCode?.includes("-FRZ-") ? "frozen" : null);
+  const canSubmit = !getGoodsError(goods.goodsCategories, goods.goodsDescription, lang, unitStorageMode) && Boolean(unit) && agreeTerms && agreeLock && !pricingLoading && !bookingLoading && !isCustomDateInvalid && !pricingError;
 
   const submitBooking = async () => {
     if (!canSubmit) return null;
@@ -284,6 +282,7 @@ export function useStorageDetail() {
     isCustomDateInvalid,
     resolvedStartDate,
     resolvedStartDateLabel,
+    holdMinutes,
     holdCountdownStr,
     durationMonths,
     setDurationMonths,

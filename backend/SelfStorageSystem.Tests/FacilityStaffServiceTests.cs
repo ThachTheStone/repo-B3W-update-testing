@@ -1285,6 +1285,8 @@ public class FacilityStaffServiceTests
         db.StorageUnits.Add(unit);
         db.RentalAgreements.Add(agreement);
         db.MoveOutRequests.Add(moveOut);
+        // #70: the FM assigned this move-out inspection to Staff 3.
+        db.Inspections.Add(new Inspection { Id = 920, FacilityId = 1, AgreementId = 900, StorageUnitId = 901, InspectedBy = 3, InspectionType = InspectionTypeConstants.CheckOut, Status = InspectionStatusConstants.Draft, OverallCondition = OverallConditionConstants.Good, CreatedAt = DateTimeOffset.UtcNow });
         db.StaffFacilityAssignments.Add(new StaffFacilityAssignment { Id = 306, EmployeeId = 3, FacilityId = 1, AssignmentRole = "staff", StartsAt = DateTimeOffset.UtcNow.AddDays(-5) });
         await db.SaveChangesAsync();
 
@@ -1739,6 +1741,8 @@ public class FacilityStaffServiceTests
         db.UnitAllocations.Add(alloc);
         db.Inspections.Add(checkInInsp);
         db.MoveOutRequests.Add(moveOut);
+        // #70: the FM assigned the move-out inspection to Staff 3 (Staff can no longer start one alone).
+        db.Inspections.Add(new Inspection { Id = 2, FacilityId = 1, AgreementId = 14, StorageUnitId = unit.Id, InspectedBy = 3, InspectionType = InspectionTypeConstants.CheckOut, Status = InspectionStatusConstants.Draft, OverallCondition = OverallConditionConstants.Good, CreatedAt = now });
         db.Invoices.Add(inv);
         db.Payments.Add(payment);
         db.StaffFacilityAssignments.Add(new StaffFacilityAssignment { Id = 301, EmployeeId = 3, FacilityId = 1, AssignmentRole = RoleConstants.FacilityStaff, StartsAt = now.AddDays(-10) });
@@ -1772,5 +1776,55 @@ public class FacilityStaffServiceTests
         Assert.NotNull(createdMoveOutInsp);
         Assert.Equal(InspectionTypeConstants.CheckOut, createdMoveOutInsp.InspectionType);
         Assert.Equal(InspectionStatusConstants.Completed, createdMoveOutInsp.Status);
+    }
+
+    [Fact]
+    public async Task GetAssignedInspections_AndSubmit_OnlyForStaffTheManagerAssigned()
+    {
+        await using var db = CreateInMemoryDbContext();
+        var now = DateTimeOffset.UtcNow;
+        db.Users.AddRange(
+            new User { Id = 3, Email = "staff-a@test.local", PasswordHash = "x", Status = "active" },
+            new User { Id = 4, Email = "staff-b@test.local", PasswordHash = "x", Status = "active" },
+            new User { Id = 10, Email = "cust@test.local", PasswordHash = "x", Status = "active" });
+        db.EmployeeProfiles.AddRange(
+            new EmployeeProfile { UserId = 3, EmployeeCode = "EMP-003", FullName = "Staff A", EmploymentStatus = "active" },
+            new EmployeeProfile { UserId = 4, EmployeeCode = "EMP-004", FullName = "Staff B", EmploymentStatus = "active" });
+        db.CustomerProfiles.Add(new CustomerProfile { UserId = 10, FullName = "Customer" });
+        db.Facilities.Add(new Facility { Id = 1, Code = "FAC-01", Name = "Facility 1", AddressLine = "Addr 1", City = "HCM", Timezone = "Asia/Ho_Chi_Minh", Status = "active" });
+        db.StorageUnits.Add(new StorageUnit { Id = 951, FacilityId = 1, UnitTypeId = 1, UnitCode = "U-951", PhysicalStatus = StorageUnitStatusConstants.Occupied, IsListed = false });
+        db.RentalAgreements.Add(new RentalAgreement
+        {
+            Id = 950, AgreementNo = "AGR-950", CustomerId = 10, FacilityId = 1, PolicyVersionId = 1,
+            StartDate = DateOnly.FromDateTime(DateTime.UtcNow.AddMonths(-1)), EndDate = DateOnly.FromDateTime(DateTime.UtcNow),
+            MonthlyRateSnapshot = 1000000m, DepositSnapshot = 1000000m, DepositBalance = 1000000m,
+            Status = RentalAgreementStatusConstants.MoveOutScheduled, CreatedAt = now, UpdatedAt = now
+        });
+        db.MoveOutRequests.Add(new MoveOutRequest
+        {
+            Id = 960, AgreementId = 950, RequestedBy = 10, RequestedMoveOutDate = DateOnly.FromDateTime(DateTime.UtcNow),
+            Status = MoveOutStatusConstants.Requested, CreatedAt = now, UpdatedAt = now
+        });
+        db.StaffFacilityAssignments.AddRange(
+            new StaffFacilityAssignment { Id = 961, EmployeeId = 3, FacilityId = 1, AssignmentRole = "staff", StartsAt = now.AddDays(-5) },
+            new StaffFacilityAssignment { Id = 962, EmployeeId = 4, FacilityId = 1, AssignmentRole = "staff", StartsAt = now.AddDays(-5) });
+        await db.SaveChangesAsync();
+
+        var service = new FacilityStaffService(db);
+        var request = new StaffSubmitInspectionReportRequest { OverallCondition = OverallConditionConstants.Good, Summary = "ok", DamageCost = 0m };
+
+        // Not assigned yet: nobody sees it, and Staff cannot start the inspection alone.
+        Assert.Empty(await service.GetAssignedInspectionsAsync(employeeUserId: 3, facilityId: 1));
+        var notAssigned = await Assert.ThrowsAnyAsync<Exception>(() => service.SubmitInspectionReportAsync(3, 960, request));
+        Assert.Equal("Staff.MoveOutNotAssigned", Assert.IsAssignableFrom<IHasAppError>(notAssigned).Error.Code);
+
+        // FM assigns Staff A: only Staff A sees it; Staff B cannot submit it.
+        db.Inspections.Add(new Inspection { Id = 970, FacilityId = 1, AgreementId = 950, StorageUnitId = 951, InspectedBy = 3, InspectionType = InspectionTypeConstants.CheckOut, Status = InspectionStatusConstants.Draft, OverallCondition = OverallConditionConstants.Good, CreatedAt = now });
+        await db.SaveChangesAsync();
+
+        Assert.Single(await service.GetAssignedInspectionsAsync(employeeUserId: 3, facilityId: 1));
+        Assert.Empty(await service.GetAssignedInspectionsAsync(employeeUserId: 4, facilityId: 1));
+        var otherStaff = await Assert.ThrowsAnyAsync<Exception>(() => service.SubmitInspectionReportAsync(4, 970, request));
+        Assert.Equal("Staff.MoveOutNotAssigned", Assert.IsAssignableFrom<IHasAppError>(otherStaff).Error.Code);
     }
 }

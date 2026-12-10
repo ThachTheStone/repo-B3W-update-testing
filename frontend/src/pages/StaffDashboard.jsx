@@ -331,6 +331,8 @@ export default function StaffDashboard({ initialTab = "overview" }) {
     if (t === "ticket" || t === "task" || t === "notification" || t === "unit" || t === "reservation_confirmed") {
       loadDashboardData(selectedFacilityId);
     }
+    // #100: FM assigning a shift sends TaskAssigned; refresh the work schedule as the old StaffShiftSchedule did.
+    if (t === "task") loadMyShifts();
   }, [recentEvent, selectedFacilityId]);
 
 

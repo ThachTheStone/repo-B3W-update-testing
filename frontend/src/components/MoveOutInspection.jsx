@@ -188,6 +188,13 @@ export default function MoveOutInspection({ moveOut, onCompleted }) {
               <span>{cashPaying ? "Đang xử lý..." : "Xác nhận trả tiền mặt tại quầy"}</span>
             </button>
           )
+        ) : isAlreadyPaid ? (
+          <span className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-xs font-semibold text-emerald-800">
+            <span className="material-symbols-outlined text-[16px] text-emerald-600">check_circle</span>
+            <span>
+              Đã hoàn tất chuyển khoản hoàn cọc{refundAmt > 0 ? ` (${Number(refundAmt).toLocaleString("vi-VN")} đ)` : ""}
+            </span>
+          </span>
         ) : (
           <span className="inline-flex items-center gap-1.5 rounded-lg bg-blue-50 border border-blue-200 px-3 py-1.5 text-xs font-semibold text-blue-800">
             <span className="material-symbols-outlined text-[16px] text-blue-600">schedule</span>

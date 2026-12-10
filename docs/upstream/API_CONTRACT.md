@@ -151,7 +151,7 @@
     1. Ghi `Payment(succeeded)` + `PaymentAllocation`, cập nhật `Invoice -> paid`.
     2. Chuyển `Reservation -> confirmed`, tạo `RentalAgreement(status = 'draft')`.
     3. Không sinh mã QR nhận kho (D13/D16, #52). Trường `checkInQrToken` luôn là `null`; khách nhận email xác nhận kèm ô kho và PIN.
-    4. Lưu `Notification` và bắn SignalR realtime (`ReservationConfirmed`, `UnitStatusChanged`) cho cả `Customer` (`user_{customerId}`) và `Staff` tại chi nhánh (`facility_{facilityId}`).
+    4. Lưu `Notification` và bắn SignalR: `ReservationConfirmed` chỉ cho `Customer` (`user_{customerId}`); `UnitStatusChanged` cho `facility_{facilityId}` để làm mới màn hình (không hiện thông báo); `NotificationReceived` chỉ cho FM của cơ sở. FM giao một Staff (`POST /api/v1/manager/reservations/{id}/assign-staff`), chỉ Staff đó nhận thông báo (#70). Yêu cầu trả kho đi theo cùng cách: báo FM, FM giao nghiệm thu bằng `POST /api/v1/manager/agreements/{id}/assign-inspection`, chỉ Staff được giao thấy và nộp được biên bản.
 
 ---
 

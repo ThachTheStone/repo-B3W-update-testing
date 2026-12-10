@@ -126,7 +126,7 @@ export default function BookingFlow() {
   const [submit, setSubmit] = useState({ busy: false, error: "" });
   const isCustomer = user && hasAnyRole(user.roles || [], CUSTOMER_ROLES);
   const pay = async () => {
-    if (!offer?.count || getGoodsError(goods.goodsCategories, goods.goodsDescription)) return;
+    if (!offer?.count || getGoodsError(goods.goodsCategories, goods.goodsDescription, "vi", offer?.type?.storageMode ?? null)) return;
     setSubmit({ busy: true, error: "" });
     try {
       const cheapest = [...offer.units].sort((a, b) => (a.customMonthlyRate ?? a.monthlyRate) - (b.customMonthlyRate ?? b.monthlyRate))[0];
@@ -278,14 +278,14 @@ export default function BookingFlow() {
                   <li>Thanh toán bằng chuyển khoản VietQR ở bước tiếp theo; hệ thống tự xác nhận khi nhận được tiền.</li>
                   <li>Khi nhận kho, mang theo email xác nhận đặt kho và CCCD; nhân viên kiểm tra CCCD rồi bàn giao ô kho.</li>
                 </ul>
-                <BookingGoods categories={goods.goodsCategories} description={goods.goodsDescription} onChange={patchGoods} />
+                <BookingGoods categories={goods.goodsCategories} description={goods.goodsDescription} storageMode={offer?.type?.storageMode ?? null} onChange={patchGoods} />
                 <label className="mt-5 flex cursor-pointer items-start gap-2.5 text-[15px]">
                   <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-1 h-4 w-4 accent-ds-primary" />
                   Tôi đồng ý với Điều khoản dịch vụ và quy định ra vào kho bằng mã PIN của GoBox.
                 </label>
                 {submit.error && <p role="alert" className="mb-0 mt-4 rounded-[6px] border-l-4 border-[#E34935] bg-ds-sunken px-3 py-2 text-[14px] text-[#AE2E24] dark:bg-zinc-800 dark:text-[#FD9891]">{submit.error}</p>}
                 <div className="mt-5 max-w-[360px]">
-                  <button type="button" onClick={pay} disabled={!agree || !canNext2 || submit.busy || !!getGoodsError(goods.goodsCategories, goods.goodsDescription)} className={primaryBtn}>
+                  <button type="button" onClick={pay} disabled={!agree || !canNext2 || submit.busy || !!getGoodsError(goods.goodsCategories, goods.goodsDescription, "vi", offer?.type?.storageMode ?? null)} className={primaryBtn}>
                     {submit.busy && <span className="material-symbols-outlined animate-spin text-[18px]" aria-hidden="true">progress_activity</span>}
                     Giữ chỗ & thanh toán
                   </button>

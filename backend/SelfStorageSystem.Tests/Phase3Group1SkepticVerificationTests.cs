@@ -86,7 +86,15 @@ public class Phase3Group1SkepticVerificationTests
                 opts.AccessTokenProvider = () => Task.FromResult<string?>(staffToken);
             })
             .Build();
-        staffConn.On<JsonElement>("UnitStatusChanged", payload => staffUnitChangeTcs.TrySetResult(payload));
+        // #70: a confirmed reservation also sends a refresh-only UnitStatusChanged (no physicalStatus);
+        // wait for the check-in one that carries the unit status.
+        staffConn.On<JsonElement>("UnitStatusChanged", payload =>
+        {
+            if (payload.TryGetProperty("physicalStatus", out _)) staffUnitChangeTcs.TrySetResult(payload);
+        });
+        // #70: Staff must not get the "reservation confirmed" alert; only the FM is notified.
+        var staffGotReservationConfirmed = false;
+        staffConn.On<JsonElement>("ReservationConfirmed", _ => staffGotReservationConfirmed = true);
         await staffConn.StartAsync();
 
         await staffConn.InvokeAsync("JoinFacility", 1L);
@@ -163,6 +171,7 @@ public class Phase3Group1SkepticVerificationTests
 
         var unitChanged = await staffUnitChangeTcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal("occupied", unitChanged.GetProperty("physicalStatus").GetString());
+        Assert.False(staffGotReservationConfirmed);
     }
 
     // =========================================================================

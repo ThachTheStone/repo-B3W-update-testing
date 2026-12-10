@@ -63,6 +63,9 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
     };
   }, [propFacilityId]);
 
+  // #97: closing the KYC dialog also clears its error, so it does not reappear on the page behind.
+  const closeCheckIn = () => { setCheckInTarget(null); setError(""); };
+
   // Form KYC & Bàn giao hiện dạng hộp thoại giữa màn hình (giống hộp Đăng nhập / Đăng ký):
   // khóa cuộn trang phía sau, bấm Esc hoặc bấm ra vùng tối bên ngoài để đóng.
   useEffect(() => {
@@ -70,7 +73,7 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKeyDown = (e) => {
-      if (e.key === "Escape" && !submittingCheckIn) setCheckInTarget(null);
+      if (e.key === "Escape" && !submittingCheckIn) closeCheckIn();
     };
     window.addEventListener("keydown", onKeyDown);
     return () => {
@@ -219,7 +222,7 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
         </div>
       )}
 
-      {error && <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+      {error && !checkInTarget && <p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
 
       {/* Check-in Completion Banner (D13 / Issue #57: PIN is never exposed to Staff) */}
       {completedCheckIn && (
@@ -326,7 +329,7 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
       {checkInTarget && createPortal(
         <div
           className="fixed inset-0 z-[80] flex items-start justify-center overflow-y-auto bg-[rgba(9,30,66,0.54)] px-4 py-6 sm:items-center sm:py-10"
-          onMouseDown={(e) => { if (e.target === e.currentTarget && !submittingCheckIn) setCheckInTarget(null); }}
+          onMouseDown={(e) => { if (e.target === e.currentTarget && !submittingCheckIn) closeCheckIn(); }}
           data-lenis-prevent
         >
         <form
@@ -352,7 +355,7 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
             </div>
             <button
               type="button"
-              onClick={() => !submittingCheckIn && setCheckInTarget(null)}
+              onClick={() => !submittingCheckIn && closeCheckIn()}
               aria-label={L("Đóng", "Close")}
               className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-[#44546f] hover:bg-slate-100 dark:hover:bg-zinc-800"
             >
@@ -481,7 +484,7 @@ export default function StaffReservationLookup({ facilityId: propFacilityId = nu
             <div className="flex gap-2.5">
               <button
                 type="button"
-                onClick={() => setCheckInTarget(null)}
+                onClick={closeCheckIn}
                 disabled={submittingCheckIn}
                 className="h-11 rounded-lg border border-[#c7d1db] bg-white px-[18px] text-sm font-semibold text-[#172b4d] hover:bg-slate-50 disabled:opacity-50"
               >

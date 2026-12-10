@@ -1,5 +1,6 @@
 using MailKit.Net.Smtp;
 using MailKit.Security;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MimeKit;
@@ -13,12 +14,19 @@ public class EmailService : IEmailService
 {
     private readonly MailSettings _mailSettings;
     private readonly ILogger<EmailService> _logger;
+    private readonly IHostEnvironment? _environment;
 
-    public EmailService(IOptions<MailSettings> mailOptions, ILogger<EmailService> logger)
+    public EmailService(IOptions<MailSettings> mailOptions, ILogger<EmailService> logger, IHostEnvironment? environment = null)
     {
         _mailSettings = mailOptions.Value;
         _logger = logger;
+        _environment = environment;
     }
+
+    private bool HasSmtpCredentials =>
+        !string.IsNullOrWhiteSpace(_mailSettings.Host) &&
+        !string.IsNullOrWhiteSpace(_mailSettings.Username) &&
+        !string.IsNullOrWhiteSpace(_mailSettings.Password);
 
     public async Task SendOtpEmailAsync(
         string toEmail,
@@ -27,6 +35,16 @@ public class EmailService : IEmailService
         int expiryMinutes,
         CancellationToken cancellationToken = default)
     {
+        if (!HasSmtpCredentials)
+        {
+            if (_environment?.IsDevelopment() == true)
+            {
+                _logger.LogWarning("[DEV OTP] SMTP is not configured. Email={Email}, OTP={OtpCode}, ExpiryMinutes={ExpiryMinutes}", toEmail, otpCode, expiryMinutes);
+                return;
+            }
+            throw new InvalidOperationException("SMTP MailSettings are not configured.");
+        }
+
         var message = new MimeMessage();
         var fromAddress = string.IsNullOrWhiteSpace(_mailSettings.SenderEmail) 
             ? _mailSettings.Username.Trim() 
@@ -114,6 +132,12 @@ public class EmailService : IEmailService
         string htmlBody,
         CancellationToken cancellationToken = default)
     {
+        if (!HasSmtpCredentials)
+        {
+            _logger.LogWarning("[DEV EMAIL] SMTP is not configured; skipped sending '{Subject}' to {Email}.", subject, toEmail);
+            return;
+        }
+
         try
         {
             var message = new MimeMessage();

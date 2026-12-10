@@ -637,7 +637,9 @@ public partial class FacilityStaffService : IFacilityStaffService
             .Include(i => i.Agreement).ThenInclude(a => a!.Customer).ThenInclude(c => c.User)
             .Include(i => i.Agreement).ThenInclude(a => a!.UnitAllocations).ThenInclude(ua => ua.StorageUnit)
             .Include(i => i.InspectionItems)
+            // #70: Staff only sees move-out inspections the Facility Manager assigned to them.
             .Where(i => i.FacilityId == targetFacilityId &&
+                        i.InspectedBy == employeeUserId &&
                         (i.InspectionType.ToLower() == InspectionTypeConstants.CheckOut ||
                          i.InspectionType.ToLower() == InspectionTypeConstants.MoveOut));
 
@@ -673,6 +675,12 @@ public partial class FacilityStaffService : IFacilityStaffService
                 insp = agrInspections.FirstOrDefault(i =>
                     i.CreatedAt >= m.CreatedAt ||
                     string.Equals(i.Status, InspectionStatusConstants.Draft, StringComparison.OrdinalIgnoreCase));
+            }
+
+            // #70: a move-out request with no inspection assigned to this Staff is not theirs yet.
+            if (insp == null)
+            {
+                continue;
             }
 
             var alloc = m.Agreement.UnitAllocations.FirstOrDefault(ua => ua.Status == AllocationStatusConstants.Active)
@@ -837,42 +845,21 @@ public partial class FacilityStaffService : IFacilityStaffService
 
         if (inspection == null)
         {
-            var moveOutReq = await _dbContext.MoveOutRequests
-                .Include(m => m.Agreement).ThenInclude(a => a.Customer)
-                .Include(m => m.Agreement).ThenInclude(a => a.UnitAllocations).ThenInclude(ua => ua.StorageUnit)
-                .FirstOrDefaultAsync(m => m.Id == inspectionId, cancellationToken);
-
-            if (moveOutReq != null)
-            {
-                var agr = moveOutReq.Agreement;
-                var alloc = agr.UnitAllocations.FirstOrDefault(ua => ua.Status == AllocationStatusConstants.Active)
-                    ?? agr.UnitAllocations.OrderByDescending(ua => ua.Id).FirstOrDefault();
-                var storageUnitId = alloc?.StorageUnitId ?? throw AppException.FromError(StaffErrors.UnitNotFound);
-
-                await EnsureStrictFacilityAccessAsync(employeeUserId, agr.FacilityId, cancellationToken);
-
-                inspection = new Inspection
-                {
-                    AgreementId = agr.Id,
-                    FacilityId = agr.FacilityId,
-                    StorageUnitId = storageUnitId,
-                    InspectedBy = employeeUserId,
-                    InspectionType = InspectionTypeConstants.CheckOut,
-                    Status = InspectionStatusConstants.Draft,
-                    OverallCondition = OverallConditionConstants.Good,
-                    Summary = "Tự động khởi tạo từ yêu cầu trả kho",
-                    CreatedAt = DateTimeOffset.UtcNow,
-                    Agreement = agr
-                };
-                _dbContext.Inspections.Add(inspection);
-                await _dbContext.SaveChangesAsync(cancellationToken);
-            }
+            // #70: Staff can no longer start a move-out inspection by themselves. The Facility Manager
+            // assigns it first (POST /api/v1/manager/agreements/{id}/assign-inspection).
+            var moveOutExists = await _dbContext.MoveOutRequests
+                .AnyAsync(m => m.Id == inspectionId, cancellationToken);
+            if (moveOutExists)
+                throw AppException.FromError(StaffErrors.MoveOutNotAssignedToStaff);
         }
 
         if (inspection == null)
             throw AppException.FromError(StaffErrors.InspectionNotFound);
 
         await EnsureStrictFacilityAccessAsync(employeeUserId, inspection.FacilityId, cancellationToken);
+
+        if (inspection.InspectedBy != employeeUserId)
+            throw AppException.FromError(StaffErrors.MoveOutNotAssignedToStaff);
 
         var agreement = inspection.Agreement;
         if (agreement == null)

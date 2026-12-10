@@ -1,5 +1,6 @@
 import DatePicker from "@/components/ui/date-picker";
 import { useLanguage } from "../context/LanguageContext";
+import { useSignalR } from "../context/SignalRContext";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import staffMoveOutService from "../api/staffMoveOutService";
@@ -72,6 +73,7 @@ function parseReasonAndBank(rawReason) {
 
 export default function StaffMoveOutTab({ facilityId = "1" }) {
   const { t } = useLanguage();
+  const { recentEvent } = useSignalR();
   const [date, setDate] = useState(() => today());
   // Mặc định hiển thị Tất cả đơn cần xử lý (không lọc cứng theo ngày hôm nay)
   const [filterAll, setFilterAll] = useState(true);
@@ -117,6 +119,13 @@ export default function StaffMoveOutTab({ facilityId = "1" }) {
       req.current++;
     };
   }, [facilityId, date, filterAll]);
+
+  useEffect(() => {
+    if (!recentEvent) return;
+    if (["notification", "unit", "refund", "ticket", "task"].includes(recentEvent.type)) {
+      loadMoveOuts();
+    }
+  }, [recentEvent]);
 
   return (
     <section className="mt-4 rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
@@ -202,7 +211,7 @@ export default function StaffMoveOutTab({ facilityId = "1" }) {
       {!loading && !error && items.length === 0 && (
         <div className="mt-4 rounded-xl border border-dashed border-slate-200 bg-slate-50/50 p-8 text-center">
           <p className="text-xs text-slate-400">
-            Không có yêu cầu trả kho nào cần xử lý.
+            Chưa có yêu cầu trả kho nào được Quản lý cơ sở giao cho bạn.
           </p>
         </div>
       )}
