@@ -1,0 +1,21 @@
+.gobox-auth-overlay { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(28,25,22,.52); }
+html body .gobox-auth-dialog { position: relative; width: 100%; max-width: 430px; max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain; padding: 32px; background: #fdfcf7; color: #282828; border: 1px solid #deddd7; box-shadow: 0 20px 80px #18151033; }
+html body .gobox-auth-dialog h2 { font-size: 32px; line-height: 1.2; margin: 0 0 24px; }
+html body .gobox-auth-dialog .gobox-auth-input { display: block; width: 100%; height: 46px; padding: 0 14px; border: 1px solid #d6d2c9; border-radius: 0; background: #fffefa; color: #282828; font: inherit; font-size: 14px; outline: none; box-shadow: none; }
+html body .gobox-auth-dialog input[type="password"], html body .gobox-auth-dialog .relative > .gobox-auth-input { padding-right: 48px; }
+.gobox-auth-dialog .gobox-auth-input::placeholder { color: #81796e; }
+html body .gobox-auth-dialog .gobox-auth-input:focus { border-color: #9b442c; outline: 1px solid #9b442c; outline-offset: 1px; }
+html body .gobox-auth-dialog .gobox-auth-input[aria-invalid="true"] { border-color: #ae2e24; }
+html body .gobox-auth-dialog .gobox-auth-submit { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 46px; border: 1px solid #282828; border-radius: 0; background: #282828; color: #fff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; transition: background 160ms; }
+html body .gobox-auth-dialog .gobox-auth-submit:hover { background: #4e493f; }
+.gobox-auth-dialog .gobox-auth-submit:disabled { opacity: .55; cursor: wait; }
+html body .gobox-auth-dialog .gobox-auth-link { color: #9b442c; font: inherit; font-weight: 600; text-transform: none; text-decoration: underline; text-underline-offset: 3px; }
+.gobox-auth-dialog :is(button,input):focus-visible { outline: 2px solid #9b442c; outline-offset: 3px; }
+html body .gobox-auth-dialog input[type="checkbox"] { accent-color: #282828; }
+html body .gobox-auth-dialog .text-ds-muted { color: #655e54; }
+html body .gobox-auth-dialog .text-ds-ink { color: #282828; }
+html body .gobox-auth-dialog .border-ds-line { border-color: #deddd7; }
+html body .gobox-auth-dialog .bg-ds-hairline { background: #deddd7; }
+.gobox-auth-dialog [role="status"] { border-color: #81796e; color: #655e54; background: #f1f0ea; }
+@media(max-width:450px) { html body .gobox-auth-dialog { padding: 28px 20px; } }
+@media(prefers-reduced-motion:reduce) { .gobox-auth-dialog .gobox-auth-submit { transition: none; } }

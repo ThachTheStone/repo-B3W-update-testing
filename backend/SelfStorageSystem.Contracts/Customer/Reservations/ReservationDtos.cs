@@ -23,7 +23,12 @@ public class CreateReservationResponse
     public string UnitTypeName { get; set; } = string.Empty;
 }
 
-public sealed record CancelReservationResponse(long ReservationId, string Status, DateTimeOffset CancelledAt);
+public sealed record CancelReservationResponse(
+    long ReservationId,
+    string Status,
+    DateTimeOffset CancelledAt,
+    decimal RefundPercent = 100m,
+    decimal RefundAmount = 0m);
 
 public class ReservationSummaryDto
 {

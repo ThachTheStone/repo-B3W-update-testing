@@ -47,7 +47,9 @@ public record RefundPreviewDto(
     decimal OriginalDeposit = 0m,
     decimal UnpaidDebt = 0m,
     decimal EstimatedUnusedRentRefund = 0m,
-    decimal EarlyTerminationFee = 0m
+    decimal EarlyTerminationFee = 0m,
+    decimal UnusedRentRefundPercent = 0m,
+    int EarlyMoveOutDays = 0
 );
 
 public record RenewAgreementRequest(
@@ -137,7 +139,8 @@ public record UnitTransferRequestDto(
     string? PaymentAccountName = null,
     decimal? AmountDue = null,
     decimal? PaidAmount = null,
-    DateTimeOffset? HoldUntil = null
+    DateTimeOffset? HoldUntil = null,
+    decimal EstimatedRefundAmount = 0m
 );
 
 public record TransferPreviewDto(
@@ -165,5 +168,10 @@ public record TransferPreviewDto(
     decimal TotalRequiredPayment,
     bool IsDowngrade,
     bool IsCrossFacility,
-    int AvailableUnitsCount = 0
+    int AvailableUnitsCount = 0,
+    decimal RefundRentAmount = 0m,
+    decimal RefundDepositAmount = 0m,
+    decimal EstimatedRefundAmount = 0m,
+    decimal DowngradeRentRefundPercent = 0m,
+    decimal DowngradeDepositRefundPercent = 0m
 );

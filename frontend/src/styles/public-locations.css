@@ -1,0 +1,38 @@
+.gobox-locations-page main { padding-block: 32px 40px; }
+.gobox-locations-page .g5-network { padding: 0; }
+.gobox-locations-page .g5-network-layout { grid-template-columns: minmax(0,.85fr) minmax(0,1.15fr); gap: 32px; }
+.gobox-locations-page .g5-network-tabs { margin: 0 0 16px; gap: 24px; }
+.gobox-locations-page .g5-network-tabs button { border: 0; border-bottom: 2px solid transparent; padding: 12px 0; border-radius: 0; background: transparent; }
+html body .gobox-locations-page .g5-network-tabs button[aria-pressed="true"] { background: transparent; color: #282828; border-color: #282828; }
+.gobox-locations-page .g5-network-list { display: grid; gap: 10px; max-height: 440px; align-content: start; }
+.locations-card { border: 1px solid #deddd7; background: #fffefa; }
+.locations-card.is-selected { border-color: #8b7963; box-shadow: inset 3px 0 #8b7963; background: #f1f0ea; }
+html body .gobox-locations-page .g5-network-location { border: 0; box-shadow: none; background: transparent; padding: 14px 16px 8px; gap: 10px; }
+.gobox-locations-page .g5-network-name { font-size: 17px; line-height: 1.35; }
+.gobox-locations-page .g5-network-address { line-height: 1.45; margin-top: 4px; font-size: 13px; }
+.gobox-locations-page .g5-network-meta { display: flex; justify-content: space-between; gap: 8px; padding-top: 8px; margin-top: 8px; color: #4e473d; font-variant-numeric: tabular-nums; }
+.gobox-locations-page .g5-network-location > span:last-child { flex: 1; min-width: 0; }
+.locations-card-actions { display: flex; align-items: center; gap: 12px; padding: 0 16px 12px; justify-content: flex-end; }
+html body .gobox-locations-page .locations-book { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 8px 14px; min-height: 40px; font-size: 14px; background: #282828; color: #fff; text-decoration: none; flex: 0 1 auto; }
+html body .gobox-locations-page .locations-book:hover { background: #4e493f; }
+.gobox-locations-page .g5-network-map { position: sticky; top: 110px; background: #f1f0ea; border-color: #deddd7; padding: 16px; }
+.gobox-locations-page .g5-network-map iframe { height: 300px; }
+.gobox-locations-page .g5-network-toolbar { flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+.gobox-locations-page .g5-network-toolbar h3 { font-size: 20px; margin: 0; }
+.gobox-locations-page .g5-network-controls button { border-radius: 0; }
+html body .gobox-locations-page .g5-network-directions { display: flex; justify-content: center; gap: 8px; border-radius: 0; margin-top: 10px; background: #282828; color: #fff; min-height: 40px; padding: 8px 14px; font-size: 14px; }
+html body .gobox-locations-page .g5-network-directions:last-child { background: transparent; color: #282828; border: 1px solid #bdb7ac; }
+.gobox-locations-page :is(button,a):focus-visible { outline: 2px solid #9b442c; outline-offset: 4px; }
+.gobox-locations-page .g5-network-map { scroll-margin-top: 110px; }
+.gobox-locations-page .g5-network:has(> .g5-section-heading:only-child) > .g5-section-heading { display: block; }
+@media(max-width:900px) { .gobox-locations-page .g5-network-layout { grid-template-columns: 1fr; } .gobox-locations-page .g5-network-map { position: static; } }
+@media(max-width:600px) {
+  .gobox-locations-page main { padding-block: 32px 40px; }
+  .gobox-locations-page .g5-network-location { padding: 12px 14px 8px !important; }
+  .locations-card-actions { padding: 0 14px 12px; gap: 12px; flex-wrap: wrap; }
+  .gobox-locations-page .g5-network-name { font-size: 17px; }
+  .gobox-locations-page .g5-network-map { padding: 16px; }
+  .gobox-locations-page .g5-network-meta { flex-wrap: wrap; }
+}
+
+@media(max-width:600px) { .gobox-locations-page .g5-network-map iframe { height: 260px; } }

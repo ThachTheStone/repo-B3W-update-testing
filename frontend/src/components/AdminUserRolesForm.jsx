@@ -23,8 +23,8 @@ export default function AdminUserRolesForm({
   const mounted = useRef(true);
   const changed = selectedRole !== original[0] || original.length !== 1;
   const options = [
-    ...roleOptions.filter(([value]) => value !== "business_operations_manager"),
-    ...original.filter((code) => !roleOptions.some(([value]) => value === code) && code !== "business_operations_manager").map((code) => [code, code]),
+    ...roleOptions,
+    ...original.filter((code) => !roleOptions.some(([value]) => value === code)).map((code) => [code, code]),
   ];
 
   useEffect(() => {

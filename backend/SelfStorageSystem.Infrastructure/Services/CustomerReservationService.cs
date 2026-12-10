@@ -26,6 +26,7 @@ public class CustomerReservationService : ICustomerReservationService
     private readonly IPricingEngine _pricingEngine;
     private readonly IQrTokenService? _qrTokenService;
     private readonly IReservationHoldExpiryService _holdExpiryService;
+    private readonly RentalSettings _rentalSettings;
 
     public CustomerReservationService(
         SelfStorageDbContext dbContext,
@@ -33,7 +34,8 @@ public class CustomerReservationService : ICustomerReservationService
         ILogger<CustomerReservationService> logger,
         IPricingEngine? pricingEngine = null,
         IQrTokenService? qrTokenService = null,
-        IReservationHoldExpiryService? holdExpiryService = null)
+        IReservationHoldExpiryService? holdExpiryService = null,
+        IOptions<RentalSettings>? rentalOptions = null)
     {
         _dbContext = dbContext;
         _reservationSettings = reservationOptions.Value;
@@ -41,6 +43,7 @@ public class CustomerReservationService : ICustomerReservationService
         _pricingEngine = pricingEngine ?? new PricingEngine(dbContext, reservationOptions);
         _qrTokenService = qrTokenService;
         _holdExpiryService = holdExpiryService ?? new ReservationHoldExpiryService(dbContext, reservationOptions);
+        _rentalSettings = rentalOptions?.Value ?? new RentalSettings();
     }
 
     public async Task<CreateReservationResponse> CreateReservationAsync(
@@ -620,6 +623,16 @@ public class CustomerReservationService : ICustomerReservationService
                 .Select(g => new { PaymentId = g.Key, Total = g.Sum(x => x.Amount) })
                 .ToDictionaryAsync(x => x.PaymentId, x => x.Total, cancellationToken);
 
+        var rsvFacilityTz = await _dbContext.Facilities.AsNoTracking()
+            .Where(f => f.Id == reservation.FacilityId)
+            .Select(f => f.Timezone)
+            .FirstOrDefaultAsync(cancellationToken);
+        var tz = TimeZoneHelper.ResolveTimeZone(rsvFacilityTz, _rentalSettings.DefaultTimezone);
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, tz).DateTime);
+        var (refundPercent, daysBeforeStart) = RefundPolicyCalculator.CalculateCancellationRefundPercent(
+            reservation.StartDate, today, _rentalSettings);
+        decimal totalRefundCreated = 0m;
+
         foreach (var payment in settledPayments)
         {
             var alreadyRefunded = existingRefundsByPayment.GetValueOrDefault(payment.Id, 0m);
@@ -627,15 +640,20 @@ public class CustomerReservationService : ICustomerReservationService
             if (remainingRefundable <= 0m)
                 continue;
 
+            var refundAmount = decimal.Round(remainingRefundable * refundPercent / 100m, 0, MidpointRounding.AwayFromZero);
+            if (refundAmount <= 0m)
+                continue;
+
+            totalRefundCreated += refundAmount;
             _dbContext.Refunds.Add(new Refund
             {
                 PaymentId = payment.Id,
                 AgreementId = agreements.FirstOrDefault()?.Id,
-                Amount = remainingRefundable,
+                Amount = refundAmount,
                 Currency = payment.Currency ?? PaymentConstants.CurrencyVnd,
                 Provider = payment.Provider ?? "Internal",
                 IdempotencyKey = $"REFUND-CANCEL-RSV-{reservation.Id}-{payment.Id}",
-                Reason = "Refund due to customer cancelling confirmed reservation before check-in",
+                Reason = $"Hoàn {refundPercent:0.##}% ({daysBeforeStart} ngày trước ngày nhận kho) do khách hủy đặt chỗ trước khi check-in",
                 Status = RefundStatusConstants.Pending,
                 CreatedAt = now,
                 UpdatedAt = now
@@ -645,7 +663,7 @@ public class CustomerReservationService : ICustomerReservationService
         await _dbContext.SaveChangesAsync(cancellationToken);
         _logger.LogInformation(ReservationLogMessages.CancelledByCustomer, reservation.ReservationCode, customerId);
 
-        return new CancelReservationResponse(reservation.Id, reservation.Status, now);
+        return new CancelReservationResponse(reservation.Id, reservation.Status, now, refundPercent, totalRefundCreated);
     }
 
     private async Task<StorageUnit> AcquireStorageUnitAsync(CreateReservationRequest request, DateOnly endDate, CancellationToken ct)

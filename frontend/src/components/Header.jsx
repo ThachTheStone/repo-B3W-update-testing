@@ -1,29 +1,29 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
+import { House, Coins, MapPin, Headset, Package, KeyRound, CalendarPlus, CircleUserRound, ChevronDown } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import { useLanguage } from "../context/LanguageContext";
 import { useSignalR } from "../context/SignalRContext";
 import { appUrl, siteUrl } from "../config/portals";
 import BrandLogo from "./BrandLogo";
+import goboxWordmark from "../assets/brand/gobox-wordmark.png";
 import LanguageSwitcher from "./LanguageSwitcher";
-import ThemeSwitcher from "./ThemeSwitcher";
+import FlagLanguageSwitcher from "./FlagLanguageSwitcher";
 import AuthMenu from "./auth/AuthMenu";
+import StartBookingLink from "./StartBookingLink";
 import { ADMIN_ROLES, BUSINESS_OPERATIONS_ROLES, CUSTOMER_ROLES, MANAGER_ROLES, STAFF_ROLES, getDefaultRouteForUser, hasAnyRole } from "../constants/roles";
 
 const NAV_DEFINITIONS = [
-  { key: "dashboard", labelKey: "nav.customer_home", fallback: "Home", vi: "Trang chủ", to: "/customer/dashboard", style: "soft" },
-  { key: "home", labelKey: "nav.pricing", fallback: "Pricing", vi: "Bảng giá", to: "/storage", style: "soft" },
-  { key: "rent", labelKey: "nav.rent", fallback: "Rent a Unit", to: "/customer/booking", style: "soft" },
-  { key: "my-units", labelKey: "nav.my_units", fallback: "My Units", to: "/customer/my-units", style: "soft" },
-  { key: "access", labelKey: "nav.pin_code", fallback: "PIN Code", to: "/customer/access-control", style: "hard" },
+  { key: "dashboard", labelKey: "nav.customer_home", fallback: "Home", vi: "Trang chủ", to: "/customer/dashboard", icon: House },
+  { key: "rent", labelKey: "nav.rent", fallback: "Rent a Unit", to: "/customer/booking", icon: CalendarPlus },
+  { key: "my-units", labelKey: "nav.my_units", fallback: "My Units", to: "/customer/my-units", icon: Package },
+  { key: "access", labelKey: "nav.pin_code", fallback: "PIN Code", to: "/customer/access-control", icon: KeyRound },
 ];
 
 const MARKETING_NAV = [
-  { to: "#sizes", vi: "Dịch vụ", en: "Services" },
-  { to: "#about", vi: "Về GoBox", en: "About GoBox" },
-  { to: "#storage-ideas", vi: "Giải pháp lưu trữ", en: "Storage solutions" },
-  { to: "#locations", vi: "Hệ thống kho", en: "Locations" },
-  { to: "/contact", vi: "Liên hệ", en: "Contact", page: true },
+  { to: "/home", vi: "Trang chủ", en: "Home", icon: House, page: true },
+  { to: "/storage", vi: "Bảng giá", en: "Pricing", icon: Coins, page: true },
+  { to: "/locations", vi: "Địa điểm kho", en: "Locations", icon: MapPin, page: true },
 ];
 
 // Shared top navigation bar used by customer and staff portals.
@@ -35,8 +35,15 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
   const location = useLocation();
   // Public marketing pages share the marketing header (section menu, account popup).
   const isHome = location.pathname === "/home";
-  const isMarketing = isHome || location.pathname === "/contact";
+  const isMarketing = isHome || ["/contact", "/locations", "/storage"].includes(location.pathname) || location.pathname.startsWith("/storage/");
+  const isCorePortal = location.pathname.startsWith("/customer/") || location.pathname.startsWith("/staff/") || (location.pathname === "/account/profile" && !hasAnyRole(user?.roles || [], [...ADMIN_ROLES, ...MANAGER_ROLES, ...BUSINESS_OPERATIONS_ROLES]));
   const [menuOpen, setMenuOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(() => window.scrollY > 24);
+  useEffect(() => {
+    const update = () => setScrolled(window.scrollY > 24);
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, []);
   const [liveNotice, setLiveNotice] = useState(null);
   const headerRef = useRef(null);
   const [activeSection, setActiveSection] = useState("");
@@ -165,7 +172,7 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
   const shouldHideCustomerNav = isMarketing || hideCustomerNav || hideForPath || (isStaffRole && (active === "ops" || active === "staff"));
 
   return (
-    <header ref={headerRef} className={`g5-header ${isMarketing ? "sticky top-0" : "relative"} z-50 border-b border-zinc-200/80 dark:border-zinc-800 bg-white/85 dark:bg-zinc-900/85 backdrop-blur-md`}>
+    <header ref={headerRef} className={`g5-header ${isMarketing ? "gobox-public-header sticky top-0" : "relative"} ${isHome ? "gobox-overlay-header" : ""} ${scrolled ? "is-scrolled" : ""} z-50 border-b border-zinc-200/80 dark:border-zinc-800 bg-white/85 dark:bg-zinc-900/85 backdrop-blur-md`}>
       <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between px-4 lg:px-6">
         <div className="flex items-center gap-6">
           <Link
@@ -180,14 +187,14 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
             }
             className="flex items-center gap-2.5 transition hover:opacity-90"
           >
-            <BrandLogo />
+            {isMarketing ? <img className="gobox-wordmark" src={goboxWordmark} alt="GoBox — Hiring • Storage" width="2172" height="724" /> : <BrandLogo />}
           </Link>
 
         </div>
 
         {isMarketing && (
-          <nav aria-label="GoBox" className="hidden items-center gap-1 xl:flex">
-            {MARKETING_NAV.map((item) => <a key={item.to} {...marketingLinkProps(item, "px-2 py-2")}>{lang === "vi" ? item.vi : item.en}</a>)}
+          <nav aria-label="GoBox" className="hidden items-center gap-1 md:flex">
+            {MARKETING_NAV.map((item) => <a key={item.to} {...marketingLinkProps(item, "gobox-nav-link px-2 py-2")}><item.icon size={18} strokeWidth={1.7} aria-hidden="true" /><span>{lang === "vi" ? item.vi : item.en}</span></a>)}
           </nav>
         )}
 
@@ -210,9 +217,9 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
                   to={item.to}
                   onClick={handleItemClick}
                   aria-current={isActive ? "page" : undefined}
-                  className={`rounded-md px-2 py-2 text-[14px] transition-colors ${isActive ? "font-semibold text-ds-primary" : "font-medium text-ds-ink hover:text-ds-primary dark:text-zinc-100"}`}
+                  className={`inline-flex items-center gap-2 rounded-md px-2 py-2 text-[14px] transition-colors ${isActive ? "font-semibold text-ds-primary" : "font-medium text-ds-ink hover:text-ds-primary dark:text-zinc-100"}`}
                 >
-                  {label}
+                  <item.icon size={18} strokeWidth={1.7} aria-hidden="true" />{label}
                 </Link>
               );
             })}
@@ -220,25 +227,31 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
         )}
 
         <div className="flex shrink-0 items-center gap-2 sm:gap-3 text-[12px] font-semibold text-[#3a475a]">
-          {(isMarketing || !shouldHideCustomerNav) && (
+          {(!isMarketing && !shouldHideCustomerNav) && (
             <a href={appUrl("/help")} aria-current={active === "support" ? "page" : undefined} aria-label={lang === "vi" ? "Hỗ trợ" : "Help"}
               className="flex shrink-0 items-center gap-1.5 rounded-[6px] px-2 py-2 text-[14px] font-semibold text-ds-ink transition hover:bg-ds-sunken hover:text-ds-primary dark:text-zinc-100 dark:hover:bg-zinc-800">
-              <span className="material-symbols-outlined text-[22px]" aria-hidden="true">support_agent</span>
+              <Headset size={20} strokeWidth={1.7} aria-hidden="true" />
               <span className="hidden sm:inline">{lang === "vi" ? "Hỗ trợ" : "Help"}</span>
             </a>
           )}
 
           {/* Central Language Switcher [ VIE | ENG ] */}
-          <ThemeSwitcher />
-          <LanguageSwitcher className="mx-1" />
 
-          {isMarketing || !user ? (
-            <AuthMenu user={user} lang={lang} />
+          {isMarketing || isCorePortal ? <FlagLanguageSwitcher /> : <LanguageSwitcher className="mx-1" />}
+
+          {isMarketing ? (
+            <>
+              <StartBookingLink>{lang === "vi" ? "Đặt kho ngay" : "Book storage now"}</StartBookingLink>
+              {!user && <AuthMenu lang={lang} hideTrigger />}
+            </>
+          ) : !user ? (
+            <AuthMenu lang={lang} />
           ) : (
             <div className="relative">
               <button
                 type="button"
                 onClick={() => setMenuOpen((prev) => !prev)}
+                aria-label={lang === "vi" ? "Tài khoản" : "Account"}
                 aria-haspopup="menu"
                 aria-expanded={menuOpen}
                 className="flex items-center gap-2 rounded-[6px] px-2 py-1.5 text-left text-ds-ink transition hover:bg-ds-sunken dark:text-zinc-100 dark:hover:bg-zinc-800 cursor-pointer"
@@ -247,21 +260,21 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
                   {user.avatarUrl ? (
                     <img src={user.avatarUrl} alt="Avatar" className="h-full w-full object-cover" />
                   ) : (
-                    (user.fullName || user.email || "U").charAt(0).toUpperCase()
+                    isCorePortal ? <CircleUserRound size={26} strokeWidth={1.7} aria-hidden="true" /> : (user.fullName || user.email || "U").charAt(0).toUpperCase()
                   )}
                 </div>
-                {showUserBadge && (
+                {showUserBadge && !isMarketing && (
                   <div className="hidden leading-tight sm:block">
                     <div className="max-w-[150px] truncate text-[13px] font-semibold">
                       {user.fullName || user.email?.split("@")[0]}
                     </div>
                     <div className="flex items-center gap-0.5 text-[12px] text-ds-muted dark:text-zinc-400">
                       {lang === "vi" ? "Tài khoản" : "Account"}
-                      <span className={`material-symbols-outlined text-[18px] transition-transform ${menuOpen ? "rotate-180" : ""}`} aria-hidden="true">arrow_drop_down</span>
+                      <ChevronDown size={16} aria-hidden="true" className={menuOpen ? "rotate-180" : ""} />
                     </div>
                   </div>
                 )}
-                <span className={`text-ds-muted ${showUserBadge ? "flex sm:hidden" : "flex"}`} aria-hidden="true"><span className="material-symbols-outlined text-[18px]">arrow_drop_down</span></span>
+                <span className={`text-ds-muted ${showUserBadge && !isMarketing ? "flex sm:hidden" : "flex"}`} aria-hidden="true"><ChevronDown size={16} /></span>
               </button>
 
               {menuOpen && (
@@ -344,8 +357,8 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
       </div>
 
       {isMarketing && (
-        <nav aria-label="GoBox mobile" className="flex gap-1 overflow-x-auto border-t border-zinc-200 px-2 py-2 xl:hidden">
-          {MARKETING_NAV.map((item) => <a key={item.to} {...marketingLinkProps(item, "shrink-0 whitespace-nowrap px-3 py-2 text-sm")}>{lang === "vi" ? item.vi : item.en}</a>)}
+        <nav aria-label="GoBox mobile" className="flex gap-1 overflow-x-auto border-t border-zinc-200 px-2 py-2 md:hidden">
+          {MARKETING_NAV.map((item) => <a key={item.to} {...marketingLinkProps(item, "gobox-nav-link shrink-0 whitespace-nowrap px-3 py-2 text-sm")}><item.icon size={18} strokeWidth={1.7} aria-hidden="true" /><span>{lang === "vi" ? item.vi : item.en}</span></a>)}
         </nav>
       )}
 
@@ -353,8 +366,8 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
         <nav aria-label={t("nav.customer_portal", "Ứng dụng kho")} className="flex justify-center gap-1 overflow-x-auto border-t border-zinc-200 px-2 py-2 lg:hidden">
           {NAV_DEFINITIONS.map((item) => (
             <Link key={item.key} to={item.to} aria-current={item.key === activeKey ? "page" : undefined}
-              className={`whitespace-nowrap px-3 py-2 text-sm ${item.key === activeKey ? "font-bold underline" : "font-medium"}`}>
-              {lang === "vi" && item.vi ? item.vi : t(item.labelKey, item.fallback)}
+              className={`inline-flex items-center gap-2 whitespace-nowrap px-3 py-2 text-sm ${item.key === activeKey ? "font-bold underline" : "font-medium"}`}>
+              <item.icon size={18} strokeWidth={1.7} aria-hidden="true" />{lang === "vi" && item.vi ? item.vi : t(item.labelKey, item.fallback)}
             </Link>
           ))}
         </nav>

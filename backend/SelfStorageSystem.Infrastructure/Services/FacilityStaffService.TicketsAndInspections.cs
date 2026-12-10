@@ -1070,9 +1070,12 @@ public partial class FacilityStaffService : IFacilityStaffService
         // BR-FIN-02 (#72, decision 08/12): unpaid rent is taken from the deposit first, then damage.
         // From here on "deposit" is the deposit left after the debt.
         var depositBeforeDebt = deposit;
-        var unpaidRentInvoices = await _dbContext.Invoices
-            .Where(MoveOutDebtSettlement.IsUnpaidRentInvoice(agreement.Id))
+        var allAgreementInvoices = await _dbContext.Invoices
+            .Where(i => i.AgreementId == agreement.Id)
             .ToListAsync(cancellationToken);
+        var unpaidRentInvoices = allAgreementInvoices
+            .Where(MoveOutDebtSettlement.IsUnpaidRentInvoice(agreement.Id).Compile())
+            .ToList();
         var debtDeduction = MoveOutDebtSettlement.ApplyDepositToDebt(deposit, unpaidRentInvoices, now);
         var debtNote = string.Empty;
         if (debtDeduction > 0m)
@@ -1082,10 +1085,29 @@ public partial class FacilityStaffService : IFacilityStaffService
             debtNote = $" Đã trừ nợ tiền thuê chưa trả {debtDeduction:N0} đ vào cọc {depositBeforeDebt:N0} đ.";
         }
 
-        // TH1: Không hư hại (DamageCost == 0) -> Hoàn 100% cọc còn lại (nếu hợp đồng chưa bị thanh lý)
+        // Early move-out unused rent refund policy (% based on remaining days before EndDate)
+        var originalDepositForCalc = agreement.DepositSnapshot > 0 ? agreement.DepositSnapshot : depositBeforeDebt;
+        var paidRentTotal = isTerminated
+            ? 0m
+            : RefundPolicyCalculator.ComputePaidRentTotal(allAgreementInvoices, originalDepositForCalc);
+        var moveOutDateForCalc = agreement.MoveOutRequest?.RequestedMoveOutDate ?? DateOnly.FromDateTime(now.DateTime);
+        var (earlyRentRefund, earlyRentPercent, earlyMoveOutDays) = isTerminated
+            ? (0m, 0m, 0)
+            : RefundPolicyCalculator.CalculateEarlyMoveOutRentRefund(
+                agreement.MonthlyRateSnapshot,
+                paidRentTotal,
+                agreement.EndDate,
+                moveOutDateForCalc,
+                new SelfStorageSystem.Application.Settings.RentalSettings());
+        var earlyRentNote = earlyRentRefund > 0m
+            ? $" Cộng hoàn {earlyRentPercent:0.##}% tiền thuê chưa sử dụng ({earlyMoveOutDays} ngày trả sớm): {earlyRentRefund:N0} đ."
+            : string.Empty;
+        var totalRefundPool = deposit + earlyRentRefund;
+
+        // TH1: Không hư hại (DamageCost == 0) -> Hoàn 100% cọc còn lại + % tiền thuê trả sớm (nếu có)
         if (damage == 0m)
         {
-            refundAmount = deposit;
+            refundAmount = totalRefundPool;
             extraPenalty = 0m;
 
             if (refundAmount > 0m)
@@ -1096,8 +1118,8 @@ public partial class FacilityStaffService : IFacilityStaffService
                     AgreementId = agreement.Id,
                     Amount = refundAmount,
                     Currency = "VND",
-                    Reason = debtDeduction > 0m
-                        ? $"Hoàn phần cọc còn lại cho hợp đồng #{agreement.AgreementNo}. Nghiệm thu hiện trạng tốt, không hư hại.{debtNote}"
+                    Reason = (debtDeduction > 0m || earlyRentRefund > 0m)
+                        ? $"Hoàn tiền cho hợp đồng #{agreement.AgreementNo}. Nghiệm thu hiện trạng tốt, không hư hại.{debtNote}{earlyRentNote}"
                         : $"Hoàn trả 100% tiền cọc cho hợp đồng #{agreement.AgreementNo}. Nghiệm thu hiện trạng tốt, không hư hại.",
                     Provider = "pending_choice",
                     IdempotencyKey = $"REFUND-AGR-{agreement.Id}-{now.ToUnixTimeSeconds()}",
@@ -1109,7 +1131,7 @@ public partial class FacilityStaffService : IFacilityStaffService
                 _dbContext.Refunds.Add(refund);
                 await _dbContext.SaveChangesAsync(cancellationToken);
                 refundRecordId = refund.Id;
-                settlementSummary = $"Không có hư hại. Kích hoạt quy trình hoàn trả 100% tiền cọc ({refundAmount:N0} đ).";
+                settlementSummary = $"Không có hư hại. Kích hoạt quy trình hoàn trả ({refundAmount:N0} đ).{earlyRentNote}";
             }
             else
             {
@@ -1119,12 +1141,12 @@ public partial class FacilityStaffService : IFacilityStaffService
                     : "Không có hư hại. Số dư cọc còn lại 0 đ nên không phát sinh hoàn trả.";
             }
         }
-        // TH2: 0 < DamageCost <= deposit -> Khấu trừ cọc
-        else if (damage <= deposit)
+        // TH2: 0 < DamageCost <= totalRefundPool -> Khấu trừ cọc & tiền hoàn trả sớm
+        else if (damage <= totalRefundPool)
         {
-            refundAmount = deposit - damage;
+            refundAmount = totalRefundPool - damage;
             extraPenalty = 0m;
-            agreement.DepositBalance = refundAmount;
+            agreement.DepositBalance = Math.Max(0m, deposit - damage);
 
             if (refundAmount > 0)
             {
@@ -1134,7 +1156,7 @@ public partial class FacilityStaffService : IFacilityStaffService
                     AgreementId = agreement.Id,
                     Amount = refundAmount,
                     Currency = "VND",
-                    Reason = $"Khấu trừ chi phí thiệt hại hư hại {damage:N0} đ từ tiền cọc {deposit:N0} đ. Số tiền cọc còn lại hoàn cho khách: {refundAmount:N0} đ.{debtNote}",
+                    Reason = $"Khấu trừ chi phí thiệt hại hư hại {damage:N0} đ từ tổng hoàn {totalRefundPool:N0} đ. Số tiền còn lại hoàn cho khách: {refundAmount:N0} đ.{debtNote}{earlyRentNote}",
                     Provider = "pending_choice",
                     IdempotencyKey = $"REFUND-AGR-{agreement.Id}-{now.ToUnixTimeSeconds()}",
                     Status = "pending",
@@ -1146,13 +1168,13 @@ public partial class FacilityStaffService : IFacilityStaffService
                 await _dbContext.SaveChangesAsync(cancellationToken);
                 refundRecordId = refund.Id;
             }
-            settlementSummary = $"Có hư hại {damage:N0} đ. Đã khấu trừ vào cọc {deposit:N0} đ. Số tiền hoàn lại: {refundAmount:N0} đ. Kho chuyển bảo trì.";
+            settlementSummary = $"Có hư hại {damage:N0} đ. Đã khấu trừ vào cọc/hoàn trả ({totalRefundPool:N0} đ). Số tiền hoàn lại: {refundAmount:N0} đ. Kho chuyển bảo trì.";
         }
-        // TH3: DamageCost > deposit -> Thu hồi 100% cọc + Xuất hóa đơn phạt
+        // TH3: DamageCost > totalRefundPool -> Thu hồi 100% + Xuất hóa đơn phạt
         else
         {
             refundAmount = 0m;
-            extraPenalty = damage - deposit;
+            extraPenalty = damage - totalRefundPool;
             agreement.DepositBalance = Math.Min(0m, agreement.DepositBalance) - extraPenalty;
             agreement.NegativeDebtNotifiedAt = now;
 

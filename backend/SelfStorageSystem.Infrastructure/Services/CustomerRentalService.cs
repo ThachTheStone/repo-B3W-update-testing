@@ -1568,6 +1568,11 @@ public partial class CustomerRentalService : ICustomerRentalService
         decimal diffDeposit = 0m;
         decimal cleaningFee = 0m;
         decimal total = 0m;
+        decimal refundRent = 0m;
+        decimal refundDeposit = 0m;
+        decimal estimatedRefund = 0m;
+        decimal downgradeRentRefundPercent = 0m;
+        decimal downgradeDepositRefundPercent = 0m;
         bool isDowngrade = false;
         bool isCrossFacility = resolvedFacilityId != agreement.FacilityId;
 
@@ -1636,11 +1641,25 @@ public partial class CustomerRentalService : ICustomerRentalService
                 var effectiveMoveOut = moveOutDate ?? today;
                 var remainingDays = Math.Max(0, agreement.EndDate.DayNumber - effectiveMoveOut.DayNumber);
 
-                diffRent = Math.Max(0, targetMonthlyRate.Value - agreement.MonthlyRateSnapshot) * remainingDays / 30m;
-                diffDeposit = Math.Max(0, effectiveDeposit - agreement.DepositBalance);
-                cleaningFee = isCrossFacility ? _rentalSettings.CrossFacilityCleaningFee : 0m;
-                total = decimal.Round(diffRent, 0, MidpointRounding.AwayFromZero) + diffDeposit + cleaningFee;
-                isDowngrade = targetMonthlyRate.Value < agreement.MonthlyRateSnapshot;
+                var breakdown = RefundPolicyCalculator.CalculateTransferBreakdown(
+                    agreement.MonthlyRateSnapshot,
+                    agreement.DepositBalance,
+                    targetMonthlyRate.Value,
+                    effectiveDeposit,
+                    remainingDays,
+                    isCrossFacility,
+                    _rentalSettings);
+
+                diffRent = breakdown.DiffRent;
+                diffDeposit = breakdown.DiffDeposit;
+                cleaningFee = breakdown.CleaningFee;
+                total = breakdown.TotalDue;
+                refundRent = breakdown.RefundRent;
+                refundDeposit = breakdown.RefundDeposit;
+                estimatedRefund = breakdown.EstimatedRefund;
+                downgradeRentRefundPercent = breakdown.RentRefundPercent;
+                downgradeDepositRefundPercent = breakdown.DepositRefundPercent;
+                isDowngrade = breakdown.IsDowngrade;
             }
 
             availableUnitsCount = await _dbContext.StorageUnits
@@ -1676,7 +1695,12 @@ public partial class CustomerRentalService : ICustomerRentalService
             TotalRequiredPayment: total,
             IsDowngrade: isDowngrade,
             IsCrossFacility: isCrossFacility,
-            AvailableUnitsCount: availableUnitsCount
+            AvailableUnitsCount: availableUnitsCount,
+            RefundRentAmount: refundRent,
+            RefundDepositAmount: refundDeposit,
+            EstimatedRefundAmount: estimatedRefund,
+            DowngradeRentRefundPercent: downgradeRentRefundPercent,
+            DowngradeDepositRefundPercent: downgradeDepositRefundPercent
         );
     }
 
@@ -1898,6 +1922,7 @@ public partial class CustomerRentalService : ICustomerRentalService
         long? invoiceId = null;
         string? paymentQrUrl = null;
         string? paymentContent = null;
+        decimal estimatedRefund = 0m;
         UnitTransferRequest transfer;
 
         try
@@ -1929,12 +1954,22 @@ public partial class CustomerRentalService : ICustomerRentalService
                 throw AppException.FromError(RentalErrors.TargetUnitUnavailable);
 
             var remainingDays = Math.Max(0, agreement.EndDate.DayNumber - request.MoveOutDate.DayNumber);
-            var diffRent = Math.Max(0, targetMonthlyRate - agreement.MonthlyRateSnapshot) * remainingDays / 30m;
-            var diffDeposit = Math.Max(0, targetDeposit - agreement.DepositBalance);
             var isCrossFacility = request.RequestedFacilityId != agreement.FacilityId;
-            var cleaningFee = isCrossFacility ? _rentalSettings.CrossFacilityCleaningFee : 0m;
-            var total = decimal.Round(diffRent, 0, MidpointRounding.AwayFromZero) + diffDeposit + cleaningFee;
-            var isDowngrade = targetMonthlyRate < agreement.MonthlyRateSnapshot && total <= 0m;
+            var breakdown = RefundPolicyCalculator.CalculateTransferBreakdown(
+                agreement.MonthlyRateSnapshot,
+                agreement.DepositBalance,
+                targetMonthlyRate,
+                targetDeposit,
+                remainingDays,
+                isCrossFacility,
+                _rentalSettings);
+
+            var diffRent = breakdown.DiffRent;
+            var diffDeposit = breakdown.DiffDeposit;
+            var cleaningFee = breakdown.CleaningFee;
+            var total = breakdown.TotalDue;
+            estimatedRefund = breakdown.EstimatedRefund;
+            var isDowngrade = breakdown.IsDowngrade && total <= 0m;
 
             var now = DateTimeOffset.UtcNow;
 
@@ -1994,7 +2029,41 @@ public partial class CustomerRentalService : ICustomerRentalService
 
                 agreement.FacilityId = targetUnit.FacilityId;
                 agreement.MonthlyRateSnapshot = targetMonthlyRate;
+                if (breakdown.RefundDeposit > 0m)
+                {
+                    agreement.DepositBalance = Math.Max(0m, agreement.DepositBalance - breakdown.RefundDeposit);
+                }
                 agreement.UpdatedAt = now;
+
+                if (estimatedRefund > 0m)
+                {
+                    var latestPaymentId = await _dbContext.Payments
+                        .AsNoTracking()
+                        .Where(p => p.Status == PaymentConstants.StatusSucceeded &&
+                                    (p.TargetInvoice.AgreementId == agreement.Id ||
+                                     (agreement.ReservationId > 0 && p.TargetInvoice.ReservationId == agreement.ReservationId)))
+                        .OrderByDescending(p => p.Amount)
+                        .Select(p => (long?)p.Id)
+                        .FirstOrDefaultAsync(cancellationToken);
+
+                    if (latestPaymentId.HasValue)
+                    {
+                        _dbContext.Refunds.Add(new Refund
+                        {
+                            PaymentId = latestPaymentId.Value,
+                            AgreementId = agreement.Id,
+                            Amount = estimatedRefund,
+                            Currency = PaymentConstants.CurrencyVnd,
+                            Reason = $"Hoàn tiền chuyển kho #{transfer.Id} ({breakdown.RentRefundPercent:0.##}% chênh lệch thuê {breakdown.RefundRent:N0} đ, {breakdown.DepositRefundPercent:0.##}% cọc dư {breakdown.RefundDeposit:N0} đ).",
+                            Provider = "pending_choice",
+                            IdempotencyKey = $"REFUND-TRF-{transfer.Id}-{now.ToUnixTimeSeconds()}",
+                            Status = RefundStatusConstants.Pending,
+                            RequestedBy = customerId,
+                            CreatedAt = now,
+                            UpdatedAt = now
+                        });
+                    }
+                }
 
                 await _dbContext.SaveChangesAsync(cancellationToken);
             }
@@ -2103,7 +2172,8 @@ public partial class CustomerRentalService : ICustomerRentalService
             PaymentAccountName: _paymentSettings.VietQr.AccountName,
             AmountDue: transfer.TotalPaidAmount,
             PaidAmount: 0,
-            HoldUntil: transfer.CreatedAt.AddMinutes(_rentalSettings.TransferUnpaidHoldMinutes)
+            HoldUntil: transfer.CreatedAt.AddMinutes(_rentalSettings.TransferUnpaidHoldMinutes),
+            EstimatedRefundAmount: estimatedRefund
 
         );
 

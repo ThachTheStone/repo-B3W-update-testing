@@ -15,6 +15,7 @@ const ManagerFacilityContext = createContext(null);
  */
 export function ManagerFacilityProvider({ children }) {
   const { user } = useAuth();
+  const isFacilityManager = hasAnyRole(user?.roles || [], MANAGER_ROLES);
   const canManageFacility = hasAnyRole(user?.roles || [], [...MANAGER_ROLES, ...ADMIN_ROLES]);
   const [facilities, setFacilities] = useState([]);
   const [facilityId, setFacilityIdState] = useState(() => {
@@ -41,7 +42,7 @@ export function ManagerFacilityProvider({ children }) {
       try {
         let list = [];
         try {
-          if (canManageFacility) list = await managerService.getMyFacilities();
+          if (isFacilityManager) list = await managerService.getMyFacilities();
         } catch {
           // If manager endpoint fails or user is admin without assignment, fallback to admin facility service
         }
@@ -95,11 +96,11 @@ export function ManagerFacilityProvider({ children }) {
     return () => {
       cancelled = true;
     };
-  }, [user, canManageFacility]);
+  }, [user, isFacilityManager, canManageFacility]);
 
   // Polling transfer requests to keep notification count & alerts up-to-date
   const refreshTransferRequests = useCallback(async () => {
-    if (!facilityId || !canManageFacility) {
+    if (!facilityId || !isFacilityManager) {
       setPendingTransfers([]);
       return [];
     }
@@ -123,7 +124,7 @@ export function ManagerFacilityProvider({ children }) {
     } catch {
       return [];
     }
-  }, [facilityId, canManageFacility]);
+  }, [facilityId, isFacilityManager]);
 
   useEffect(() => {
     if (!facilityId) return undefined;

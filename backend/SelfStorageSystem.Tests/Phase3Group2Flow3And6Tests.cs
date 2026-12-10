@@ -266,12 +266,14 @@ public class Phase3Group2Flow3And6HttpTests
         var preview = (await (await cust1.GetAsync($"/api/v1/rentals/{agrId}/move-out/refund-preview?requestedMoveOutDate={earlyDate:yyyy-MM-dd}")).Content
             .ReadFromJsonAsync<ApiResponse<RefundPreviewDto>>(JsonOpts))!.Data!;
         Assert.True(preview.OriginalDeposit > 0);
-        // #72: BR-FIN-02 refund = deposit - unpaid rent - approved charges; unused rent is not refunded,
-        // so the estimate never exceeds the deposit and matches the settlement formula.
-        Assert.Equal(0m, preview.EstimatedUnusedRentRefund);
+        // Early move-out policy: unused rent refund is tiered (50% >=15d, 30% 7-14d, 0% <7d)
+        // and matches the settlement formula used by staff inspection.
+        Assert.True(preview.EstimatedUnusedRentRefund > 0m);
+        Assert.Equal(50m, preview.UnusedRentRefundPercent);
         Assert.Equal(0m, preview.EarlyTerminationFee);
-        Assert.Equal(Math.Max(0m, preview.DepositBalance - preview.UnpaidDebt), preview.EstimatedNetRefund);
-        Assert.True(preview.EstimatedNetRefund <= preview.DepositBalance);
+        Assert.Equal(
+            Math.Max(0m, preview.DepositBalance + preview.EstimatedUnusedRentRefund - preview.UnpaidDebt),
+            preview.EstimatedNetRefund);
 
         var moveOutResp = await cust1.PostAsJsonAsync($"/api/v1/rentals/{agrId}/move-out", new RequestMoveOutRequest(earlyDate, "Moving office"));
         Assert.Equal(HttpStatusCode.Created, moveOutResp.StatusCode);
@@ -289,7 +291,7 @@ public class Phase3Group2Flow3And6HttpTests
         Assert.Equal(HttpStatusCode.OK, inspectResp.StatusCode);
         var inspected = (await inspectResp.Content.ReadFromJsonAsync<ApiResponse<InspectMoveOutResultDto>>(JsonOpts))!.Data!;
         Assert.Equal(100_000m, inspected.TotalDamageCharges);
-        Assert.Equal(900_000m, inspected.RefundAmount);
+        Assert.Equal(Math.Max(0m, preview.EstimatedNetRefund - 100_000m), inspected.RefundAmount);
         Assert.NotNull(inspected.RefundId);
         Assert.Equal(StorageUnitStatusConstants.Cleaning, inspected.UnitStatus);
 

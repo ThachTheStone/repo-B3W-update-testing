@@ -8,7 +8,7 @@ import { handOffToApp } from "./authHandoff";
 
 // Header account entry: one trigger "Đăng nhập / Đăng ký · Tài khoản".
 // Hover (or keyboard focus) shows a quick panel; clicking opens the login popup.
-export default function AuthMenu({ lang = "vi" }) {
+export default function AuthMenu({ lang = "vi", compact = false, hideTrigger = false }) {
   const L = (vi, en) => (lang === "vi" ? vi : en);
   const [open, setOpen] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -55,13 +55,14 @@ export default function AuthMenu({ lang = "vi" }) {
 
   return (
     <>
-    <div ref={wrapRef} className="relative shrink-0" onMouseEnter={show} onMouseLeave={hideSoon}
-      onFocus={(e) => { if (e.target.matches?.(":focus-visible")) show(); }} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) hideSoon(); }}>
-      <button type="button" onClick={() => openModal("login")} aria-haspopup="dialog" aria-expanded={open} aria-controls={panelId}
+    {!hideTrigger && <div ref={wrapRef} className="relative shrink-0" onMouseEnter={compact ? undefined : show} onMouseLeave={compact ? undefined : hideSoon}
+      onFocus={(e) => { if (!compact && e.target.matches?.(":focus-visible")) show(); }} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) hideSoon(); }}>
+      <button type="button" onClick={() => compact ? setOpen(value => !value) : openModal("login")} aria-label={L("Tài khoản", "Account")} aria-haspopup={compact ? undefined : "dialog"} aria-expanded={open} aria-controls={panelId}
         className="flex items-center gap-2 rounded-[6px] px-2 py-1.5 text-left text-ds-ink transition hover:bg-ds-sunken focus-visible:outline-none focus-visible:shadow-[0_0_0_0.2rem_rgba(122,134,154,0.5)] dark:text-zinc-100 dark:hover:bg-zinc-800">
         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-2 border-current" aria-hidden="true">
           <span className="material-symbols-outlined text-[20px]">person</span>
         </span>
+        {compact ? <span className="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_drop_down</span> : <>
         <span className="sr-only sm:hidden">{L("Đăng nhập / Đăng ký", "Sign in / Sign up")}</span>
         {/* phone only: the icon class sets its own display, so hide through a wrapper */}
         <span className="-ml-1 flex sm:hidden" aria-hidden="true"><span className="material-symbols-outlined text-[18px]">arrow_drop_down</span></span>
@@ -71,10 +72,15 @@ export default function AuthMenu({ lang = "vi" }) {
             {L("Tài khoản", "Account")}
             <span className={`material-symbols-outlined text-[18px] transition-transform ${open ? "rotate-180" : ""}`} aria-hidden="true">arrow_drop_down</span>
           </span>
-        </span>
+        </span></>}
+
       </button>
 
-      {open && (
+      {open && compact && <div id={panelId} className="absolute right-0 top-full z-[70] mt-2 w-48 rounded-md border border-ds-hairline bg-white p-2 shadow-lg dark:border-zinc-700 dark:bg-zinc-900">
+        <button type="button" onClick={() => openModal("login")} className="w-full rounded px-3 py-3 text-left text-ds-ink hover:bg-ds-primary-soft dark:text-zinc-100 dark:hover:bg-zinc-800">{L("Đăng nhập", "Sign in")}</button>
+        <button type="button" onClick={() => openModal("register")} className="w-full rounded px-3 py-3 text-left text-ds-ink hover:bg-ds-primary-soft dark:text-zinc-100 dark:hover:bg-zinc-800">{L("Đăng ký", "Sign up")}</button>
+      </div>}
+      {open && !compact && (
         <div id={panelId} role="region" aria-label={L("Đăng nhập nhanh", "Quick sign in")}
           className="absolute right-0 top-full z-[70] pt-2">
           {/* pt-2 keeps the hover area continuous between trigger and panel */}
@@ -99,7 +105,7 @@ export default function AuthMenu({ lang = "vi" }) {
           </div>
         </div>
       )}
-    </div>
+    </div>}
     {modal && <AuthModal mode={modal} onModeChange={setModal} onClose={closeModal} lang={lang} next={nextPath} />}
     </>
   );

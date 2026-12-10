@@ -63,7 +63,7 @@ export default function CustomerReservationDetail() {
   const handleCancelReservation = async () => {
     const isPaid = detail.status?.toLowerCase() === "confirmed";
     const msg = isPaid
-      ? t("reservation.confirm_cancel_refund", "Bạn có chắc muốn hủy đơn đặt chỗ này? Yêu cầu hoàn tiền sẽ được tự động gửi đến Quản lý cơ sở xử lý.")
+      ? t("reservation.confirm_cancel_refund", "Bạn có chắc muốn hủy đơn đặt chỗ này? Chính sách hoàn tiền: trước ≥3 ngày hoàn 100%, trước 1–2 ngày hoàn 50%, hủy trong ngày nhận kho hoàn 0%.")
       : t("reservation.confirm_cancel", "Bạn có chắc muốn hủy đơn đặt chỗ này?");
     if (!window.confirm(msg)) return;
 
@@ -164,16 +164,22 @@ export default function CustomerReservationDetail() {
               </section>
             )}
             {["pending", "awaiting_deposit", "confirmed"].includes(detail.status?.toLowerCase()) && (
-              <div className="flex justify-end pt-4 border-t border-[#dfe7f5]">
-                <button
-                  type="button"
-                  onClick={handleCancelReservation}
-                  disabled={cancelling}
-                  className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-4 text-xs font-semibold text-red-700 shadow-xs transition hover:bg-red-100 disabled:opacity-50 cursor-pointer"
-                >
-                  <span className="material-symbols-outlined text-[16px]">cancel</span>
-                  {cancelling ? t("common.loading", "Đang xử lý...") : (detail.status?.toLowerCase() === "confirmed" ? t("reservation.cancel_and_refund", "Hủy đặt chỗ & Hoàn tiền") : t("common.cancel", "Hủy đặt chỗ"))}
-                </button>
+              <div className="space-y-3 pt-4 border-t border-[#dfe7f5]">
+                <div className="rounded-lg border border-blue-200 bg-[#f8faff] p-3 text-xs text-slate-700">
+                  <p className="font-bold text-slate-900">{t("reservation.cancel_policy_title", "Chính sách hoàn tiền khi hủy đặt chỗ")}</p>
+                  <p className="mt-1">{t("reservation.cancel_policy_body", "Hủy trước ngày nhận kho ≥ 3 ngày: hoàn 100% • Trước 1–2 ngày: hoàn 50% • Trong ngày nhận kho: hoàn 0%.")}</p>
+                </div>
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={handleCancelReservation}
+                    disabled={cancelling}
+                    className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-4 text-xs font-semibold text-red-700 shadow-xs transition hover:bg-red-100 disabled:opacity-50 cursor-pointer"
+                  >
+                    <span className="material-symbols-outlined text-[16px]">cancel</span>
+                    {cancelling ? t("common.loading", "Đang xử lý...") : (detail.status?.toLowerCase() === "confirmed" ? t("reservation.cancel_and_refund", "Hủy đặt chỗ & Hoàn tiền") : t("common.cancel", "Hủy đặt chỗ"))}
+                  </button>
+                </div>
               </div>
             )}
           </div>

@@ -473,26 +473,45 @@ public partial class CustomerRentalService
         var estimatedCleaning = 0m;
         var estimatedRepair = 0m;
 
-        var unpaidInvoices = await _dbContext.Invoices
+        var allInvoices = await _dbContext.Invoices
             .AsNoTracking()
-            .Where(MoveOutDebtSettlement.IsUnpaidRentInvoice(agreementId))
+            .Where(i => i.AgreementId == agreementId)
             .ToListAsync(cancellationToken);
 
-        var unpaidDebt = unpaidInvoices.Sum(MoveOutDebtSettlement.Outstanding);
+        var unpaidInvoices = allInvoices
+            .Where(MoveOutDebtSettlement.IsUnpaidRentInvoice(agreementId).Compile())
+            .ToList();
 
-        // BR-FIN-02 (design doc 06/12, Flow 3 move-out step 4): refund = deposit - unpaid rent - approved charges.
-        // The preview must use the same formula as the move-out settlement (staff inspection), which does not
-        // refund unused rent. Issue #72: the old prorated "unused rent refund" (monthly rate / 30 x remaining days)
-        // could exceed the rent paid and showed the customer an amount the settlement never pays.
-        // Damage and cleaning charges are known only after the inspection, so the estimate shows them as 0.
-        const decimal estimatedUnusedRentRefund = 0m;
+        var unpaidDebt = unpaidInvoices.Sum(MoveOutDebtSettlement.Outstanding);
+        var paidRentTotal = RefundPolicyCalculator.ComputePaidRentTotal(allInvoices, originalDeposit);
+
+        var rsvTz = await _dbContext.Facilities
+            .AsNoTracking()
+            .Where(f => f.Id == agreement.FacilityId)
+            .Select(f => f.Timezone)
+            .FirstOrDefaultAsync(cancellationToken);
+        var tz = TimeZoneHelper.ResolveTimeZone(rsvTz, _rentalSettings.DefaultTimezone);
+        var effectiveMoveOutDate = requestedMoveOutDate
+            ?? DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, tz).DateTime);
+
+        var (estimatedUnusedRentRefund, unusedRentRefundPercent, earlyMoveOutDays) =
+            RefundPolicyCalculator.CalculateEarlyMoveOutRentRefund(
+                agreement.MonthlyRateSnapshot,
+                paidRentTotal,
+                agreement.EndDate,
+                effectiveMoveOutDate,
+                _rentalSettings);
+
         const decimal earlyTerminationFee = 0m;
 
-        var estimatedNetRefund = Math.Max(0m, depositBalance - (estimatedCleaning + estimatedRepair + unpaidDebt));
+        var estimatedNetRefund = Math.Max(0m, depositBalance + estimatedUnusedRentRefund - (estimatedCleaning + estimatedRepair + unpaidDebt));
 
-        var note = unpaidInvoices.Any()
-            ? $"{_rentalSettings.DefaultRefundPreviewNote} Khoản khấu trừ công nợ bao gồm tất cả các hóa đơn mở và quá hạn chưa thanh toán của hợp đồng."
+        var policyNote = unusedRentRefundPercent > 0m
+            ? $"Trả kho sớm {earlyMoveOutDays} ngày: hoàn {unusedRentRefundPercent:0.##}% tiền thuê chưa sử dụng ({estimatedUnusedRentRefund:N0} đ)."
             : _rentalSettings.DefaultRefundPreviewNote;
+        var note = unpaidInvoices.Any()
+            ? $"{policyNote} Khoản khấu trừ công nợ bao gồm tất cả các hóa đơn mở và quá hạn chưa thanh toán của hợp đồng."
+            : policyNote;
 
         return new RefundPreviewDto(
             AgreementId: agreement.Id,
@@ -506,7 +525,9 @@ public partial class CustomerRentalService
             OriginalDeposit: originalDeposit,
             UnpaidDebt: unpaidDebt,
             EstimatedUnusedRentRefund: estimatedUnusedRentRefund,
-            EarlyTerminationFee: earlyTerminationFee
+            EarlyTerminationFee: earlyTerminationFee,
+            UnusedRentRefundPercent: unusedRentRefundPercent,
+            EarlyMoveOutDays: earlyMoveOutDays
         );
     }
 

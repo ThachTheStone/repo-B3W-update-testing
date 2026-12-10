@@ -1,9 +1,9 @@
-// Decision 08/12 (issue #72, BR-FIN-02): moving out before the contract end date does not refund
-// the rent of the remaining days. The customer is told at the quote step and on the move-out form.
+// Early move-out unused rent refund policy:
+// >= 15 days before endDate: 50%, 7-14 days: 30%, < 7 days: 0% (deposit is still 100% refundable less debt/damage).
 
 export const EARLY_MOVE_OUT_NOTICE = {
-  vi: "Trả kho trước hạn sẽ không được hoàn tiền thuê của thời gian còn lại.",
-  en: "Moving out before the end date does not refund the rent for the remaining time.",
+  vi: "Trả kho trước hạn: hoàn 50% tiền thuê chưa sử dụng nếu báo trước ≥ 15 ngày, 30% nếu 7–14 ngày, 0% nếu dưới 7 ngày (tiền cọc vẫn hoàn đủ sau khi trừ công nợ/hư hại).",
+  en: "Early move-out policy: 50% unused rent refund if ≥ 15 days early, 30% if 7–14 days, 0% if under 7 days (deposit is refunded after deducting debt/damages).",
 };
 
 // Whole days between the chosen move-out date and the contract end date (both YYYY-MM-DD).
@@ -17,9 +17,21 @@ export function earlyMoveOutDays(moveOutDate, endDate) {
   return Math.max(0, Math.round((to - from) / 86_400_000));
 }
 
+export function earlyMoveOutRefundPercent(days) {
+  if (days >= 15) return 50;
+  if (days >= 7) return 30;
+  return 0;
+}
+
 export function earlyMoveOutWarning(days, lang) {
   if (!days) return "";
-  return lang === "en"
-    ? `You are moving out ${days} day${days === 1 ? "" : "s"} early. The rent for ${days === 1 ? "this day" : "these days"} is not refunded.`
-    : `Bạn trả kho sớm ${days} ngày. Tiền thuê của ${days} ngày này không được hoàn.`;
+  const pct = earlyMoveOutRefundPercent(days);
+  if (lang === "en") {
+    return pct > 0
+      ? `You are moving out ${days} day${days === 1 ? "" : "s"} early: eligible for a ${pct}% refund on paid unused rent.`
+      : `You are moving out ${days} day${days === 1 ? "" : "s"} early (under 7 days): unused rent is not refunded (0%).`;
+  }
+  return pct > 0
+    ? `Bạn trả kho sớm ${days} ngày: được hoàn ${pct}% tiền thuê chưa sử dụng đã thanh toán.`
+    : `Bạn trả kho sớm ${days} ngày (dưới 7 ngày): không hoàn tiền thuê còn lại (0%).`;
 }

@@ -28,6 +28,19 @@ public class RentalSettings
     public int RenewalHoldMinutes { get; set; } = RentalPolicyConstants.DefaultRenewalHoldMinutes;
     public int CheckoutExpirySeconds { get; set; } = RentalPolicyConstants.DefaultCheckoutExpirySeconds;
 
+    public int CancelFullRefundMinDays { get; set; } = RentalPolicyConstants.DefaultCancelFullRefundMinDays;
+    public int CancelPartialRefundMinDays { get; set; } = RentalPolicyConstants.DefaultCancelPartialRefundMinDays;
+    public decimal CancelPartialRefundPercent { get; set; } = RentalPolicyConstants.DefaultCancelPartialRefundPercent;
+    public decimal CancelSameDayRefundPercent { get; set; } = RentalPolicyConstants.DefaultCancelSameDayRefundPercent;
+
+    public int EarlyMoveOutHighRefundMinDays { get; set; } = RentalPolicyConstants.DefaultEarlyMoveOutHighRefundMinDays;
+    public decimal EarlyMoveOutHighRefundPercent { get; set; } = RentalPolicyConstants.DefaultEarlyMoveOutHighRefundPercent;
+    public int EarlyMoveOutMidRefundMinDays { get; set; } = RentalPolicyConstants.DefaultEarlyMoveOutMidRefundMinDays;
+    public decimal EarlyMoveOutMidRefundPercent { get; set; } = RentalPolicyConstants.DefaultEarlyMoveOutMidRefundPercent;
+
+    public decimal TransferDowngradeRentRefundPercent { get; set; } = RentalPolicyConstants.DefaultTransferDowngradeRentRefundPercent;
+    public decimal TransferDowngradeDepositRefundPercent { get; set; } = RentalPolicyConstants.DefaultTransferDowngradeDepositRefundPercent;
+
     /// <summary>
     /// When true, rejects access credential requests outside facility business hours (07:00 - 21:00).
     /// Default is false to allow 24/7 credential retrieval and smooth testing at night.

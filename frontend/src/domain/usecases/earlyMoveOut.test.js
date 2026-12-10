@@ -16,9 +16,11 @@ test("#72: no warning on or after the end date, or without dates", () => {
   assert.equal(earlyMoveOutWarning(0, "vi"), "");
 });
 
-test("#72: warning names the number of days in both languages", () => {
-  assert.equal(earlyMoveOutWarning(24, "vi"), "Bạn trả kho sớm 24 ngày. Tiền thuê của 24 ngày này không được hoàn.");
-  assert.equal(earlyMoveOutWarning(1, "en"), "You are moving out 1 day early. The rent for this day is not refunded.");
-  assert.match(earlyMoveOutWarning(5, "en"), /5 days early/);
-  assert.match(EARLY_MOVE_OUT_NOTICE.vi, /không được hoàn tiền thuê/);
+test("early move-out warning shows tiered % refund in both languages", () => {
+  assert.equal(earlyMoveOutWarning(24, "vi"), "Bạn trả kho sớm 24 ngày: được hoàn 50% tiền thuê chưa sử dụng đã thanh toán.");
+  assert.equal(earlyMoveOutWarning(10, "vi"), "Bạn trả kho sớm 10 ngày: được hoàn 30% tiền thuê chưa sử dụng đã thanh toán.");
+  assert.equal(earlyMoveOutWarning(5, "vi"), "Bạn trả kho sớm 5 ngày (dưới 7 ngày): không hoàn tiền thuê còn lại (0%).");
+  assert.equal(earlyMoveOutWarning(1, "en"), "You are moving out 1 day early (under 7 days): unused rent is not refunded (0%).");
+  assert.match(earlyMoveOutWarning(15, "en"), /50% refund/);
+  assert.match(EARLY_MOVE_OUT_NOTICE.vi, /50%/);
 });

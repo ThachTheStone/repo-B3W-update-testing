@@ -5,20 +5,13 @@ import authApi from "../../services/api/authApi";
 import STORAGE_KEYS from "../../constants/storageKeys";
 import GoogleSignInButton from "./GoogleSignInButton";
 import { handOffToApp } from "./authHandoff";
+import "../../styles/public-auth.css";
 
 // Login / register / OTP popup for the public home page.
-// Styling follows docs/trello.com-DESIGN.md: one action blue (#0065FF), 6px corners,
-// hairline borders, inset 2px focus ring on inputs, flat surfaces.
-
-const inputCls =
-  "h-12 w-full rounded-[6px] border border-ds-line bg-white px-3.5 text-[15px] text-ds-ink outline-none transition " +
-  "placeholder:text-[#8590A2] hover:bg-ds-sunken focus:bg-white focus:shadow-[inset_0_0_0_2px_#388BFF] focus:border-transparent " +
-  "aria-[invalid=true]:border-[#E34935] dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800 dark:focus:bg-zinc-900";
-const primaryBtn =
-  "inline-flex h-12 w-full items-center justify-center gap-2 rounded-[6px] border border-ds-primary bg-ds-primary px-4 text-[16px] font-semibold text-white transition " +
-  "hover:border-ds-primary-hover hover:bg-ds-primary-hover active:bg-ds-primary-active focus-visible:outline-none focus-visible:shadow-[0_0_0_0.2rem_rgba(122,134,154,0.5)] disabled:cursor-not-allowed disabled:opacity-60";
-const linkBtn =
-  "font-semibold text-ds-primary-active hover:text-ds-primary-hover hover:underline focus-visible:outline-none focus-visible:shadow-[0_0_0_0.2rem_rgba(122,134,154,0.5)] rounded-[4px] dark:text-[#579DFF]";
+// Warm storefront styling; authentication behavior remains shared across modes.
+const inputCls = "gobox-auth-input";
+const primaryBtn = "gobox-auth-submit";
+const linkBtn = "gobox-auth-link";
 
 function Field({ id, label, children, hint }) {
   return (
@@ -250,10 +243,10 @@ export default function AuthModal({ mode, onModeChange, onClose, lang = "vi", ne
   const patchReg = (key) => (e) => setReg((r) => ({ ...r, [key]: e.target.value }));
 
   return createPortal(
-    <div className="fixed inset-0 z-[80] flex items-start justify-center overflow-y-auto bg-[rgba(9,30,66,0.54)] px-4 py-6 sm:items-center sm:py-10"
+    <div className="gobox-auth-overlay"
       onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }} data-lenis-prevent>
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="auth-modal-title"
-        className="relative w-full max-w-[460px] rounded-[6px] border border-ds-hairline bg-white p-6 text-ds-ink shadow-[0_8px_16px_rgba(9,30,66,0.15)] sm:p-8 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100">
+        className="public-font-trial gobox-auth-dialog">
         <button type="button" onClick={onClose} aria-label={L("Đóng", "Close")}
           className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-[6px] text-ds-muted transition hover:bg-ds-sunken hover:text-ds-ink focus-visible:outline-none focus-visible:shadow-[0_0_0_0.2rem_rgba(122,134,154,0.5)] dark:text-zinc-400 dark:hover:bg-zinc-800">
           <span className="material-symbols-outlined text-[22px]" aria-hidden="true">close</span>
@@ -263,7 +256,6 @@ export default function AuthModal({ mode, onModeChange, onClose, lang = "vi", ne
 
         {mode === "login" && (
           <div className="mt-5 space-y-4">
-            <p className="text-[14px] text-ds-muted dark:text-zinc-400">{L("Đăng nhập với", "Sign in with")}</p>
             <GoogleSignInButton onCredential={onGoogle} lang={lang} />
             <Divider>{L("Hoặc đăng nhập với GoBox", "Or sign in with GoBox")}</Divider>
             <form onSubmit={submitLogin} className="space-y-3" noValidate>

@@ -1,10 +1,9 @@
-import { BrandMark } from "./BrandLogo";
+import BrandLogo from "./BrandLogo";
 import { useState, useRef, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { Menu, ChevronDown } from "lucide-react";
 import { useLanguage } from "../context/LanguageContext";
 import LanguageSwitcher from "./LanguageSwitcher";
-import ThemeSwitcher from "./ThemeSwitcher";
 import { siteUrl } from "../config/portals";
 
 
@@ -52,8 +51,7 @@ export default function AdminTopbar({
         </button>
         {profile?.isAdmin ? (
           <Link to="/admin/dashboard" className="reference-brand">
-            <BrandMark />
-            <span>GoBox</span>
+            <BrandLogo />
           </Link>
         ) : (
           <div className="flex min-w-0 items-center">
@@ -74,7 +72,7 @@ export default function AdminTopbar({
         )}
 
         {/* Central Language Switcher [ VIE | ENG ] */}
-        <ThemeSwitcher />
+
         <LanguageSwitcher className="mx-1" />
 
         <div
