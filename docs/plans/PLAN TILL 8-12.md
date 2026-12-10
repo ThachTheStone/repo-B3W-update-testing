@@ -65,7 +65,7 @@ Flow 4 (BOM) và Flow 5 (FM): chỉ trình bày bằng design doc / PRD.
 | `docs/demo/MVP_SCOPE.md` | 1 trang: vai trò, **Flow 1–3 chạy trên app**, Flow 4–5 đã thiết kế, phần chưa làm |
 | `docs/demo/DEMO_SCRIPT.md` | Kịch bản Flow 1–3: tài khoản test (`@example.test`), dữ liệu, ai bấm gì, nói gì, thời lượng. Chạy hết happy path trước, exception sau |
 | `docs/architecture/` | Sơ đồ C4 Context và Container, ERD (Mermaid) |
-| `docs/qa/test-cases/` | Test case cho Flow 1–3, lấy từ `SelfStorage_Test_Case_Detailed.xlsx` |
+| `docs/qa/test-cases/` | Test case cho Flow 1–3, lấy từ `docs/qa/test-cases/SelfStorage_Test_Case_Detailed.xlsx` |
 | `docs/demo/KNOWN_ISSUES_AND_QUESTIONS.md` | Lỗi đã biết; **những gì app đang khác với quyết định 06/12** (chọn ô, QR, BOM, PIN qua email, loại hàng); câu hỏi xin góp ý Q1–Q6 trong design doc |
 
 ## 6. Nguyên tắc cho cả nhóm tới buổi demo
