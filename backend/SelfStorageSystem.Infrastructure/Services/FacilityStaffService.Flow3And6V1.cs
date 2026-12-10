@@ -410,16 +410,29 @@ public partial class FacilityStaffService
             }
 
             // BR-FIN-02 (#72, decision 08/12): unpaid rent is taken from the deposit first, then damage.
-            var unpaidRentInvoices = await _dbContext.Invoices
-                .Where(MoveOutDebtSettlement.IsUnpaidRentInvoice(agreement.Id))
+            var depositBeforeDebt = Math.Max(0m, agreement.DepositBalance);
+            var allAgreementInvoices = await _dbContext.Invoices
+                .Where(i => i.AgreementId == agreement.Id)
                 .ToListAsync(cancellationToken);
+            var unpaidRentInvoices = allAgreementInvoices
+                .Where(MoveOutDebtSettlement.IsUnpaidRentInvoice(agreement.Id).Compile())
+                .ToList();
             var debtDeduction = MoveOutDebtSettlement.ApplyDepositToDebt(
-                Math.Max(0m, agreement.DepositBalance), unpaidRentInvoices, now);
+                depositBeforeDebt, unpaidRentInvoices, now);
             if (debtDeduction > 0m)
                 agreement.DepositBalance -= debtDeduction;
 
             var deposit = agreement.DepositBalance;
-            var netBalance = deposit - totalDamage;
+            var originalDepositForCalc = agreement.DepositSnapshot > 0 ? agreement.DepositSnapshot : depositBeforeDebt;
+            var paidRentTotal = RefundPolicyCalculator.ComputePaidRentTotal(allAgreementInvoices, originalDepositForCalc);
+            var (earlyRentRefund, _, _) = RefundPolicyCalculator.CalculateEarlyMoveOutRentRefund(
+                agreement.MonthlyRateSnapshot,
+                paidRentTotal,
+                agreement.EndDate,
+                moveOut.RequestedMoveOutDate,
+                new SelfStorageSystem.Application.Settings.RentalSettings());
+
+            var netBalance = deposit + earlyRentRefund - totalDamage;
             long? refundId = null;
             decimal refundAmount = 0m;
             decimal extraPenalty = 0m;
@@ -432,7 +445,7 @@ public partial class FacilityStaffService
             if (netBalance > 0)
             {
                 refundAmount = netBalance;
-                agreement.DepositBalance = refundAmount;
+                agreement.DepositBalance = Math.Max(0m, deposit - totalDamage);
 
                 var agreementPayments = await _dbContext.Payments
                     .Include(p => p.TargetInvoice)
