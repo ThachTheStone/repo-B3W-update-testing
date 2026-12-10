@@ -3,7 +3,7 @@ import { STORAGE_UNIT_STATUS } from "../../constants/rentalConstants.js";
 export function getUnitStatistics(units) {
   // physicalStatus is the Staff API contract; status supports older responses.
   const count = (status, legacy) => units.filter(unit => {
-    const value = unit.physicalStatus ?? unit.status;
+    const value = String(unit.physicalStatus ?? unit.status ?? "").trim().toLowerCase();
     return value === status || value === legacy;
   }).length;
   const totalUnits = units.length;

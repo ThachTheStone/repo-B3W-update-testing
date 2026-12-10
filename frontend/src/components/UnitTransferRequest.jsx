@@ -719,6 +719,16 @@ return (
       </summary>
 
       <div className="pt-3 border-t border-slate-100 dark:border-zinc-800 mt-2.5">
+        <div className="mb-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 p-2.5 text-[11px] text-slate-700 dark:border-emerald-900/50 dark:bg-emerald-950/20 dark:text-zinc-300 space-y-1">
+          <p className="font-bold text-slate-900 dark:text-zinc-100">
+            {t("transfer.policy_title", "Chính sách hoàn tiền khi chuyển kho")}
+          </p>
+          <ul className="list-disc pl-4 space-y-0.5">
+            <li>{t("transfer.policy_rent", "Chuyển sang kho giá thấp hơn: hoàn 70% chênh lệch tiền thuê cho số ngày còn lại.")}</li>
+            <li>{t("transfer.policy_deposit", "Tiền cọc kho mới thấp hơn: hoàn 100% phần tiền cọc dư.")}</li>
+            <li>{t("transfer.policy_cleaning", "Chuyển khác cơ sở: phí dọn dẹp kho cũ 50.000 đ (trừ vào tiền hoàn hoặc cộng vào hóa đơn).")}</li>
+          </ul>
+        </div>
         <form onSubmit={submit} className="space-y-2.5">
         {/* Limit Warning if max reached */}
         {preview && !preview.canTransfer && (
@@ -916,10 +926,24 @@ return (
                   <span className="font-semibold text-slate-800 dark:text-zinc-200">+{Number(preview.cleaningFee).toLocaleString()} đ</span>
                 </div>
               )}
+              {preview.refundRentAmount > 0 && (
+                <div className="flex justify-between text-emerald-700 dark:text-emerald-400">
+                  <span>{t("transfer.refund_rent", `Hoàn chênh lệch tiền thuê (${preview.downgradeRentRefundPercent || 70}%):`)}</span>
+                  <span className="font-semibold">-{Number(preview.refundRentAmount).toLocaleString()} đ</span>
+                </div>
+              )}
+              {preview.refundDepositAmount > 0 && (
+                <div className="flex justify-between text-emerald-700 dark:text-emerald-400">
+                  <span>{t("transfer.refund_deposit", `Hoàn chênh lệch tiền cọc (${preview.downgradeDepositRefundPercent || 100}%):`)}</span>
+                  <span className="font-semibold">-{Number(preview.refundDepositAmount).toLocaleString()} đ</span>
+                </div>
+              )}
               <div className="flex justify-between font-bold text-sm text-slate-900 dark:text-zinc-100 pt-1.5 border-t border-blue-200 dark:border-blue-900">
-                <span>{t("transfer.total_payment", "Tổng thanh toán bổ sung:")}</span>
+                <span>{preview.estimatedRefundAmount > 0 ? t("transfer.estimated_refund", "Tổng tiền dự kiến hoàn lại:") : t("transfer.total_payment", "Tổng thanh toán bổ sung:")}</span>
                 <span className={preview.totalRequiredPayment > 0 ? "text-amber-600 dark:text-amber-400 font-extrabold" : "text-emerald-600 dark:text-emerald-400"}>
-                  {preview.totalRequiredPayment > 0 ? `${Number(preview.totalRequiredPayment).toLocaleString()} đ` : t("transfer.free_transfer", "0 đ (Miễn phí)")}
+                  {preview.estimatedRefundAmount > 0
+                    ? `${Number(preview.estimatedRefundAmount).toLocaleString()} đ`
+                    : (preview.totalRequiredPayment > 0 ? `${Number(preview.totalRequiredPayment).toLocaleString()} đ` : t("transfer.free_transfer", "0 đ (Miễn phí)"))}
                 </span>
               </div>
             </div>
@@ -927,7 +951,11 @@ return (
             {preview.isDowngrade && (
               <div className="rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 p-2 text-emerald-800 dark:text-emerald-300 text-[11px] flex items-start gap-1.5">
                 <span className="material-symbols-outlined text-[16px] text-emerald-600 mt-0.5">redeem</span>
-                <span>{t("transfer.downgrade_notice", "Kho mới có giá tiết kiệm hơn! Quý khách sẽ nhận được voucher ưu đãi giảm 10% cho kỳ thanh toán tiếp theo.")}</span>
+                <span>
+                  {preview.estimatedRefundAmount > 0
+                    ? t("transfer.downgrade_refund_notice", `Chuyển sang kho giá thấp hơn: hoàn ${preview.downgradeRentRefundPercent || 70}% chênh lệch tiền thuê còn lại và ${preview.downgradeDepositRefundPercent || 100}% cọc dư (sau khi trừ phí dọn dẹp nếu khác cơ sở).`)
+                    : t("transfer.downgrade_notice", "Kho mới có giá tiết kiệm hơn! Quý khách sẽ nhận được voucher ưu đãi giảm 10% cho kỳ thanh toán tiếp theo.")}
+                </span>
               </div>
             )}
           </div>

@@ -257,6 +257,22 @@ public static class RentalPolicyConstants
     public const int DefaultDowngradeVoucherValidityDays = 90;
     public const int DefaultRenewalHoldMinutes = 15;
     public const int DefaultCheckoutExpirySeconds = 900;
+
+    // Flow 1: Reservation cancellation refund % by days before StartDate
+    public const int DefaultCancelFullRefundMinDays = 3;
+    public const int DefaultCancelPartialRefundMinDays = 1;
+    public const decimal DefaultCancelPartialRefundPercent = 50m;
+    public const decimal DefaultCancelSameDayRefundPercent = 0m;
+
+    // Flow 3A: Early move-out unused rent refund % by remaining days before EndDate
+    public const int DefaultEarlyMoveOutHighRefundMinDays = 15;
+    public const decimal DefaultEarlyMoveOutHighRefundPercent = 50m;
+    public const int DefaultEarlyMoveOutMidRefundMinDays = 7;
+    public const decimal DefaultEarlyMoveOutMidRefundPercent = 30m;
+
+    // Flow 3B: Unit transfer downgrade refund %
+    public const decimal DefaultTransferDowngradeRentRefundPercent = 70m;
+    public const decimal DefaultTransferDowngradeDepositRefundPercent = 100m;
 }
 
 public static class RentalClaimTypes

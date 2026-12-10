@@ -161,6 +161,16 @@ export default function MoveOutRequest({ agreementId }) {
         <span className="material-symbols-outlined text-[18px] text-slate-400 group-open:rotate-180 transition-transform">expand_more</span>
       </summary>
       <div className="pt-3 border-t border-slate-100 dark:border-zinc-800 mt-2.5">
+        <div className="mb-2.5 rounded-xl border border-blue-200 bg-blue-50/70 p-2.5 text-[11px] text-slate-700 dark:border-blue-900/50 dark:bg-blue-950/20 dark:text-zinc-300 space-y-1">
+          <p className="font-bold text-slate-900 dark:text-zinc-100">
+            {L("Chính sách hoàn tiền trả kho trước hạn", "Early Move-Out Refund Policy")}
+          </p>
+          <ul className="list-disc pl-4 space-y-0.5">
+            <li>{L("Báo trả sớm ≥ 15 ngày: hoàn 50% tiền thuê chưa sử dụng đã thanh toán.", "≥ 15 days early: 50% refund on paid unused rent.")}</li>
+            <li>{L("Báo trả sớm 7–14 ngày: hoàn 30% tiền thuê chưa sử dụng đã thanh toán.", "7–14 days early: 30% refund on paid unused rent.")}</li>
+            <li>{L("Dưới 7 ngày: 0% tiền thuê còn lại. Tiền cọc vẫn hoàn 100% sau khi trừ công nợ & hư hại.", "Under 7 days: 0% rent refund. Deposit is 100% refunded less debt & damages.")}</li>
+          </ul>
+        </div>
         <RefundPreview agreementId={agreementId} requestedMoveOutDate={date} />
 
       {payoutCompleted ? (

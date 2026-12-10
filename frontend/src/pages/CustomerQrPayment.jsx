@@ -7,7 +7,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import QRCode from "qrcode";
 import Header from "../components/Header";
 import paymentApi from "../services/api/paymentApi";
-import { SEPAY_ORDER_STORAGE_KEY } from "../constants/sepayConfig";
+import { SEPAY_CONFIG, SEPAY_ORDER_STORAGE_KEY } from "../constants/sepayConfig";
 
 // QR payment page opened from the tx("Thuê ô kho") flow when the customer picks
 // tx("Thanh toán QR, MoMo Banking"). The booking summary arrives in router state.
@@ -126,8 +126,13 @@ export default function CustomerQrPayment() {
     return () => clearTimeout(t);
   }, [order, paid, left]);
 
+  const transferRef = order?.transferContent || order?.paymentContent || order?.code || "";
+  const bankLabel = order?.paymentBankCode || SEPAY_CONFIG.bankDisplayName;
+  const accountNo = order?.paymentAccountNo || SEPAY_CONFIG.accountNo;
+  const accountName = order?.paymentAccountName || SEPAY_CONFIG.accountName;
+
   const copyCode = async () => {
-    try { await navigator.clipboard.writeText(order.code); setCopied(true); setTimeout(() => setCopied(false), 1500); }
+    try { await navigator.clipboard.writeText(transferRef); setCopied(true); setTimeout(() => setCopied(false), 1500); }
     catch { /* clipboard blocked: the code stays visible to copy by hand */ }
   };
 
@@ -176,9 +181,21 @@ export default function CustomerQrPayment() {
           <div className="mt-3 text-[14px] font-bold text-[#0b1c30]">{tx("Thanh toán QR, MoMo Banking")}</div>
           <div className="text-[26px] font-black text-zinc-900">{localizedMoney(order.amount)}</div>
           <div className="mt-4 w-full space-y-2.5 rounded-[16px] border border-[#e8effd] bg-[#f8faff] p-4 text-left text-[12px]">
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[#64748b]">{lang === "en" ? "Bank:" : "Ngân hàng:"}</span>
+              <span className="font-bold text-[#0b1c30] text-right">{bankLabel}</span>
+            </div>
+            <div className="flex items-center justify-between gap-2 border-t border-[#edf2fc] pt-2">
+              <span className="text-[#64748b]">{lang === "en" ? "Account No:" : "Số tài khoản:"}</span>
+              <span className="font-mono font-bold text-[#0b1c30]">{accountNo}</span>
+            </div>
+            <div className="flex items-center justify-between gap-2 border-t border-[#edf2fc] pt-2">
+              <span className="text-[#64748b]">{lang === "en" ? "Account Name:" : "Chủ tài khoản:"}</span>
+              <span className="font-bold text-[#0b1c30]">{accountName}</span>
+            </div>
+            <div className="flex items-center justify-between border-t border-[#edf2fc] pt-2">
               <span className="text-[#64748b]">{tx("Nội dung chuyển khoản:")}</span>
-              <span className="flex items-center gap-2"><span className="font-mono text-[13px] font-bold text-[#0b1c30]">{order.code}</span>
+              <span className="flex items-center gap-2"><span className="font-mono text-[13px] font-bold text-[#0b1c30]">{transferRef}</span>
                 <button type="button" onClick={copyCode} className="rounded-md border border-[#dfe7f5] bg-white px-2 py-0.5 text-[11px] font-semibold hover:bg-[#edf3ff]">{copied ? tx("Đã chép") : tx("Sao chép")}</button></span>
             </div>
             {rows.map(([k, v]) => <div key={k} className="flex items-center justify-between border-t border-[#edf2fc] pt-2"><span className="text-[#64748b]">{k}:</span><span className="font-bold text-[#0b1c30]">{tx(v)}</span></div>)}

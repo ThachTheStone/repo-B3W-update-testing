@@ -17,10 +17,17 @@ export default function RefundPreview({ agreementId, requestedMoveOutDate }) {
   const fieldDefs = [
     { label: en ? "Original deposit" : "Tiền cọc ban đầu", key: "originalDeposit" },
     { label: en ? "Deposit balance" : "Số dư tiền cọc", key: "depositBalance" },
+    {
+      label: en
+        ? `Unused rent refund (${preview?.unusedRentRefundPercent || 0}%)`
+        : `Hoàn tiền thuê trả sớm (${preview?.unusedRentRefundPercent || 0}%)`,
+      key: "estimatedUnusedRentRefund",
+      showIfPositive: true,
+    },
     { label: en ? "Unpaid rent / invoices" : "Tiền thuê / hóa đơn chưa thanh toán", key: "unpaidDebt" },
     { label: en ? "Cleaning fee (after inspection)" : "Phí vệ sinh (sau nghiệm thu)", key: "estimatedCleaningFee" },
     { label: en ? "Repair fee (after inspection)" : "Phí sửa chữa (sau nghiệm thu)", key: "estimatedRepairFee" },
-    { label: en ? "Estimated net refund" : "Ước tính tiền cọc hoàn lại", key: "estimatedNetRefund", isBold: true },
+    { label: en ? "Estimated net refund" : "Ước tính tổng tiền hoàn lại", key: "estimatedNetRefund", isBold: true },
   ];
 
   async function load() {
@@ -58,7 +65,9 @@ export default function RefundPreview({ agreementId, requestedMoveOutDate }) {
         {preview && (
           <div className="mt-2 rounded-lg bg-[#f8faff] p-2.5">
             <dl className="space-y-1 text-xs">
-              {fieldDefs.map(({ label, key, isBold }) => (
+              {fieldDefs
+                .filter(({ key, showIfPositive }) => !showIfPositive || (Number(preview?.[key]) > 0))
+                .map(({ label, key, isBold }) => (
                 <div
                   key={key}
                   className={`flex justify-between gap-2 ${
@@ -81,8 +90,10 @@ export default function RefundPreview({ agreementId, requestedMoveOutDate }) {
             </p>
             <p className="mt-1 text-[10px] text-slate-500 italic">
               {en
-                ? (preview.note || "Final refund is decided after the on-site inspection. Unpaid rent is deducted from the deposit.")
-                : "Số tiền hoàn cuối cùng được chốt sau khi nhân viên nghiệm thu kho. Tiền thuê chưa trả được trừ vào cọc. Trả kho sớm không được hoàn tiền thuê."}
+                ? (preview.note || "Final refund is decided after the on-site inspection. Early move-out refunds 50% unused rent (≥15 days) or 30% (7–14 days).")
+                : (preview.unusedRentRefundPercent > 0
+                    ? preview.note
+                    : "Số tiền hoàn cuối cùng được chốt sau khi nghiệm thu kho. Trả kho sớm ≥15 ngày hoàn 50% tiền thuê chưa dùng, 7–14 ngày hoàn 30%, dưới 7 ngày hoàn 0% tiền thuê (vẫn hoàn cọc sau khi trừ nợ/hư hại).")}
             </p>
           </div>
         )}
