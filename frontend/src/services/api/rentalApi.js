@@ -41,6 +41,11 @@ const rentalApi = {
     return unwrapRequired(res, "Unable to load the handover record.");
   },
 
+  async getUnitLocationMap(agreementId) {
+    const res = await apiClient.get(`${base(agreementId)}/unit-location`);
+    return unwrapRequired(res, "Unable to load the unit location map.");
+  },
+
   async getAuthorizedMembers(agreementId) {
     const res = await apiClient.get(`${base(agreementId)}/authorized-members`);
     return toList(unwrap(res, "Unable to load authorized members."));
@@ -88,8 +93,8 @@ const rentalApi = {
     return unwrapRequired(res, "Unable to request move-out.");
   },
 
-  async getPendingBankInfoRefunds() {
-    const res = await apiClient.get("/v1/rentals/refunds/pending-bank-info");
+  async getPendingBankInfoRefunds(includeProcessing = false) {
+    const res = await apiClient.get("/v1/rentals/refunds/pending-bank-info", { params: { includeProcessing } });
     return toList(unwrap(res, "Unable to load pending refunds."));
   },
 

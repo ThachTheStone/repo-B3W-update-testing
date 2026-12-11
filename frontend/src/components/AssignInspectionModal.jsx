@@ -205,7 +205,7 @@ export default function AssignInspectionModal({
                 })}
               </SelectDropdown>
             )}
-            
+
           </div>
 
           {/* Hướng dẫn kiểm tra */}

@@ -71,4 +71,4 @@ public sealed class UpdateCustomerProfileRequest
     public string? InvoiceAddress { get; set; }
 }
 
-public sealed record ResendOtpResponse(int CooldownSeconds);
+public sealed record ResendOtpResponse(int CooldownSeconds, string? DevOtpCode = null);

@@ -1,0 +1,13 @@
+/* Home Core typography for both languages: the operating system's own UI font.
+   SF Pro on Apple devices, Segoe UI on Windows, Roboto on Android. No font files are shipped:
+   SF Pro and other commercial fonts may not be embedded in a public web app.
+   Design authority: docs/design/HOME_CORE.md. */
+:root {
+  --gobox-system-font: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+/* Explicit family only: existing sizes, weights and layout stay intact.
+   Material Symbols is an icon font and must keep its own glyph mapping. */
+html body, html body *:not(.material-symbols-outlined):not(.material-icons):not(.material-icons-outlined) {
+  font-family: var(--gobox-system-font) !important;
+}

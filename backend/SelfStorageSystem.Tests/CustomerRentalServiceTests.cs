@@ -40,16 +40,27 @@ public class CustomerRentalServiceTests
     private CustomerRentalService CreateService(
         SelfStorageDbContext dbContext,
         IMemoryCache? cache = null,
-        RentalSettings? rentalSettings = null)
+        RentalSettings? rentalSettings = null,
+        PaymentSettings? paymentSettings = null)
     {
         var memoryCache = cache ?? new MemoryCache(new MemoryCacheOptions());
         var settingsOptions = Options.Create(rentalSettings ?? new RentalSettings());
+        var paymentOptions = Options.Create(paymentSettings ?? new PaymentSettings
+        {
+            VietQr = new VietQrConfig
+            {
+                BankCode = "MBBank",
+                AccountNo = "0000000000",
+                AccountName = "SELF STORAGE TEST"
+            }
+        });
         return new CustomerRentalService(
             dbContext,
             memoryCache,
             CreateJwtSettings(),
             NullLogger<CustomerRentalService>.Instance,
-            settingsOptions);
+            settingsOptions,
+            paymentOptions);
     }
 
     [Fact]
@@ -423,7 +434,7 @@ public class CustomerRentalServiceTests
 
         // Access must remain Active, must not be suspended by voided or transfer invoice
         Assert.Equal(CredentialStatusConstants.Active, credentials.Status);
-        Assert.NotNull(credentials.GateQrToken);
+        Assert.Null(credentials.GateQrToken); // D16 (#52): no gate QR, access by PIN only
         Assert.Null(credentials.SuspendedReason);
         Assert.NotNull(credentials.KeypadPin);
     }
@@ -496,7 +507,7 @@ public class CustomerRentalServiceTests
 
         Assert.Equal(CredentialStatusConstants.Active, result.Status);
         Assert.Equal("847291", result.KeypadPin);
-        Assert.NotNull(result.GateQrToken);
+        Assert.Null(result.GateQrToken); // D16 (#52): no gate QR, access by PIN only
         Assert.Equal(120, result.QrExpiresInSeconds); // 120s TTL for clock skew resilience
     }
 
@@ -634,6 +645,47 @@ public class CustomerRentalServiceTests
 
         await Assert.ThrowsAsync<AppValidationException>(
             () => service.ChangePinAsync(customerId, agreement.Id, request, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task ChangePinAsync_ShouldReject_AndKeepPinPending_BeforeHandover()
+    {
+        // Issue #57 / BR-RSV-04 (D14): the PIN e-mailed at payment stays pending until Staff completes the handover.
+        using var dbContext = CreateInMemoryDbContext();
+        long customerId = 1001;
+
+        var agreement = new RentalAgreement
+        {
+            Id = 209,
+            AgreementNo = "AGR-009",
+            CustomerId = customerId,
+            FacilityId = 1,
+            Status = RentalAgreementStatusConstants.Draft,
+            CheckedInAt = null
+        };
+        var pendingPin = new AccessCredential
+        {
+            Id = 909,
+            AgreementId = agreement.Id,
+            CredentialType = CredentialTypeConstants.Pin,
+            SecretDigest = BCrypt.Net.BCrypt.HashPassword("847291"),
+            Status = CredentialStatusConstants.Pending,
+            IssuedAt = DateTimeOffset.UtcNow,
+            CreatedAt = DateTimeOffset.UtcNow
+        };
+
+        await dbContext.RentalAgreements.AddAsync(agreement);
+        await dbContext.AccessCredentials.AddAsync(pendingPin);
+        await dbContext.SaveChangesAsync();
+
+        var service = CreateService(dbContext);
+
+        var ex = await Assert.ThrowsAsync<AppValidationException>(
+            () => service.ChangePinAsync(customerId, agreement.Id, new ChangePinRequest { CurrentPin = "847291", NewPin = "482915" }, CancellationToken.None));
+
+        Assert.Equal(RentalErrors.AgreementNotCheckedIn.Code, ex.Error.Code);
+        var stored = await dbContext.AccessCredentials.AsNoTracking().SingleAsync(c => c.Id == 909);
+        Assert.Equal(CredentialStatusConstants.Pending, stored.Status);
     }
 
     [Fact]
@@ -1377,6 +1429,39 @@ public class CustomerRentalServiceTests
         Assert.Equal("CG-B202", result.UnitCode);
     }
 
+    [Theory]
+    [InlineData(1, false)]
+    [InlineData(2, true)]
+    [InlineData(7, true)]
+    [InlineData(8, false)]
+    public async Task MoveOutDateMustFallWithinAgreement(int offset, bool allowed)
+    {
+        using var db = CreateInMemoryDbContext();
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var agreement = new RentalAgreement
+        {
+            Id = 303, AgreementNo = "AGR-303", CustomerId = 1001, FacilityId = 1,
+            Status = RentalAgreementStatusConstants.Active,
+            StartDate = today.AddDays(2), EndDate = today.AddDays(7)
+        };
+        db.RentalAgreements.Add(agreement);
+        await db.SaveChangesAsync();
+        var request = new RequestMoveOutRequest(today.AddDays(offset), null, "VCB", "123456789", "TEST");
+        var service = CreateService(db);
+        if (allowed)
+        {
+            await service.RequestMoveOutAsync(1001, 303, request, CancellationToken.None);
+            Assert.Single(db.MoveOutRequests);
+        }
+        else
+        {
+            var ex = await Assert.ThrowsAsync<AppValidationException>(() =>
+                service.RequestMoveOutAsync(1001, 303, request, CancellationToken.None));
+            Assert.Equal(RentalErrors.MoveOutOutsideContract.Code, ex.Error.Code);
+            Assert.Empty(db.MoveOutRequests);
+        }
+    }
+
     [Fact]
     public async Task RequestMoveOutAsync_ShouldCapReasonTo250Chars_WhenBankDetailsAndReasonAreLong()
     {
@@ -1566,5 +1651,47 @@ public class CustomerRentalServiceTests
         Assert.DoesNotContain("\\u", savedMoveOut.Reason);
         Assert.Contains(vietnameseHolder, savedMoveOut.Reason);
         Assert.Contains(vietnameseBank, savedMoveOut.Reason);
+    }
+
+    // #72: a 1-month agreement (100,000/month, deposit 100,000) moved out on its start date showed
+    // an estimate of 203,333 (deposit + 31/30 of the monthly rent). BR-FIN-02: refund = deposit - unpaid - charges.
+    [Theory]
+    [InlineData(0, 100_000)]       // nothing unpaid -> full deposit
+    [InlineData(30_000, 70_000)]   // open invoice is deducted
+    [InlineData(250_000, 0)]       // debt larger than deposit -> never negative
+    public async Task GetRefundPreviewAsync_EarlyMoveOut_NeverRefundsMoreThanDepositMinusDebt(decimal unpaid, decimal expectedNet)
+    {
+        using var dbContext = CreateInMemoryDbContext();
+        const long customerId = 2001;
+        var start = new DateOnly(2026, 12, 8);
+        dbContext.Facilities.Add(new Facility
+        {
+            Id = 1, Code = "HCM-TD", Name = "Thu Duc", AddressLine = "01 Vo Van Ngan", City = "HCM",
+            Timezone = "Asia/Ho_Chi_Minh", Status = "active"
+        });
+        dbContext.RentalAgreements.Add(new RentalAgreement
+        {
+            Id = 1, AgreementNo = "AGR-72", CustomerId = customerId, FacilityId = 1,
+            StartDate = start, EndDate = start.AddMonths(1),
+            Status = RentalAgreementStatusConstants.Active,
+            MonthlyRateSnapshot = 100_000m, DepositSnapshot = 100_000m, DepositBalance = 100_000m
+        });
+        if (unpaid > 0)
+        {
+            dbContext.Invoices.Add(new Invoice
+            {
+                Id = 1, InvoiceNo = "INV-72", CustomerId = customerId, AgreementId = 1, BillingPeriod = "2026-12",
+                IssueDate = start, DueDate = start, Currency = "VND",
+                SubtotalAmount = unpaid, TotalAmount = unpaid, PaidAmount = 0m, Status = InvoiceStatusConstants.Open
+            });
+        }
+        await dbContext.SaveChangesAsync();
+
+        var preview = await CreateService(dbContext).GetRefundPreviewAsync(customerId, 1, start);
+
+        Assert.Equal(0m, preview.EstimatedUnusedRentRefund);
+        Assert.Equal(0m, preview.EarlyTerminationFee);
+        Assert.Equal(unpaid, preview.UnpaidDebt);
+        Assert.Equal(expectedNet, preview.EstimatedNetRefund);
     }
 }

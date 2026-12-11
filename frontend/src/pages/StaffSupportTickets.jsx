@@ -13,7 +13,7 @@ import { useLanguage } from "../context/LanguageContext";
 export default function StaffSupportTickets() {
   const { t, translateStatus, formatDate } = useLanguage();
   const location = useLocation();
-  const isManagerRoute = location.pathname.startsWith("/manager-");
+  const isManagerRoute = location.pathname.startsWith("/manager/");
   const managerFacilityContext = useContext(ManagerFacilityContext);
   const { user } = useAuth();
 
@@ -180,7 +180,7 @@ export default function StaffSupportTickets() {
       <main className="mx-auto max-w-[1320px] px-4 py-6 lg:px-6">
         {!isManagerRoute && (
           <Link
-            to="/staff-dashboard"
+            to="/staff/dashboard"
             className="inline-flex items-center gap-1.5 text-sm font-semibold text-zinc-900 dark:text-zinc-100 hover:underline"
           >
             {t("staff_inspections.back", "← Bảng điều khiển Nhân viên")}

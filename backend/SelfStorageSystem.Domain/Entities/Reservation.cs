@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Text.Json.Serialization;
@@ -9,6 +9,20 @@ namespace SelfStorageSystem.Domain.Entities;
 public partial class Reservation
 {
     public long Id { get; set; }
+
+    public string? GoodsCategoriesJson { get; set; }
+    public string? GoodsDescription { get; set; }
+    public long? AssignedStaffId { get; set; }
+    public DateTimeOffset? AssignedAt { get; set; }
+
+    // Older reservations have no declaration; do not invent categories for them.
+    [NotMapped]
+    public string[] GoodsCategories
+    {
+        get => GoodsCategoriesJson == null ? Array.Empty<string>() :
+            System.Text.Json.JsonSerializer.Deserialize<string[]>(GoodsCategoriesJson) ?? Array.Empty<string>();
+        set => GoodsCategoriesJson = System.Text.Json.JsonSerializer.Serialize(value);
+    }
 
     public string ReservationCode { get; set; } = null!;
 
@@ -101,4 +115,6 @@ public partial class Reservation
     public virtual UnitAllocation? UnitAllocation { get; set; }
 
     public virtual UnitType UnitType { get; set; } = null!;
+
+    public virtual EmployeeProfile? AssignedStaff { get; set; }
 }

@@ -9,6 +9,10 @@ public partial class UnitType
 
     public string Code { get; set; } = null!;
 
+    public string? StorageMode { get; set; }
+    public string? SizeCode { get; set; }
+    public bool IsBookable { get; set; } = true;
+
     public string Name { get; set; } = null!;
 
     public decimal WidthM { get; set; }

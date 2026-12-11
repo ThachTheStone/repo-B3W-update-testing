@@ -59,6 +59,8 @@ public class ManagerRefundApprovalDto
     public decimal OriginalDeposit { get; set; }
     public decimal EstimatedDeductions { get; set; }
     public decimal RecommendedRefundAmount { get; set; }
+    /// <summary>deposit_settlement | cancellation | payment_adjustment (Issue #103).</summary>
+    public string RefundType { get; set; } = "deposit_settlement";
     public string? BankName { get; set; }
     public string? BankAccountNumber { get; set; }
     public string? BankAccountHolder { get; set; }
@@ -116,6 +118,8 @@ public class ManagerAgreementInvoiceItemDto
 
 public class ManagerAgreementDetailDto
 {
+    public string[] GoodsCategories { get; set; } = Array.Empty<string>();
+    public string? GoodsDescription { get; set; }
     public long Id { get; set; }
     public string AgreementNo { get; set; } = string.Empty;
     public long CustomerId { get; set; }

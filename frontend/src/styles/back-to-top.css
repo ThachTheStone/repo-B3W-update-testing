@@ -1,0 +1,5 @@
+html body .gobox-back-to-top { position: fixed; right: max(24px, env(safe-area-inset-right)); bottom: max(24px, env(safe-area-inset-bottom)); z-index: 350; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 1px solid #fdfcf766; border-radius: 50%; background: #282828; color: #fdfcf7; box-shadow: 0 4px 16px #0002; cursor: pointer; transition: background 160ms, transform 160ms; }
+html body .gobox-back-to-top:hover { background: #4e493f; transform: translateY(-3px); }
+.gobox-back-to-top:focus-visible { outline: 2px solid #9b442c; outline-offset: 4px; }
+@media(max-width:600px) { html body .gobox-back-to-top { right: max(16px, env(safe-area-inset-right)); bottom: max(16px, env(safe-area-inset-bottom)); width: 44px; height: 44px; } }
+@media(prefers-reduced-motion:reduce) { html body .gobox-back-to-top { transition: none; } html body .gobox-back-to-top:hover { transform: none; } }

@@ -227,7 +227,7 @@ export default function ManagerTransferRequests() {
         <div>
           <h1 className="text-xl font-bold text-slate-900 tracking-tight">{t("manager.transfer_requests", "Yêu cầu chuyển kho")}</h1>
           <p className="text-xs text-slate-500">
-            
+
           </p>
         </div>
 
@@ -264,7 +264,7 @@ export default function ManagerTransferRequests() {
                 </span>
               </div>
               <p className="mt-0.5 text-xs text-amber-800">
-                
+
               </p>
             </div>
           </div>

@@ -1,15 +1,30 @@
 import { createContext, useContext, useState, useEffect } from "react";
 import authService from "../api/authService";
 import STORAGE_KEYS from "../constants/storageKeys";
+import { clearBookingSessionData } from "../domain/usecases/pricingBookingFlow";
 
 const AuthContext = createContext(null);
 
+const isSessionExpiredRedirect = () => {
+  try {
+    return new URLSearchParams(window.location.search).get("sessionExpired") === "true";
+  } catch {
+    return false;
+  }
+};
+
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(() => authService.getStoredUser());
+  const expiredOnLoad = isSessionExpiredRedirect();
+  if (expiredOnLoad) {
+    authService.logout();
+  }
+  const [user, setUser] = useState(null);
   const [token, setToken] = useState(
     () =>
-      sessionStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN) ||
-      localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN)
+      expiredOnLoad
+        ? null
+        : sessionStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN) ||
+          localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN)
   );
   const [loading, setLoading] = useState(true);
 
@@ -83,6 +98,22 @@ export function AuthProvider({ children }) {
     }
   };
 
+  const adoptSession = (res) => {
+    const accessToken = res?.data?.accessToken;
+    const rawUser = res?.data?.user;
+    if (!accessToken || !rawUser) return null;
+    sessionStorage.setItem(STORAGE_KEYS.ACCESS_TOKEN, accessToken);
+    localStorage.setItem(STORAGE_KEYS.ACCESS_TOKEN, accessToken);
+    const avatar = localStorage.getItem(`storage_user_avatar_${rawUser.id}`);
+    const userData = { ...rawUser, avatarUrl: avatar || rawUser.avatarUrl || null };
+    const serialized = JSON.stringify(userData);
+    sessionStorage.setItem(STORAGE_KEYS.CURRENT_USER, serialized);
+    localStorage.setItem(STORAGE_KEYS.CURRENT_USER, serialized);
+    setToken(accessToken);
+    setUser(userData);
+    return userData;
+  };
+
   const login = async (email, password) => {
     const res = await authService.login({ email, password });
     if (res?.data?.accessToken) {
@@ -118,6 +149,7 @@ export function AuthProvider({ children }) {
 
   const logout = () => {
     authService.logout();
+    clearBookingSessionData();
     setUser(null);
     setToken(null);
   };
@@ -128,6 +160,7 @@ export function AuthProvider({ children }) {
     isAuthenticated: !!token,
     loading,
     login,
+    adoptSession,
     register: authService.register,
     verifyOtp,
     resendOtp: authService.resendOtp,

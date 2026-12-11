@@ -11,6 +11,7 @@ using SelfStorageSystem.Domain.Constants;
 using SelfStorageSystem.Domain.Entities;
 using SelfStorageSystem.Domain.Errors;
 using SelfStorageSystem.Domain.Exceptions;
+using SelfStorageSystem.Infrastructure.Common;
 using SelfStorageSystem.Infrastructure.Persistence;
 
 namespace SelfStorageSystem.Infrastructure.Services;
@@ -81,12 +82,7 @@ public partial class FacilityStaffService : IFacilityStaffService
         if (!string.IsNullOrWhiteSpace(sizeCategory))
         {
             var cat = sizeCategory.Trim().ToLowerInvariant();
-            if (cat == "small")
-                query = query.Where(u => u.UnitType.AreaM2.HasValue && u.UnitType.AreaM2.Value <= 5);
-            else if (cat == "medium")
-                query = query.Where(u => u.UnitType.AreaM2.HasValue && u.UnitType.AreaM2.Value > 5 && u.UnitType.AreaM2.Value <= 15);
-            else if (cat == "large")
-                query = query.Where(u => u.UnitType.AreaM2.HasValue && u.UnitType.AreaM2.Value > 15);
+            query = query.Where(u => u.UnitType.SizeCode == cat);
         }
 
         var units = await query.OrderBy(u => u.UnitCode).ToListAsync(cancellationToken);
@@ -137,7 +133,9 @@ public partial class FacilityStaffService : IFacilityStaffService
                 CurrentAgreementNo: activeAlloc?.Agreement?.AgreementNo,
                 CustomerName: activeAlloc?.Agreement?.Customer?.FullName,
                 MapPosition: mapDto,
-                Notes: u.Notes
+                Notes: u.Notes,
+                SizeCode: u.UnitType.SizeCode,
+                StorageMode: u.UnitType.StorageMode
             );
         }).ToList();
     }
@@ -312,7 +310,7 @@ public partial class FacilityStaffService : IFacilityStaffService
                     reservation.StartDate,
                     reservation.EndDate,
                     reservation.Status
-                );
+                ) { GoodsCategories = reservation.GoodsCategories, GoodsDescription = reservation.GoodsDescription };
 
                 StaffUnitSummaryDto? unitSummary = null;
                 var allocatedUnit = reservation.UnitAllocation?.StorageUnit;
@@ -653,6 +651,8 @@ public partial class FacilityStaffService : IFacilityStaffService
                     throw AppException.FromError(StaffErrors.ReservationNotConfirmed);
                 }
 
+                await EnsureAssignedCheckInStaffAsync(employeeUserId, reservation, cancellationToken);
+
                 reservation.Status = ReservationStatusConstants.Converted;
                 reservation.UpdatedAt = now;
 
@@ -676,7 +676,12 @@ public partial class FacilityStaffService : IFacilityStaffService
                 agreement = reservation.RentalAgreement;
                 if (agreement == null)
                 {
-                    var agreementNo = $"{StaffConstants.AgreementPrefix}{DateTime.UtcNow:yyyyMMdd}-{Guid.NewGuid().ToString()[..6].ToUpper()}";
+                    var facilityCode = reservation.Facility?.Code
+                        ?? await _dbContext.Facilities.AsNoTracking()
+                            .Where(f => f.Id == reservation.FacilityId)
+                            .Select(f => f.Code)
+                            .FirstOrDefaultAsync(cancellationToken);
+                    var agreementNo = AgreementNoBuilder.Build(facilityCode, now, Guid.NewGuid().ToString("N")[..6].ToUpperInvariant());
                     agreement = new RentalAgreement
                     {
                         AgreementNo = agreementNo,

@@ -1,3 +1,4 @@
+import { compactStorageType } from "../domain/usecases/storageSize.js";
 import { useLanguage } from "../context/LanguageContext";
 import { useEffect, useMemo, useRef, useState } from "react";
 import staffFacilityService from "../api/staffFacilityService";
@@ -35,14 +36,6 @@ const STATUS_CONFIG = {
     dot: "bg-rose-500",
   },
 };
-
-function compactUnitType(unitTypeName) {
-  const name = String(unitTypeName || "").toLowerCase();
-  const area = String(unitTypeName || "").match(/\d+(?:[.,]\d+)?\s*m[²2]?/i)?.[0]?.replace("m2", "m²") || "";
-  const size = name.includes("extra large") ? "XL" : name.includes("large") ? "L" : name.includes("medium") ? "M" : name.includes("small") ? "S" : name.includes("mini") ? "MN" : "ST";
-  const condition = name.includes("seafood") || name.includes("freeze") || name.includes("cold") ? "C" : name.includes("warm") || name.includes("heat") ? "W" : name.includes("climate") ? "CL" : "D";
-  return [size, condition, area].filter(Boolean).join(" · ");
-}
 
 export default function StaffFacilityUnits({ initialFacilityId = "1" }) {
   const { t, translateStatus, lang } = useLanguage();
@@ -245,7 +238,7 @@ export default function StaffFacilityUnits({ initialFacilityId = "1" }) {
                 return (
                   <div key={unit.unitId} className="grid grid-cols-[72px_minmax(0,1fr)_88px_72px] items-center gap-2 px-3 py-2.5 text-xs transition hover:bg-blue-50/30 sm:grid-cols-[82px_minmax(0,1.3fr)_92px_minmax(0,1fr)_100px]">
                     <span className="font-mono font-bold text-slate-900">{unit.unitCode || `#${unit.unitId}`}</span>
-                    <span className="truncate text-slate-600" title={unit.unitTypeName}>{compactUnitType(unit.unitTypeName)}</span>
+                    <span className="truncate text-slate-600" title={unit.unitTypeName}>{compactStorageType(unit)}</span>
                     <span className={`inline-flex w-fit items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${status.badge}`}>
                       <span className={`h-1.5 w-1.5 rounded-full ${status.dot}`} />
                       {translateStatus ? translateStatus(unit.status) : status.label}

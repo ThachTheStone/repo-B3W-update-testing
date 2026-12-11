@@ -86,8 +86,11 @@ export function useRegister() {
         identityNumber: cleanCccd,
       });
 
+      const devOtp = res?.data?.devOtpCode;
       setSuccessMessage(
-        res?.message || "Registration successful! A 6-digit OTP code has been sent to your email."
+        devOtp
+          ? `Chế độ Dev (chưa cấu hình SMTP): Mã OTP là ${devOtp}`
+          : (res?.message || "Registration successful! A 6-digit OTP code has been sent to your email.")
       );
       setIsOtpStep(true);
       setResendCooldown(Number(res?.data?.cooldownSeconds ?? res?.cooldownSeconds ?? 60) || 60);
@@ -134,7 +137,12 @@ export function useRegister() {
     setResendLoading(true);
     try {
       const res = await resendOtp(email.trim());
-      setSuccessMessage(res?.message || "A new OTP code has been sent to your email.");
+      const devOtp = res?.data?.devOtpCode;
+      setSuccessMessage(
+        devOtp
+          ? `Chế độ Dev: Mã OTP mới là ${devOtp}`
+          : (res?.message || "A new OTP code has been sent to your email.")
+      );
       setResendCooldown(Number(res?.data?.cooldownSeconds ?? res?.cooldownSeconds ?? 60) || 60);
     } catch (err) {
       setErrorMessage(err?.message || "Failed to resend OTP code. Please try again.");

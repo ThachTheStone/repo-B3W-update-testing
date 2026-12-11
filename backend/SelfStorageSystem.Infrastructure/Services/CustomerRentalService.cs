@@ -1,4 +1,4 @@
-﻿using SelfStorageSystem.Infrastructure.Common;
+using SelfStorageSystem.Infrastructure.Common;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using SelfStorageSystem.Contracts.Customer;
@@ -235,6 +235,10 @@ public partial class CustomerRentalService : ICustomerRentalService
                 Dimensions = dimensions,
                 AreaM2 = unitType?.AreaM2,
                 VolumeM3 = unitType?.VolumeM3,
+                FacilityToday = localToday,
+                CancellableReservationId = r.Status == RentalAgreementStatusConstants.Draft && r.CheckedInAt == null
+                    && reservation?.Status is (ReservationStatusConstants.Pending or ReservationStatusConstants.AwaitingDeposit or ReservationStatusConstants.Confirmed)
+                    ? reservation.Id : null,
                 StartDate = r.StartDate,
                 EndDate = r.EndDate,
                 ActualEndDate = r.ActualEndDate,
@@ -472,17 +476,9 @@ public partial class CustomerRentalService : ICustomerRentalService
 
 
 
-        // Generate Gate QR Token (canonical HMAC v1 token when IQrTokenService is available)
+        // D16 (#52): no gate QR. Access is by PIN only.
         var qrExpiresAt = now.AddSeconds(_rentalSettings.QrTtlSeconds);
-        var gateQrToken = _qrTokenService != null
-            ? _qrTokenService.IssueToken(
-                "gate",
-                agreement.ReservationId > 0 ? agreement.ReservationId : null,
-                agreement.Id,
-                customerId,
-                agreement.FacilityId,
-                TimeSpan.FromSeconds(_rentalSettings.QrTtlSeconds))
-            : GenerateGateAccessJwt(agreement, activeAlloc?.StorageUnitId ?? 0, qrExpiresAt);
+        string? gateQrToken = null;
 
         var decryptedPin = PinProtectionHelper.Decrypt(pinCred.DisplayHint);
         if (string.IsNullOrEmpty(decryptedPin))
@@ -582,6 +578,12 @@ public partial class CustomerRentalService : ICustomerRentalService
             .Where(f => f.Id == agreement.FacilityId)
             .Select(f => f.Timezone)
             .FirstOrDefaultAsync(cancellationToken);
+
+        // BR-RSV-04 / D14: the PIN sent by email stays pending until Staff completes the handover.
+        if (agreement.CheckedInAt == null)
+        {
+            throw AppException.FromError(RentalErrors.AgreementNotCheckedIn);
+        }
 
         // 5. BR-REN-03: If access is suspended due to debt/overdue/suspended credential, reject PIN change
         var now = DateTimeOffset.UtcNow;
@@ -820,7 +822,7 @@ public partial class CustomerRentalService : ICustomerRentalService
 
         var pinCred = agreement.AccessCredentials.FirstOrDefault(c => c.CredentialType == CredentialTypeConstants.Pin);
 
-        if (pinCred == null || pinCred.Status == CredentialStatusConstants.Suspended)
+        if (pinCred == null || pinCred.Status != CredentialStatusConstants.Active)
 
         {
 
@@ -1200,7 +1202,8 @@ public partial class CustomerRentalService : ICustomerRentalService
 
             throw AppException.FromError(RentalErrors.InvalidMoveOutDate);
 
-
+        if (request.RequestedMoveOutDate < agreement.StartDate || request.RequestedMoveOutDate > agreement.EndDate)
+            throw AppException.FromError(RentalErrors.MoveOutOutsideContract);
 
         var existingPendingMoveOut = await _dbContext.MoveOutRequests
 
@@ -1320,13 +1323,31 @@ public partial class CustomerRentalService : ICustomerRentalService
                 await transaction.CommitAsync(cancellationToken);
             }
 
-            var moveOutQrToken = _qrTokenService?.IssueToken(
-                "move_out",
-                agreement.ReservationId > 0 ? agreement.ReservationId : null,
-                agreement.Id,
-                customerId,
-                agreement.FacilityId,
-                TimeSpan.FromDays(14));
+            // #70: a new move-out request is announced to the Facility Manager only. The FM assigns one
+            // Staff to the move-out inspection, and that Staff is notified at assignment time.
+            if (_realtimeNotifier != null)
+            {
+                await _realtimeNotifier.SendUnitStatusChangeAsync(agreement.FacilityId, new
+                {
+                    eventType = "move_out_requested",
+                    agreementId = agreement.Id,
+                    facilityId = agreement.FacilityId,
+                    moveOutRequestId = moveOut.Id
+                });
+
+                var managerIds = await FacilityManagerRecipients.GetUserIdsAsync(_dbContext, agreement.FacilityId, cancellationToken);
+                foreach (var managerId in managerIds)
+                {
+                    await _realtimeNotifier.SendNotificationToUserAsync(
+                        managerId,
+                        "Yêu cầu trả kho mới cần giao Staff",
+                        $"Khách yêu cầu trả kho hợp đồng {agreement.AgreementNo}, ngày dự kiến {moveOut.RequestedMoveOutDate:dd/MM/yyyy}. Hãy giao một Staff nghiệm thu.",
+                        new { eventType = "move_out_requested", agreementId = agreement.Id, moveOutRequestId = moveOut.Id });
+                }
+            }
+
+            // D16 (#52): no move-out QR.
+            string? moveOutQrToken = null;
 
             return new MoveOutResponseDto(
                 Id: moveOut.Id,
@@ -1689,8 +1710,9 @@ public partial class CustomerRentalService : ICustomerRentalService
             ? SePayConstants.DefaultInvoicePrefix : _paymentSettings.SePay.InvoicePrefix.Trim();
         var content = invoice == null ? null : $"{prefix}{invoice.Id}";
         var cfg = _paymentSettings.VietQr;
-        var qr = transfer.Status == TransferRequestStatusConstants.PendingPayment && amountDue > 0 && holdUntil > DateTimeOffset.UtcNow
+        var builtQr = transfer.Status == TransferRequestStatusConstants.PendingPayment && amountDue > 0 && holdUntil > DateTimeOffset.UtcNow
             ? VietQrUrlBuilder.Build(cfg, amountDue, content!) : null;
+        var qr = string.IsNullOrWhiteSpace(builtQr) ? null : builtQr;
         return new UnitTransferRequestDto(
             Id: transfer.Id, AgreementId: transfer.AgreementId,
             FromUnitId: transfer.FromUnitId, FromUnitCode: transfer.FromUnit?.UnitCode,
@@ -2020,7 +2042,8 @@ public partial class CustomerRentalService : ICustomerRentalService
                 invoiceId = invoice.Id;
                 paymentContent = $"{_paymentSettings.SePay.InvoicePrefix}{invoice.Id}";
                 var cfg = _paymentSettings.VietQr;
-                paymentQrUrl = VietQrUrlBuilder.Build(cfg, total, paymentContent);
+                var builtQr = VietQrUrlBuilder.Build(cfg, total, paymentContent);
+                paymentQrUrl = string.IsNullOrWhiteSpace(builtQr) ? null : builtQr;
             }
 
             if (transaction != null)
@@ -2574,7 +2597,8 @@ public partial class CustomerRentalService : ICustomerRentalService
 
     public async Task<IReadOnlyList<CustomerPendingRefundDto>> GetPendingBankInfoRefundsAsync(
         long customerId,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool includeProcessing = false)
     {
         // Refund still "pending" = manager has not received bank info yet.
         var refunds = await _dbContext.Refunds
@@ -2584,7 +2608,11 @@ public partial class CustomerRentalService : ICustomerRentalService
             .Include(r => r.Agreement)
                 .ThenInclude(a => a!.UnitAllocations)
                     .ThenInclude(ua => ua.StorageUnit)
-            .Where(r => r.Status == RefundStatusConstants.Pending
+            .Where(r => (r.Status == RefundStatusConstants.Pending
+                        || (includeProcessing && (r.Status == RefundStatusConstants.Requested
+                            || r.Status == RefundStatusConstants.Approved
+                            || r.Status == RefundStatusConstants.PendingCounterPayout
+                            || r.Status == RefundStatusConstants.PendingManagerPayout)))
                         && r.Amount > 0m
                         && ((r.Agreement != null && r.Agreement.CustomerId == customerId)
                             || (r.Agreement == null && r.RequestedBy == customerId)))

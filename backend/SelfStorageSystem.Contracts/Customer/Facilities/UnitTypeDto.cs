@@ -4,6 +4,8 @@ public class UnitTypeDto
 {
     public long Id { get; set; }
     public string Code { get; set; } = string.Empty;
+    public string? StorageMode { get; set; }
+    public string? SizeCode { get; set; }
     public string Name { get; set; } = string.Empty;
     public decimal WidthM { get; set; }
     public decimal LengthM { get; set; }

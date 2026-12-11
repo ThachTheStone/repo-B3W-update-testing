@@ -4,6 +4,39 @@
 
 Chạy `git branch --show-current` và `git rev-parse --short HEAD`; ghi branch, commit, ngày giờ, trình duyệt, vai trò và cơ sở. Mỗi máy có database riêng nên dữ liệu không tự đồng bộ.
 
+## Dữ liệu demo danh mục (tùy chọn, chỉ local hoặc máy demo)
+
+DB dựng bằng `scripts/setup-local.ps1` chỉ có giá cho 5/16 cặp cơ sở × loại kho (E-69). Để mọi loại kho đều báo giá và đặt được, chạy thêm:
+
+```powershell
+sqlcmd -S localhost -E -d SelfStoragePRN222 -I -b -i database/Demo_Catalog_Seed.sql
+```
+
+- Script thêm các mục còn thiếu: khung giá chung (`core.price_ranges`), giá theo cơ sở, 2 ô trống cho mỗi cặp cơ sở × loại kho (mã `D<loại><n>`, `HN-D<loại><n>`).
+- Thêm 2 promotion:
+  - `DEMO10`: giảm 10%, tối đa 500.000 đ, còn hạn tới 31/03/2027.
+  - `DEMOEXPIRED`: đã hết hạn, dùng để demo thông báo lỗi.
+- Chạy lại nhiều lần vẫn an toàn: dòng đã có được giữ nguyên.
+- Script dừng nếu DB không có tài khoản `@example.test`.
+- **Phải** có `-I`. Thiếu `-I` thì SQL Server báo lỗi `QUOTED_IDENTIFIER`; lỗi tương tự cũng xảy ra khi chạy tay `Local_Test_Accounts.sql`.
+- Script **không** tạo hợp đồng, hóa đơn hay ticket. Phần đó do BE 1 làm theo plan demo.
+
+Sau khi chạy, giá ở bước 2 bên dưới vẫn giữ nguyên (seed chỉ thêm, không sửa giá cũ).
+
+## Tài khoản test local (`database/Local_Test_Accounts.sql`, mật khẩu `1`)
+
+| Vai trò | Email | Cơ sở |
+|---|---|---|
+| Customer 1 | `customer.one@example.test` | — |
+| Customer 2 | `customer.two@example.test` | — |
+| Staff Thủ Đức | `staff.hcm@example.test` | `HCM-TD` |
+| Manager Thủ Đức | `manager.hcm@example.test` | `HCM-TD` |
+| Staff Cầu Giấy | `staff.hn@example.test` | `HN-CG` |
+| Staff Cầu Giấy 2 | `staff.hn2@example.test` | `HN-CG` |
+| Manager Cầu Giấy | `manager.hn@example.test` | `HN-CG` |
+| Business Operations Manager | `operations@example.test` | Toàn hệ thống |
+| System Administrator | `administrator@example.test` | Toàn hệ thống |
+
 ## Smoke test trên dữ liệu mới
 
 1. Login `customer.one@example.test` / `1`: vào trang khách hàng.

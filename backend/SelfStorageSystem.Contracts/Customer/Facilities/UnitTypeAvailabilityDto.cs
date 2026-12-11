@@ -13,5 +13,6 @@ public class UnitTypeAvailabilityDto
     public decimal? MonthlyRate { get; set; }
     public decimal? DepositAmount { get; set; }
     public decimal? BookingFee { get; set; }
+    public int TotalUnitCount { get; set; }
     public int AvailableUnitCount { get; set; }
 }

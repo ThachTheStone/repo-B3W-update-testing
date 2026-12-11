@@ -6,7 +6,7 @@ import { useLanguage } from "../context/LanguageContext";
 import authApi from "../services/api/authApi";
 import mediaService from "../api/mediaService";
 import { DEFAULT_STAFF_AVATARS } from "../constants/assets";
-import { ADMIN_ROLES, MANAGER_ROLES, STAFF_ROLES, hasAnyRole } from "../constants/roles";
+import { ADMIN_ROLES, BUSINESS_OPERATIONS_ROLES, MANAGER_ROLES, STAFF_ROLES, hasAnyRole } from "../constants/roles";
 import {
   Lock,
   ShieldCheck,
@@ -70,13 +70,16 @@ export default function Profile() {
   const isAdmin = hasAnyRole(userRoles, ADMIN_ROLES);
   const isManager = hasAnyRole(userRoles, MANAGER_ROLES);
   const isStaff = hasAnyRole(userRoles, STAFF_ROLES);
-  const isEmployee = isAdmin || isManager || isStaff;
+  const isOperations = hasAnyRole(userRoles, BUSINESS_OPERATIONS_ROLES);
+  const isEmployee = isAdmin || isOperations || isManager || isStaff;
 
   const roleBadge = isAdmin
     ? {
         label: isVi ? "Quản trị viên hệ thống (Admin)" : "System Administrator (Admin)",
         bg: "bg-purple-100 text-purple-800 border-purple-200",
       }
+    : isOperations
+    ? { label: isVi ? "Quản lý vận hành kinh doanh (BOM)" : "Business Operations Manager", bg: "bg-purple-100 text-purple-800 border-purple-200" }
     : isManager
     ? {
         label: isVi ? "Quản lý cơ sở (Manager)" : "Facility Manager",
@@ -93,17 +96,21 @@ export default function Profile() {
       };
 
   const backLink = isAdmin
-    ? { to: "/admin-overview", label: isVi ? "← Về Bảng điều khiển Admin" : "← Back to Admin Console" }
+    ? { to: "/admin/dashboard", label: isVi ? "← Về Bảng điều khiển Admin" : "← Back to Admin Console" }
+    : isOperations
+    ? { to: "/ops/dashboard", label: isVi ? "← Về Quản lý vận hành kinh doanh" : "← Back to Business Operations" }
     : isManager
-    ? { to: "/manager-dashboard", label: isVi ? "← Về Trang quản lý cơ sở" : "← Back to Manager Console" }
+    ? { to: "/manager/dashboard", label: isVi ? "← Về Trang quản lý cơ sở" : "← Back to Manager Console" }
     : isStaff
-    ? { to: "/staff-dashboard", label: isVi ? "← Về Bàn làm việc nhân viên" : "← Back to Staff Dashboard" }
-    : { to: "/my-units", label: isVi ? "← Về Danh sách kho của tôi" : "← Back to My Units" };
+    ? { to: "/staff/dashboard", label: isVi ? "← Về Bàn làm việc nhân viên" : "← Back to Staff Dashboard" }
+    : { to: "/customer/my-units", label: isVi ? "← Về Danh sách kho của tôi" : "← Back to My Units" };
 
   const avatarSubtitle = isAdmin
     ? isVi
       ? "Hiển thị trên thanh điều hướng và nhật ký kiểm toán hệ thống (Audit Logs)."
       : "Displayed on navigation header and system audit logs."
+    : isOperations
+    ? isVi ? "Hiển thị trên thanh điều hướng và báo cáo vận hành kinh doanh." : "Displayed on navigation and business operations reports."
     : isManager
     ? isVi
       ? "Hiển thị trên thanh điều hướng, duyệt đơn đặt chỗ và báo cáo quản lý cơ sở."
@@ -449,7 +456,7 @@ export default function Profile() {
                     {isVi ? "Cơ sở trực thuộc / phụ trách" : "Assigned Facility"}
                   </span>
                   <span className="font-bold text-slate-900 mt-0.5 block truncate">
-                    {profile?.assignedFacilityName || "Kho Thủ Đức - G1 Storage Hồ Chí Minh"}
+                    {profile?.assignedFacilityName?.trim() || (isVi ? "Chưa được phân công" : "Not assigned")}
                   </span>
                 </div>
 

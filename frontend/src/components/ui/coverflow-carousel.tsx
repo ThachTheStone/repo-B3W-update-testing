@@ -4,12 +4,13 @@ import * as React from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { useLanguage } from "../../context/LanguageContext";
 
 const useIsoLayoutEffect =
   typeof window !== "undefined" ? React.useLayoutEffect : React.useEffect;
 
 export interface CoverflowSlide {
-  src: string;
+  src?: string;
   alt: string;
   title?: string;
   subtitle?: string;
@@ -75,6 +76,8 @@ export function CoverflowCarousel({
   onSelectSlide,
   onActiveSlideChange,
 }: CoverflowCarouselProps) {
+  const { lang } = useLanguage();
+  const missingImageText = lang === "vi" ? "Chưa có ảnh" : "Image unavailable";
   const count = slides.length;
   const frameRef = React.useRef<HTMLDivElement>(null);
   const cardRefs = React.useRef<(HTMLDivElement | null)[]>([]);
@@ -360,16 +363,16 @@ export function CoverflowCarousel({
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <div className="relative h-full w-full overflow-hidden">
-                  <img
+                  {slide.src ? <img
                     src={slide.src}
                     alt={slide.alt}
                     draggable={false}
                     loading="lazy"
                     decoding="async"
                     className="h-full w-full select-none object-cover transition-transform duration-500 hover:scale-105"
-                  />
+                  /> : <div className="g5-photo-pending" role="img" aria-label={`${slide.alt}: ${missingImageText}`}>{missingImageText}</div>}
                   <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
-                  
+
                   {slide.badge && (
                     <div className="absolute top-3.5 left-3.5 z-10">
                       {typeof slide.badge === "string" ? (
@@ -393,6 +396,7 @@ export function CoverflowCarousel({
                       <h3 className="text-[18px] font-black leading-tight drop-shadow-md">
                         {slide.title}
                       </h3>
+                      {slide.subtitle && <p className="g5-slide-location">{slide.subtitle}</p>}
                       {slide.meta && slide.meta.length > 0 && (
                         <div className="mt-2.5 flex flex-wrap gap-2 text-[11px] font-semibold text-white/90">
                           {slide.meta.slice(0, 2).map((m, i) => (

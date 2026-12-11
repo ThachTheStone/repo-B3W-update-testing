@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { Landmark, CheckCircle2, AlertTriangle } from "lucide-react";
 import rentalService from "../api/customerRentalService";
 import { useLanguage } from "../context/LanguageContext";
@@ -45,14 +45,8 @@ function RefundBankForm({ refund, onDone }) {
         bankAccountNumber: accountNumber.trim(),
         bankAccountHolder: accountHolder.trim().toUpperCase(),
       };
+      // Issue #60 (3): bank details live on the server only; nothing is kept in the browser.
       await rentalService.submitRefundBankInfo(refund.refundId, bankData);
-      if (refund.agreementId) {
-        localStorage.setItem(
-          `refund_bank_info_${refund.agreementId}`,
-          JSON.stringify({ ...bankData, accountNumber: bankData.bankAccountNumber, accountHolder: bankData.bankAccountHolder, submittedAt: new Date().toISOString() })
-        );
-        window.dispatchEvent(new Event("storage"));
-      }
       onDone(refund.refundId);
     } catch (err) {
       setError(err?.message || t("refunds.send_failed", "Không thể gửi thông tin ngân hàng."));
@@ -72,7 +66,7 @@ function RefundBankForm({ refund, onDone }) {
           {refund.facilityName && <p className="text-slate-500">{refund.facilityName}</p>}
         </div>
         <span className="font-bold text-amber-700">
-          {t("refunds.refund_amount_needed", "Cần hoàn cọc")}: {formatCurrency ? formatCurrency(refund.amount) : `${refund.amount} ₫`}
+          {t("refunds.refund_amount_needed", "Cần hoàn tiền")}: {formatCurrency ? formatCurrency(refund.amount) : `${refund.amount} ₫`}
         </span>
       </div>
 
@@ -122,27 +116,15 @@ function RefundBankForm({ refund, onDone }) {
  * Hiển thị các khoản hoàn cọc đang chờ khách nhập STK.
  * Không phụ thuộc vào danh sách kho đang thuê, nên vẫn hiện khi hợp đồng đã hết hạn / kết thúc.
  */
-export default function PendingRefundBankInfo() {
+export default function PendingRefundBankInfo({ refunds, onSubmitted }) {
   const { t } = useLanguage();
-  const [refunds, setRefunds] = useState([]);
   const [doneIds, setDoneIds] = useState([]);
-
-  const load = useCallback(async () => {
-    try {
-      setRefunds(await rentalService.getPendingBankInfoRefunds());
-    } catch {
-      setRefunds([]);
-    }
-  }, []);
-
-  useEffect(() => {
-    load();
-  }, [load]);
 
   if (!refunds.length && !doneIds.length) return null;
 
   return (
     <section className="mb-5 rounded-2xl border border-amber-300 bg-amber-50/70 p-4">
+      {refunds.some(r => !doneIds.includes(r.refundId)) && <>
       <div className="mb-3 flex items-center gap-2 text-amber-900">
         <Landmark size={18} />
         <h2 className="text-sm font-bold">{t("refunds.pending_bank_title", "Hoàn cọc đang chờ bạn nhập số tài khoản")}</h2>
@@ -151,6 +133,7 @@ export default function PendingRefundBankInfo() {
         {t("refunds.pending_bank_desc", "Các hợp đồng dưới đây đã kết thúc/nghiệm thu. Vui lòng cung cấp số tài khoản để quản lý chuyển khoản hoàn cọc.")}
       </p>
 
+      </>}
       {doneIds.length > 0 && (
         <p className="mb-3 flex items-center gap-1.5 rounded-lg bg-emerald-50 border border-emerald-200 p-2 text-xs text-emerald-800">
           <CheckCircle2 size={14} /> {t("refunds.bank_recorded_notice", "Đã ghi nhận thông tin ngân hàng. Quản lý sẽ chuyển khoản hoàn cọc cho bạn.")}
@@ -164,7 +147,7 @@ export default function PendingRefundBankInfo() {
             <RefundBankForm
               key={r.refundId}
               refund={r}
-              onDone={(id) => setDoneIds((prev) => [...prev, id])}
+              onDone={(id) => { setDoneIds((prev) => [...prev, id]); onSubmitted(); }}
             />
           ))}
       </div>

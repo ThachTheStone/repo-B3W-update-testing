@@ -5,4 +5,4 @@
 @SOUL.md
 @WORKFLOW.md
 
-Lỗi phát hiện được ghi vào `docs/ERROR_STATUS.md` (xem SOUL.md mục 3).
+Lỗi phát hiện được mở thành GitHub Issue trên repo A (xem SOUL.md mục 3, WORKFLOW.md mục 4.4). `docs/ERROR_STATUS.md` chỉ còn là lưu trữ.

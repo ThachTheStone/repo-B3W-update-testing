@@ -813,6 +813,7 @@ public class AuthService : IAuthService
                 .ToListAsync(cancellationToken)
             : canonicalRoles.Any(r =>
                 r.Equals("Manager", StringComparison.OrdinalIgnoreCase) ||
+                r.Equals("BusinessOperationsManager", StringComparison.OrdinalIgnoreCase) ||
                 r.Equals("Admin", StringComparison.OrdinalIgnoreCase))
                 ? await _dbContext.Facilities
                     .AsNoTracking()

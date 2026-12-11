@@ -48,6 +48,10 @@ public class CustomerReservationService : ICustomerReservationService
         CreateReservationRequest request,
         CancellationToken cancellationToken = default)
     {
+        // Validate before any hold, invoice or cleanup side effects.
+        var goodsCategories = BookingGoodsRules.Validate(request.GoodsCategories, request.GoodsDescription);
+        var goodsDescription = string.IsNullOrWhiteSpace(request.GoodsDescription) ? null : request.GoodsDescription.Trim();
+
         // Clean up expired holds through the single hold-expiry handler before checking availability.
         await _holdExpiryService.ReleaseExpiredHoldsAsync(respectGracePeriod: false, cancellationToken);
 
@@ -80,8 +84,10 @@ public class CustomerReservationService : ICustomerReservationService
 
         var unitType = await _dbContext.UnitTypes
             .AsNoTracking()
-            .FirstOrDefaultAsync(u => u.Id == request.UnitTypeId && u.IsActive, cancellationToken)
+            .FirstOrDefaultAsync(u => u.Id == request.UnitTypeId && u.IsActive && u.IsBookable, cancellationToken)
             ?? throw AppException.FromError(ReservationErrors.UnitTypeNotFound);
+
+        BookingGoodsRules.ValidateStorageMode(goodsCategories, unitType.StorageMode);
 
         var facilityRate = await _dbContext.FacilityRates
             .AsNoTracking()
@@ -92,13 +98,19 @@ public class CustomerReservationService : ICustomerReservationService
             .FirstOrDefaultAsync(cancellationToken)
             ?? throw AppException.FromError(ReservationErrors.NoPublishedRate);
 
+        // New catalogue products are allocated by the server, never selected by a customer.
+        if (unitType.StorageMode != null) request.StorageUnitId = null;
         var nowOffset = DateTimeOffset.UtcNow;
         var tz = TimeZoneHelper.ResolveTimeZone(facility.Timezone);
         var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(nowOffset, tz).DateTime);
         var holdUntil = nowOffset.AddMinutes(Math.Clamp(_reservationSettings.HoldDurationMinutes, 1, 15));
 
+        // Auto-select uses READPAST to skip units locked by concurrent transactions; SQL Server forbids READPAST under SERIALIZABLE.
+        var isolationLevel = request.StorageUnitId.HasValue
+            ? IsolationLevel.Serializable
+            : IsolationLevel.ReadCommitted;
         IDbContextTransaction? transaction = _dbContext.Database.IsSqlServer()
-            ? await _dbContext.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken)
+            ? await _dbContext.Database.BeginTransactionAsync(isolationLevel, cancellationToken)
             : null;
 
         StorageUnit? selectedUnit = null;
@@ -118,6 +130,9 @@ public class CustomerReservationService : ICustomerReservationService
                 throwConflictOnPromotionLimit: true,
                 cancellationToken);
 
+            if (request.ExpectedFirstPaymentAmount.HasValue && request.ExpectedFirstPaymentAmount != quote.FirstPaymentAmount)
+                throw AppException.FromError(SelfStorageSystem.Domain.Common.Error.Conflict("Reservation.QuoteChanged", "Giá đã thay đổi. Vui lòng tải lại báo giá / Price changed. Please refresh your quote."));
+
             selectedUnit = await AcquireStorageUnitAsync(request, endDate, cancellationToken);
 
             var reservationCode = await GenerateReservationCodeAsync(cancellationToken);
@@ -130,6 +145,8 @@ public class CustomerReservationService : ICustomerReservationService
                 UnitTypeId = request.UnitTypeId,
                 FacilityRateId = facilityRate.Id,
                 ReservationCode = reservationCode,
+                GoodsCategories = goodsCategories,
+                GoodsDescription = goodsDescription,
                 StartDate = request.StartDate,
                 EndDate = endDate,
                 MonthlyRateSnapshot = quote.BaseMonthlyRate,
@@ -209,13 +226,20 @@ public class CustomerReservationService : ICustomerReservationService
             _dbContext.Invoices.Add(invoice);
             await _dbContext.SaveChangesAsync(cancellationToken);
 
+            var firstPeriodEndDate = request.DurationMonths <= 1
+                ? endDate
+                : request.StartDate.AddMonths(1);
+            var rentLineDescription = request.DurationMonths <= 1
+                ? $"Rental fee for {unitType.Name} ({request.StartDate:yyyy-MM-dd} - {firstPeriodEndDate:yyyy-MM-dd})"
+                : $"First-month rental fee for {unitType.Name} ({request.StartDate:yyyy-MM-dd} - {firstPeriodEndDate:yyyy-MM-dd})";
+
             var lineItems = new List<InvoiceLine>
             {
                 new()
                 {
                     InvoiceId = invoice.Id,
                     LineType = InvoiceLineTypeConstants.Rent,
-                    Description = $"Rental fee for {unitType.Name} ({request.StartDate:yyyy-MM-dd} - {endDate:yyyy-MM-dd})",
+                    Description = rentLineDescription,
                     Quantity = 1,
                     UnitPrice = quote.BaseMonthlyRate,
                     LineAmount = quote.BaseMonthlyRate,
@@ -414,20 +438,13 @@ public class CustomerReservationService : ICustomerReservationService
         var invoice = reservation.Invoices.OrderByDescending(i => i.CreatedAt).FirstOrDefault();
         var redemption = reservation.PromotionRedemptions.FirstOrDefault();
 
+        // D13/D16 (#52): no check-in QR.
         string? checkInQrToken = null;
-        if (reservation.Status == ReservationStatusConstants.Confirmed)
-        {
-            checkInQrToken = _qrTokenService?.IssueToken(
-                "checkin",
-                reservation.Id,
-                reservation.RentalAgreement?.Id,
-                reservation.CustomerId,
-                reservation.FacilityId,
-                TimeSpan.FromDays(90));
-        }
 
         return new ReservationDetailDto
         {
+            GoodsCategories = reservation.GoodsCategories,
+            GoodsDescription = reservation.GoodsDescription,
             Id = reservation.Id,
             ReservationCode = reservation.ReservationCode,
             FacilityId = reservation.FacilityId,
@@ -755,6 +772,8 @@ public class CustomerReservationService : ICustomerReservationService
         var invoice = r.Invoices.OrderByDescending(i => i.CreatedAt).FirstOrDefault();
         return new ReservationSummaryDto
         {
+            GoodsCategories = r.GoodsCategories,
+            GoodsDescription = r.GoodsDescription,
             Id = r.Id,
             ReservationCode = r.ReservationCode,
             FacilityId = r.FacilityId,

@@ -1,0 +1,1164 @@
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  ArrowRight,
+  Box,
+  CalendarDays,
+  Clock,
+  MapPin,
+  Package,
+  Phone,
+  RefreshCw,
+  Snowflake,
+  Truck,
+  User,
+} from "lucide-react";
+import { useCustomerText } from "../hooks/useCustomerText";
+import { useAuth } from "../context/AuthContext";
+import { getLiveBookingQuote } from "../domain/usecases/liveBookingQuote";
+import { getGoodsError } from "../domain/usecases/bookingGoods";
+import { apiErrorText } from "../domain/usecases/apiErrorText";
+import {
+  BOOKING_DRAFT_STORAGE_KEY,
+  PENDING_BOOKING_STORAGE_KEY,
+  PRICING_DURATION_OPTIONS,
+  buildBookingSelectionPath,
+  buildPricingReturnPath,
+  getActivePendingReservation,
+  monthsToBookingDuration,
+  parseBookingSelectionFromParams,
+  parseIsoDateToLocal,
+  partitionGoodsForStorageMode,
+  readScopedStorage,
+  writeScopedStorage,
+} from "../domain/usecases/pricingBookingFlow";
+import BookingGoods from "../components/BookingGoods";
+import BookingQuote from "../components/BookingQuote";
+import BookingStepper from "../components/BookingStepper";
+import BookingBackdrop from "../components/BookingBackdrop";
+import ZaloLogo from "../components/ZaloLogo";
+import Header from "../components/Header";
+import { Calendar } from "../components/ui/Calendar";
+import { SUPPORT_CONTACT } from "../data/helpTopics";
+import { TYPE_INFO, isFrozen, num, useStorageCatalog } from "../data/storageCatalog";
+import catalogApi from "../services/api/catalogApi";
+import reservationApi from "../services/api/reservationApi";
+import paymentApi from "../services/api/paymentApi";
+import {
+  SEPAY_ORDER_STORAGE_KEY,
+  buildBookingQrOrder,
+  toLocalIsoDate,
+  todayInTimeZone,
+} from "../constants/sepayConfig";
+import "../styles/booking.css";
+
+function Panel({ title, icon: Icon, children, className = "" }) {
+  return (
+    <section className={`booking-panel ${className}`.trim()}>
+      {title && (
+        <h2>
+          {Icon && <Icon size={21} aria-hidden="true" />}
+          {title}
+        </h2>
+      )}
+      {children}
+    </section>
+  );
+}
+
+export default function CustomerStorageBooking() {
+  const { tx, lang, money: localizedMoney } = useCustomerText();
+  const isEn = lang === "en";
+  const { user } = useAuth();
+  const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
+  const headingRef = useRef(null);
+  const formRef = useRef(null);
+  const fieldIdPrefix = useId();
+
+  const selection = useMemo(() => parseBookingSelectionFromParams(params), [params]);
+
+  // Fallback redirect URL if booking link is legacy (?step=service/space) or missing facilityId/unitTypeId.
+  const fallbackPricingPath = useMemo(() => {
+    const rawFac = params.get("facilityId");
+    const rawDate = params.get("startDate") || "";
+    const rawMonths = params.get("months") || "";
+    return buildPricingReturnPath({
+      facilityId: rawFac || "all",
+      startDate: rawDate,
+      durationMonths: rawMonths,
+    });
+  }, [params]);
+
+  const { facilities, types, offers, loading: catalogLoading, error: catalogError, retry: retryCatalog } = useStorageCatalog();
+
+  const facility = useMemo(
+    () => (selection ? facilities.find((f) => Number(f.id) === selection.facilityId) || null : null),
+    [facilities, selection]
+  );
+
+  const selectedCatalogType = useMemo(
+    () => (selection ? types.find((t) => Number(t.id) === selection.unitTypeId) || null : null),
+    [types, selection]
+  );
+
+  const selectedOffer = useMemo(() => {
+    if (!facility || !selectedCatalogType) return null;
+    return offers.find((o) => Number(o.facility.id) === Number(facility.id) && Number(o.type.id) === Number(selectedCatalogType.id)) || null;
+  }, [offers, facility, selectedCatalogType]);
+
+  const storageMode = selectedCatalogType ? (isFrozen(selectedCatalogType) ? "frozen" : "standard") : "standard";
+  const today = useMemo(
+    () => todayInTimeZone(facility?.timezone || facility?.timeZone),
+    [facility?.timezone, facility?.timeZone]
+  );
+
+  // Restore user-scoped non-PII draft on initial mount (strictly isolated by user.id).
+  const initialDraft = useMemo(() => {
+    const saved = readScopedStorage(BOOKING_DRAFT_STORAGE_KEY, user?.id);
+    const urlDate = selection?.startDate ? parseIsoDateToLocal(selection.startDate) : undefined;
+    const savedDate = saved?.startDate ? parseIsoDateToLocal(saved.startDate) : undefined;
+    const urlMonths = selection?.durationMonths ? Number(selection.durationMonths) : null;
+    const savedMonths = saved?.durationMonths ? Number(saved.durationMonths) : null;
+    const durationMonths = urlMonths || savedMonths || 1;
+    return {
+      deliveryMethod: saved?.deliveryMethod === "pickup" ? "pickup" : "dropoff",
+      pickupAddress: saved?.pickupAddress || "",
+      pickupNote: saved?.pickupNote || "",
+      durationMonths,
+      date: urlDate || savedDate || undefined,
+      goodsCategories: Array.isArray(saved?.goodsCategories) ? saved.goodsCategories : [],
+      goodsDescription: typeof saved?.goodsDescription === "string" ? saved.goodsDescription : "",
+      promoCode: typeof saved?.promoCode === "string" ? saved.promoCode : "",
+      paymentTiming: "now",
+      paymentMethod: "qr",
+    };
+  }, [user?.id, selection?.startDate, selection?.durationMonths]);
+
+  const [draft, setDraft] = useState(initialDraft);
+  const [dependencyNotice, setDependencyNotice] = useState("");
+  const [promo, setPromo] = useState(null);
+
+  // Live availability check on Details step (by date + duration)
+  const [dateAvailability, setDateAvailability] = useState({ status: "idle", count: null, error: "" });
+  const dateAvailSeqRef = useRef(0);
+
+  // Live quote on Review & payment step
+  const [livePricing, setLivePricing] = useState(null);
+  const [pricingLoading, setPricingLoading] = useState(false);
+  const [pricingError, setPricingError] = useState("");
+  const [pricingRetry, setPricingRetry] = useState(0);
+  const quoteSeqRef = useRef(0);
+
+  // Price-change alert state (when backend returns 409 Reservation.QuoteChanged)
+  const [priceChangedNotice, setPriceChangedNotice] = useState(null); // { previousAmount, currentAmount }
+
+  // Submission & pending-hold duplicate guards
+  const [submitting, setSubmitting] = useState(false);
+  const [cancellingPending, setCancellingPending] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+  const submittingRef = useRef(false);
+  const reservationRef = useRef(null);
+  const [pendingVersion, setPendingVersion] = useState(0);
+
+  const patch = (values) => {
+    setSubmitError("");
+    setPriceChangedNotice(null);
+    setDraft((old) => {
+      const next = { ...old, ...values };
+      if (user?.id) {
+        writeScopedStorage(BOOKING_DRAFT_STORAGE_KEY, user.id, {
+          deliveryMethod: next.deliveryMethod,
+          pickupAddress: next.pickupAddress,
+          pickupNote: next.pickupNote,
+          durationMonths: next.durationMonths,
+          startDate: toLocalIsoDate(next.date),
+          goodsCategories: next.goodsCategories,
+          goodsDescription: next.goodsDescription,
+          promoCode: next.promoCode,
+        });
+      }
+      return next;
+    });
+  };
+
+  // Re-validate dependent draft fields whenever the selected facility or unit type changes (e.g. after "Đổi lựa chọn").
+  useEffect(() => {
+    if (!selectedCatalogType || !facility) return;
+    const notices = [];
+    const { kept, incompatible } = partitionGoodsForStorageMode(draft.goodsCategories, storageMode);
+    const hasPastDate = Boolean(draft.date && draft.date < today);
+
+    if (incompatible.length === 0 && !hasPastDate) return;
+
+    const next = { ...draft };
+    if (incompatible.length > 0) {
+      next.goodsCategories = kept;
+      if (!kept.includes("other")) next.goodsDescription = "";
+      notices.push(
+        isEn
+          ? "Some frozen-only goods categories were removed because you switched to standard storage. Please review your declared goods."
+          : "Một số loại hàng chỉ phù hợp kho đông lạnh đã được bỏ chọn khi bạn đổi sang kho thường. Vui lòng kiểm tra lại phần khai báo đồ."
+      );
+    }
+
+    if (hasPastDate) {
+      next.date = undefined;
+      notices.push(
+        isEn
+          ? "Your previously selected start date is now in the past for this facility. Please choose a new date."
+          : "Ngày bắt đầu thuê trước đó đã qua so với múi giờ của cơ sở này. Vui lòng chọn lại ngày mới."
+      );
+    }
+
+    if (user?.id) {
+      writeScopedStorage(BOOKING_DRAFT_STORAGE_KEY, user.id, {
+        deliveryMethod: next.deliveryMethod,
+        pickupAddress: next.pickupAddress,
+        pickupNote: next.pickupNote,
+        durationMonths: next.durationMonths,
+        startDate: toLocalIsoDate(next.date),
+        goodsCategories: next.goodsCategories,
+        goodsDescription: next.goodsDescription,
+        promoCode: next.promoCode,
+      });
+    }
+
+    setDraft(next);
+    setDependencyNotice(notices.join(" "));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedCatalogType, facility, storageMode, today, isEn, user?.id]);
+
+  // Sync non-PII date & duration back into URL query params so Refresh / Back always restore the exact rental period.
+  const startDateIso = toLocalIsoDate(draft.date);
+  useEffect(() => {
+    if (!selection) return;
+    const curStart = params.get("startDate") || "";
+    const curMonths = params.get("months") || "";
+    const nextStart = startDateIso || "";
+    const nextMonths = String(draft.durationMonths || 1);
+    if (curStart === nextStart && curMonths === nextMonths) return;
+
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (nextStart) next.set("startDate", nextStart);
+        else next.delete("startDate");
+        next.set("months", nextMonths);
+        return next;
+      },
+      { replace: true }
+    );
+  }, [selection, startDateIso, draft.durationMonths, params, setParams]);
+
+  const isQuoteStep = selection?.step === "quote";
+
+  // Check date/duration availability while on Details step
+  useEffect(() => {
+    if (!selection || !facility || !selectedCatalogType || !startDateIso || draft.deliveryMethod !== "dropoff") {
+      setDateAvailability({ status: "idle", count: null, error: "" });
+      return undefined;
+    }
+    if (draft.date && draft.date < today) {
+      setDateAvailability({ status: "idle", count: null, error: "" });
+      return undefined;
+    }
+
+    const seq = ++dateAvailSeqRef.current;
+    let active = true;
+    setDateAvailability({ status: "loading", count: null, error: "" });
+
+    catalogApi
+      .getAvailableUnits(facility.id, {
+        unitTypeId: selectedCatalogType.id,
+        startDate: startDateIso,
+        durationMonths: draft.durationMonths,
+      })
+      .then((units) => {
+        if (!active || seq !== dateAvailSeqRef.current) return;
+        const count = Array.isArray(units) ? units.length : 0;
+        setDateAvailability({ status: count > 0 ? "available" : "full", count, error: "" });
+      })
+      .catch((err) => {
+        if (!active || seq !== dateAvailSeqRef.current) return;
+        setDateAvailability({
+          status: "error",
+          count: null,
+          error: apiErrorText(err, lang, err?.message || (isEn ? "Could not check unit availability." : "Không kiểm tra được chỗ trống cho ngày đã chọn.")),
+        });
+      });
+
+    return () => { active = false; };
+  }, [selection, facility, selectedCatalogType, startDateIso, draft.date, draft.durationMonths, draft.deliveryMethod, today, lang, isEn]);
+
+  const goodsError = getGoodsError(draft.goodsCategories, draft.goodsDescription, lang, storageMode);
+  const hasValidDate = Boolean(draft.date && draft.date >= today);
+  const datePeriodFull = dateAvailability.status === "full";
+  const validDetails =
+    draft.deliveryMethod === "dropoff" &&
+    Boolean(facility && selectedCatalogType && selectedOffer) &&
+    !goodsError &&
+    hasValidDate &&
+    draft.durationMonths >= 1 &&
+    draft.durationMonths <= 12 &&
+    !datePeriodFull &&
+    dateAvailability.status !== "loading";
+
+  // Guard: if user opens ?step=quote directly without valid details (after catalog loads), send back to step=details
+  useEffect(() => {
+    if (catalogLoading || catalogError || !selection || !facility || !selectedCatalogType) return;
+    if (isQuoteStep && (draft.deliveryMethod !== "dropoff" || goodsError || !hasValidDate)) {
+      setParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          next.set("step", "details");
+          return next;
+        },
+        { replace: true }
+      );
+    }
+  }, [catalogLoading, catalogError, selection, facility, selectedCatalogType, isQuoteStep, draft.deliveryMethod, goodsError, hasValidDate, setParams]);
+
+  // Focus heading on step transitions
+  useEffect(() => {
+    headingRef.current?.focus({ preventScroll: true });
+    window.scrollTo({ top: 0 });
+  }, [isQuoteStep]);
+
+  const pricingKey = JSON.stringify([
+    facility?.id,
+    selectedCatalogType?.id,
+    startDateIso,
+    draft.durationMonths,
+    promo?.code || "",
+    pricingRetry,
+  ]);
+
+  const bookingKey = JSON.stringify([
+    facility?.id,
+    selectedCatalogType?.id,
+    startDateIso,
+    draft.durationMonths,
+    promo?.code || "",
+    draft.goodsCategories,
+    draft.goodsDescription.trim(),
+  ]);
+
+  const activePendingHold = useMemo(
+    () => getActivePendingReservation(user?.id, bookingKey),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [user?.id, bookingKey, pendingVersion]
+  );
+
+  // Live availability re-check + authoritative backend quote on Step 2 (Kiểm tra & thanh toán)
+  useEffect(() => {
+    if (!isQuoteStep || !facility || !selectedCatalogType || !startDateIso || draft.deliveryMethod !== "dropoff") {
+      setLivePricing(null);
+      setPricingLoading(false);
+      setPricingError("");
+      return undefined;
+    }
+
+    const seq = ++quoteSeqRef.current;
+    let active = true;
+    setLivePricing(null);
+    setPricingLoading(true);
+    setPricingError("");
+
+    catalogApi
+      .getAvailableUnits(facility.id, {
+        unitTypeId: selectedCatalogType.id,
+        startDate: startDateIso,
+        durationMonths: draft.durationMonths,
+      })
+      .then((units) => {
+        if (!Array.isArray(units) || units.length === 0) {
+          throw new Error(
+            isEn
+              ? "No units are available for the selected rental dates. Please adjust your dates or choose another unit."
+              : "Không còn ô kho trống cho khoảng thời gian bạn chọn. Vui lòng đổi ngày thuê hoặc chọn kho khác."
+          );
+        }
+        return catalogApi.getPricingQuote({
+          facilityId: Number(facility.id),
+          unitTypeId: Number(selectedCatalogType.id),
+          startDate: startDateIso,
+          durationMonths: Number(draft.durationMonths),
+          promotionCode: promo?.code || undefined,
+        });
+      })
+      .then((data) => {
+        if (!active || seq !== quoteSeqRef.current) return;
+        setLivePricing({ key: pricingKey, data });
+        setPriceChangedNotice((prev) =>
+          prev && prev.previousAmount != null
+            ? { previousAmount: prev.previousAmount, currentAmount: data.firstPaymentAmount }
+            : prev
+        );
+      })
+      .catch((err) => {
+        if (!active || seq !== quoteSeqRef.current) return;
+        setPricingError(
+          apiErrorText(
+            err,
+            lang,
+            err?.message || (isEn ? "Unable to load quote." : "Không tải được báo giá.")
+          )
+        );
+      })
+      .finally(() => {
+        if (active && seq === quoteSeqRef.current) {
+          setPricingLoading(false);
+        }
+      });
+
+    return () => { active = false; };
+  }, [isQuoteStep, facility, selectedCatalogType, startDateIso, draft.durationMonths, draft.deliveryMethod, promo?.code, pricingKey, lang, isEn]);
+
+  // Redirect to unified Pricing if URL is missing valid facilityId / unitTypeId (or legacy ?step=service / ?step=space)
+  if (!selection) {
+    return <Navigate to={fallbackPricingPath} replace />;
+  }
+
+  const liveQuote = isQuoteStep && !pricingError && livePricing?.key === pricingKey ? livePricing.data : null;
+  const quote = liveQuote ? getLiveBookingQuote(liveQuote) : null;
+
+  const selectedSize = selectedCatalogType
+    ? {
+        id: selectedCatalogType.code,
+        name: TYPE_INFO[selectedCatalogType.code]?.vi || selectedCatalogType.name,
+        area: Number(selectedCatalogType.areaM2),
+        volume: Number(selectedCatalogType.volumeM3),
+        dimensions: `${num(selectedCatalogType.lengthM)} × ${num(selectedCatalogType.widthM)} × ${num(selectedCatalogType.heightM)} m`,
+      }
+    : null;
+
+  const durationLabel = monthsToBookingDuration(draft.durationMonths);
+  const canConfirm = Boolean(
+    validDetails &&
+    !submitting &&
+    !pricingLoading &&
+    liveQuote &&
+    draft.deliveryMethod === "dropoff" &&
+    draft.paymentTiming === "now" &&
+    draft.paymentMethod === "qr"
+  );
+
+  const navigateStep = (targetStep) => {
+    const targetUrl = buildBookingSelectionPath({
+      facilityId: selection.facilityId,
+      unitTypeId: selection.unitTypeId,
+      startDate: startDateIso,
+      durationMonths: draft.durationMonths,
+      step: targetStep,
+    });
+    if (targetUrl) navigate(targetUrl);
+  };
+
+  const handleChangeSelection = () => {
+    if (user?.id) {
+      writeScopedStorage(BOOKING_DRAFT_STORAGE_KEY, user.id, {
+        deliveryMethod: draft.deliveryMethod,
+        pickupAddress: draft.pickupAddress,
+        pickupNote: draft.pickupNote,
+        durationMonths: draft.durationMonths,
+        startDate: startDateIso,
+        goodsCategories: draft.goodsCategories,
+        goodsDescription: draft.goodsDescription,
+        promoCode: draft.promoCode,
+      });
+    }
+    navigate(
+      buildPricingReturnPath({
+        facilityId: facility ? String(facility.id) : "all",
+        startDate: startDateIso,
+        durationMonths: String(draft.durationMonths),
+        mode: storageMode,
+      })
+    );
+  };
+
+  const handleContinueExistingHold = () => {
+    if (!activePendingHold?.order) return;
+    try {
+      sessionStorage.setItem(SEPAY_ORDER_STORAGE_KEY, JSON.stringify(activePendingHold.order));
+    } catch { /* ignore */ }
+    navigate("/customer/qr-payment", { state: { order: activePendingHold.order } });
+  };
+
+  const handleCancelExistingHold = async () => {
+    if (!activePendingHold?.reservation?.reservationId || cancellingPending) return;
+    setCancellingPending(true);
+    setSubmitError("");
+    try {
+      await reservationApi.cancelReservation(activePendingHold.reservation.reservationId, "Customer cancelled previous hold to re-book");
+      reservationRef.current = null;
+      try {
+        sessionStorage.removeItem(PENDING_BOOKING_STORAGE_KEY);
+        sessionStorage.removeItem(SEPAY_ORDER_STORAGE_KEY);
+      } catch { /* ignore */ }
+      setPendingVersion((v) => v + 1);
+      setPricingRetry((n) => n + 1);
+    } catch (err) {
+      setSubmitError(apiErrorText(err, lang, err?.message || (isEn ? "Could not cancel previous hold." : "Không hủy được giữ chỗ cũ.")));
+    } finally {
+      setCancellingPending(false);
+    }
+  };
+
+  const payByQr = async () => {
+    if (submittingRef.current || submitting || !canConfirm) return;
+    submittingRef.current = true;
+    setSubmitting(true);
+    setSubmitError("");
+
+    try {
+      // Reuse valid unexpired pending hold for the exact same bookingKey on refresh/Back/retry
+      const existingHold = getActivePendingReservation(user?.id, bookingKey);
+      if (existingHold?.order && existingHold.reservation?.reservationId) {
+        try {
+          sessionStorage.setItem(SEPAY_ORDER_STORAGE_KEY, JSON.stringify(existingHold.order));
+        } catch { /* ignore */ }
+        navigate("/customer/qr-payment", { state: { order: existingHold.order } });
+        return;
+      }
+
+      if (!reservationRef.current || reservationRef.current.key !== bookingKey) {
+        reservationRef.current = { key: bookingKey, idempotencyKey: crypto.randomUUID() };
+      }
+      const pending = reservationRef.current;
+
+      const reservation =
+        pending.reservation ||
+        (await reservationApi.createReservation({
+          facilityId: Number(facility.id),
+          unitTypeId: Number(selectedCatalogType.id),
+          startDate: startDateIso,
+          durationMonths: Number(draft.durationMonths),
+          promotionCode: promo?.code || undefined,
+          idempotencyKey: pending.idempotencyKey,
+          expectedFirstPaymentAmount: liveQuote.firstPaymentAmount,
+          goodsCategories: draft.goodsCategories,
+          goodsDescription: draft.goodsDescription.trim() || undefined,
+        }));
+
+      pending.reservation = reservation;
+
+      // Persist reservation immediately before createCheckout so a checkout retry never creates a second reservation
+      if (user?.id) {
+        writeScopedStorage(PENDING_BOOKING_STORAGE_KEY, user.id, {
+          bookingKey,
+          idempotencyKey: pending.idempotencyKey,
+          reservation,
+          order: null,
+        });
+        setPendingVersion((v) => v + 1);
+      }
+
+      const checkout = await paymentApi.createCheckout({
+        reservationId: reservation.reservationId,
+        paymentMethod: "bank_transfer",
+      });
+
+      const order = buildBookingQrOrder({
+        draft: {
+          ...draft,
+          service: "dropoff",
+          storageMode,
+          duration: durationLabel,
+          name: user?.fullName || "",
+          email: user?.email || "",
+          phone: user?.phoneNumber || "",
+        },
+        facility,
+        selectedSize,
+        serviceName: isEn ? "Warehouse drop-off" : "Tôi mang đồ đến kho",
+        quote: liveQuote,
+        promoCode: promo?.code,
+        reservation,
+        checkout,
+        ownerUserId: user?.id,
+        selection: {
+          facilityId: Number(facility.id),
+          unitTypeId: Number(selectedCatalogType.id),
+          startDate: startDateIso,
+          durationMonths: Number(draft.durationMonths),
+        },
+      });
+
+      if (user?.id) {
+        writeScopedStorage(PENDING_BOOKING_STORAGE_KEY, user.id, {
+          bookingKey,
+          idempotencyKey: pending.idempotencyKey,
+          reservation,
+          order,
+        });
+        setPendingVersion((v) => v + 1);
+      }
+
+      sessionStorage.setItem(SEPAY_ORDER_STORAGE_KEY, JSON.stringify(order));
+      navigate("/customer/qr-payment", { state: { order } });
+    } catch (err) {
+      const errorCode = err?.raw?.errorCode || err?.errorCode;
+      if (err?.status === 409 && (errorCode === "Reservation.QuoteChanged" || /price changed|giá đã thay đổi/i.test(err?.message || ""))) {
+        // Price changed on backend: invalidate stale hold/key, reload authoritative quote, require user confirmation.
+        reservationRef.current = null;
+        try { sessionStorage.removeItem(PENDING_BOOKING_STORAGE_KEY); } catch { /* ignore */ }
+        setPendingVersion((v) => v + 1);
+        setPriceChangedNotice({ previousAmount: liveQuote.firstPaymentAmount, currentAmount: null });
+        setPricingRetry((n) => n + 1);
+      } else {
+        setSubmitError(
+          apiErrorText(
+            err,
+            lang,
+            err?.message || (isEn ? "Could not create reservation. Please try again." : "Không tạo được đơn đặt chỗ. Vui lòng thử lại.")
+          )
+        );
+      }
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
+    }
+  };
+
+  const handleSubmit = (event) => {
+    event.preventDefault();
+    if (!isQuoteStep) {
+      if (!validDetails) {
+        formRef.current?.reportValidity();
+        const invalidTarget =
+          formRef.current?.querySelector(":invalid, [aria-invalid='true']") ||
+          (goodsError ? formRef.current?.querySelector(".goods-trigger") : null) ||
+          (!draft.date ? formRef.current?.querySelector(".booking-calendar button:not(:disabled)") : null);
+        if (invalidTarget) {
+          invalidTarget.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          invalidTarget.focus?.({ preventScroll: true });
+        }
+        return;
+      }
+      navigateStep("quote");
+      return;
+    }
+    if (canConfirm) {
+      payByQr();
+    }
+  };
+
+  const invalidSelection = !catalogLoading && !catalogError && (!facility || !selectedCatalogType || !selectedOffer);
+
+  return (
+    <div className="booking-page">
+      <BookingBackdrop variant="booking" />
+      <Header active="rent" />
+      <BookingStepper
+        currentStep={isQuoteStep ? 2 : 1}
+        lang={lang}
+        canNavigateStep={(step) => step === 1 && isQuoteStep && !submitting}
+        onStepSelect={(step) => {
+          if (step === 1 && isQuoteStep && !submitting) {
+            navigateStep("details");
+          }
+        }}
+      />
+      <main className="booking-main">
+
+        {catalogLoading ? (
+          <Panel>
+            <p role="status">{isEn ? "Loading selected storage…" : "Đang tải thông tin kho đã chọn…"}</p>
+          </Panel>
+        ) : catalogError ? (
+          <Panel>
+            <div role="alert" className="quote-error">
+              <p>{tx(catalogError)}</p>
+            </div>
+            <button type="button" className="booking-secondary-btn" onClick={retryCatalog}>
+              {tx("Thử lại")}
+            </button>
+          </Panel>
+        ) : invalidSelection ? (
+          <Panel title={isEn ? "Selected storage is unavailable" : "Lựa chọn kho không khả dụng"}>
+            <p className="booking-hint">
+              {isEn
+                ? "The selected facility or storage type could not be found. Please choose an available unit from Pricing."
+                : "Không tìm thấy cơ sở hoặc loại kho tương ứng với đường dẫn này. Vui lòng chọn lại từ Bảng giá."}
+            </p>
+            <div className="booking-invalid-actions">
+              <Link to="/storage" className="booking-primary-link">
+                {isEn ? "Choose storage at Pricing" : "Chọn kho tại Bảng giá"}
+                <ArrowRight size={16} aria-hidden="true" />
+              </Link>
+            </div>
+          </Panel>
+        ) : (
+          <div key={isQuoteStep ? "quote" : "details"} className="booking-step-stage">
+            <h1 ref={headingRef} tabIndex={-1}>
+              {isQuoteStep
+                ? (isEn ? "Review & payment" : "Kiểm tra & thanh toán")
+                : (isEn ? "Booking details" : "Thông tin đặt kho")}
+            </h1>
+
+            <form ref={formRef} id="booking-form" onSubmit={handleSubmit} noValidate>
+              {!isQuoteStep && (
+                <>
+                  <section className="booking-selected-summary" aria-label={isEn ? "Selected storage" : "Kho đã chọn"}>
+                    <div className="booking-selected-meta">
+                      <div className="booking-selected-badges">
+                        <span className={`booking-mode-pill ${storageMode === "frozen" ? "is-frozen" : "is-standard"}`}>
+                          {storageMode === "frozen" ? <Snowflake size={14} aria-hidden="true" /> : <Package size={14} aria-hidden="true" />}
+                          {storageMode === "frozen" ? tx("Kho đông lạnh") : tx("Kho thường")}
+                        </span>
+                        <span className="booking-size-pill">
+                          {selectedSize?.name} · {num(selectedCatalogType.areaM2)} m²
+                        </span>
+                      </div>
+                      <h2 className="booking-selected-facility">
+                        <MapPin size={17} aria-hidden="true" />
+                        {facility.name}
+                      </h2>
+                      <p className="booking-selected-address">
+                        {[facility.address, facility.city].filter(Boolean).join(", ")}
+                        {facility.openingTime ? ` · ${facility.openingTime.slice(0, 5)} - ${(facility.closingTime || "").slice(0, 5)}` : ""}
+                      </p>
+                      <p className="booking-selected-dims">
+                        <Box size={15} aria-hidden="true" />
+                        {selectedSize?.dimensions} · {num(selectedCatalogType.volumeM3)} m³
+                      </p>
+                    </div>
+                    <button type="button" className="booking-change-selection" onClick={handleChangeSelection}>
+                      {isEn ? "Change selection" : "Đổi lựa chọn"}
+                    </button>
+                  </section>
+
+                  {dependencyNotice && (
+                    <div role="status" className="booking-dependency-notice">
+                      <AlertTriangle size={18} aria-hidden="true" />
+                      <span>{dependencyNotice}</span>
+                    </div>
+                  )}
+
+                  <div className="booking-details">
+                    <div className="booking-col-left">
+                      <Panel title={isEn ? "Contact information" : "Thông tin liên hệ"} icon={User}>
+                        <div className="booking-contact-fields">
+                          <div className="booking-field">
+                            <label htmlFor={`${fieldIdPrefix}-name`}>{isEn ? "Full name" : "Họ và tên"}</label>
+                            <input id={`${fieldIdPrefix}-name`} type="text" readOnly value={user?.fullName || ""} />
+                          </div>
+                          <div className="booking-two">
+                            <div className="booking-field">
+                              <label htmlFor={`${fieldIdPrefix}-email`}>Email</label>
+                              <input id={`${fieldIdPrefix}-email`} type="email" readOnly value={user?.email || ""} />
+                            </div>
+                            <div className="booking-field">
+                              <label htmlFor={`${fieldIdPrefix}-phone`}>{isEn ? "Phone number" : "Số điện thoại"}</label>
+                              <input
+                                id={`${fieldIdPrefix}-phone`}
+                                type="tel"
+                                readOnly
+                                value={user?.phoneNumber || (isEn ? "Not updated" : "Chưa cập nhật")}
+                              />
+                            </div>
+                          </div>
+                        </div>
+                        <p className="booking-hint booking-profile-note">
+                          {isEn
+                            ? "Bookings are linked directly to your signed-in customer account profile. Per-order contact overrides are not stored separately."
+                            : "Đơn đặt kho gắn trực tiếp với hồ sơ tài khoản khách hàng đang đăng nhập (chưa lưu thông tin liên hệ riêng theo từng đơn)."}{" "}
+                          <Link to="/account/profile" className="booking-inline-link">
+                            {isEn ? "Update account profile" : "Cập nhật hồ sơ"}
+                          </Link>
+                        </p>
+                      </Panel>
+
+                      <Panel title={isEn ? "Delivery method" : "Cách gửi đồ"} icon={Truck}>
+                        <fieldset className="booking-delivery-group">
+                          <legend className="sr-only">{isEn ? "Choose delivery method" : "Chọn cách gửi đồ"}</legend>
+                          <label className={`booking-delivery-option${draft.deliveryMethod === "dropoff" ? " is-selected" : ""}`}>
+                            <input
+                              type="radio"
+                              name="deliveryMethod"
+                              value="dropoff"
+                              checked={draft.deliveryMethod === "dropoff"}
+                              onChange={() => patch({ deliveryMethod: "dropoff" })}
+                            />
+                            <span>
+                              <strong>{isEn ? "I will drop off items at the facility" : "Tôi mang đồ đến kho"}</strong>
+                              <small>
+                                {isEn
+                                  ? "Bring your items during opening hours, complete handover and access your unit with your personal PIN."
+                                  : "Tự mang đồ đến cơ sở trong giờ mở cửa, nhận bàn giao và ra vào kho bằng mã PIN cá nhân."}
+                              </small>
+                            </span>
+                          </label>
+
+                          <label className={`booking-delivery-option${draft.deliveryMethod === "pickup" ? " is-selected" : ""}`}>
+                            <input
+                              type="radio"
+                              name="deliveryMethod"
+                              value="pickup"
+                              checked={draft.deliveryMethod === "pickup"}
+                              onChange={() => patch({ deliveryMethod: "pickup" })}
+                            />
+                            <span>
+                              <strong>{isEn ? "GoBox home pickup" : "GoBox đến lấy tận nhà"}</strong>
+                              <small>
+                                {isEn
+                                  ? "Requires pickup scheduling and transport fee confirmation before booking."
+                                  : "Cần xác nhận khu vực phục vụ, lịch lấy hàng và phí vận chuyển trước khi đặt."}
+                              </small>
+                            </span>
+                          </label>
+                        </fieldset>
+
+                        {draft.deliveryMethod === "pickup" && (
+                          <div className="booking-pickup-panel">
+                            <div className="booking-field">
+                              <label htmlFor={`${fieldIdPrefix}-pickup-address`}>
+                                {isEn ? "Pickup address" : "Địa chỉ lấy hàng"}
+                              </label>
+                              <textarea
+                                id={`${fieldIdPrefix}-pickup-address`}
+                                rows={2}
+                                maxLength={400}
+                                placeholder={isEn ? "House number, street, ward, district, city" : "Số nhà, tên đường, phường/xã, quận/huyện, thành phố"}
+                                value={draft.pickupAddress}
+                                onChange={(e) => patch({ pickupAddress: e.target.value })}
+                              />
+                            </div>
+
+                            <div className="booking-field">
+                              <label htmlFor={`${fieldIdPrefix}-pickup-note`}>
+                                {isEn ? "Pickup notes & preferred time" : "Ghi chú lấy hàng & khung giờ dự kiến"}
+                              </label>
+                              <textarea
+                                id={`${fieldIdPrefix}-pickup-note`}
+                                rows={2}
+                                maxLength={400}
+                                placeholder={isEn ? "Floor/elevator access, bulky items, preferred pickup date/time" : "Tầng/thang máy, đồ cồng kềnh, ngày giờ muốn lấy hàng"}
+                                value={draft.pickupNote}
+                                onChange={(e) => patch({ pickupNote: e.target.value })}
+                              />
+                            </div>
+
+                            <div role="status" className="booking-pickup-unavailable">
+                              <AlertTriangle size={18} aria-hidden="true" />
+                              <div>
+                                <strong>
+                                  {isEn
+                                    ? "Online booking for home pickup is not available yet"
+                                    : "Lấy hàng tận nhà chưa hỗ trợ thanh toán trực tuyến"}
+                                </strong>
+                                <p>
+                                  {isEn
+                                    ? "Backend transport pricing, service zone validation and pickup dispatch are not yet connected. GoBox will not charge a placeholder fee or convert this into drop-off."
+                                    : "Hệ thống chưa có bảng phí vận chuyển, kiểm tra phạm vi phục vụ và lịch điều phối lấy hàng. GoBox không mặc định phí 0 đ và không tự chuyển sang giao tại kho."}
+                                </p>
+                                <div className="booking-pickup-actions">
+                                  <button
+                                    type="button"
+                                    className="booking-primary-btn"
+                                    onClick={() =>
+                                      navigate("/contact", {
+                                        state: {
+                                          topic: "pickup_consultation",
+                                          facilityId: facility.id,
+                                          facilityName: facility.name,
+                                          unitTypeName: selectedSize?.name,
+                                          pickupAddress: draft.pickupAddress,
+                                          pickupNote: draft.pickupNote,
+                                          startDate: startDateIso,
+                                          durationMonths: draft.durationMonths,
+                                        },
+                                      })
+                                    }
+                                  >
+                                    {isEn ? "Request pickup consultation" : "Yêu cầu tư vấn lấy hàng"}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="booking-secondary-btn"
+                                    onClick={() => patch({ deliveryMethod: "dropoff" })}
+                                  >
+                                    {isEn ? "Switch to drop-off at facility" : "Chuyển sang mang đồ đến kho"}
+                                  </button>
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                      </Panel>
+
+                      <BookingGoods
+                        categories={draft.goodsCategories}
+                        description={draft.goodsDescription}
+                        storageMode={storageMode}
+                        onChange={patch}
+                      />
+                    </div>
+
+                    <div className="booking-col-right">
+                      <Panel title={isEn ? "Rental start date" : "Ngày bắt đầu thuê"} icon={CalendarDays}>
+                        <Calendar
+                          mode="single"
+                          required
+                          selected={draft.date}
+                          onSelect={(date) => patch({ date })}
+                          disabled={{ before: today }}
+                          startMonth={today}
+                          today={today}
+                        />
+
+                        <p className="booking-hint">
+                          {isEn
+                            ? "Your start date is your check-in date. Please arrive during facility opening hours."
+                            : "Ngày bắt đầu thuê là ngày nhận kho. Vui lòng đến trong giờ mở cửa của cơ sở."}
+                        </p>
+                        {facility.openingTime && facility.closingTime && (
+                          <p className="booking-hint">
+                            {tx("Giờ mở cửa")}: {facility.openingTime.slice(0, 5)} - {facility.closingTime.slice(0, 5)}
+                          </p>
+                        )}
+                        {!hasValidDate && (
+                          <p className="booking-hint">
+                            {isEn ? "Please select a start date on the calendar." : "Vui lòng chọn ngày bắt đầu thuê trên lịch."}
+                          </p>
+                        )}
+
+                        {dateAvailability.status === "loading" && (
+                          <p role="status" className="booking-hint">
+                            {isEn ? "Checking unit availability for selected dates…" : "Đang kiểm tra chỗ trống cho ngày đã chọn…"}
+                          </p>
+                        )}
+                        {dateAvailability.status === "available" && (
+                          <p role="status" className="booking-avail-ok">
+                            {isEn
+                              ? `${dateAvailability.count} unit(s) available for the selected period.`
+                              : `Còn ${dateAvailability.count} ô trống cho khoảng thời gian đã chọn.`}
+                          </p>
+                        )}
+                        {dateAvailability.status === "full" && (
+                          <div role="alert" className="booking-avail-full">
+                            <p>
+                              {isEn
+                                ? "No units are available for this start date and duration. Choose different dates or switch units."
+                                : "Hết chỗ cho ngày bắt đầu và thời hạn này. Vui lòng đổi ngày thuê hoặc chọn kho khác."}
+                            </p>
+                            <button type="button" className="booking-secondary-btn" onClick={handleChangeSelection}>
+                              {isEn ? "Change selection" : "Đổi lựa chọn"}
+                            </button>
+                          </div>
+                        )}
+                        {dateAvailability.status === "error" && (
+                          <p role="alert" className="quote-error">{dateAvailability.error}</p>
+                        )}
+                      </Panel>
+
+                      <Panel title={isEn ? "Rental duration" : "Thời hạn thuê"} icon={Clock}>
+                        <div className="booking-duration" role="group" aria-label={isEn ? "Rental duration" : "Thời hạn thuê"}>
+                          {PRICING_DURATION_OPTIONS.map((opt) => (
+                            <button
+                              type="button"
+                              key={opt.months}
+                              className={draft.durationMonths === opt.months ? "active" : ""}
+                              aria-pressed={draft.durationMonths === opt.months}
+                              onClick={() => patch({ durationMonths: opt.months })}
+                            >
+                              {isEn ? opt.en : opt.vi}
+                            </button>
+                          ))}
+                        </div>
+                      </Panel>
+
+                      <section className="booking-contact" aria-label={isEn ? "Support contact" : "Hỗ trợ liên hệ"}>
+                        <p>
+                          {isEn
+                            ? "Need help planning your storage? Contact GoBox."
+                            : "Cần hỗ trợ thêm về lịch gửi đồ? Liên hệ GoBox."}
+                        </p>
+                        <div className="booking-contact-actions">
+                          <a
+                            href={SUPPORT_CONTACT.zalo}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="booking-contact-btn booking-contact-zalo"
+                            aria-label={isEn ? "Chat with GoBox on Zalo" : "Chat với GoBox qua Zalo"}
+                            title={isEn ? "Chat with GoBox on Zalo" : "Chat với GoBox qua Zalo"}
+                          >
+                            <ZaloLogo size={26} />
+                          </a>
+                          <a
+                            href={`tel:${SUPPORT_CONTACT.phone}`}
+                            className="booking-contact-btn booking-contact-phone"
+                            aria-label={
+                              isEn
+                                ? `Call GoBox at ${SUPPORT_CONTACT.phoneDisplay}`
+                                : `Gọi GoBox qua số ${SUPPORT_CONTACT.phoneDisplay}`
+                            }
+                            title={
+                              isEn
+                                ? `Call GoBox: ${SUPPORT_CONTACT.phoneDisplay}`
+                                : `Gọi GoBox: ${SUPPORT_CONTACT.phoneDisplay}`
+                            }
+                          >
+                            <Phone size={16} strokeWidth={2} aria-hidden="true" />
+                            <span>{SUPPORT_CONTACT.phoneDisplay}</span>
+                          </a>
+                        </div>
+                      </section>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {isQuoteStep && (
+                <>
+                  {activePendingHold && (
+                    <div role="status" className="booking-pending-banner">
+                      <div>
+                        <strong>
+                          {isEn
+                            ? `You have an active unpaid hold (${activePendingHold.reservation.reservationCode})`
+                            : `Bạn đang có đơn giữ chỗ chờ thanh toán (${activePendingHold.reservation.reservationCode})`}
+                        </strong>
+                        <p>
+                          {isEn
+                            ? "Continue to your existing QR payment instead of creating a duplicate reservation, or cancel the old hold first."
+                            : "Tiếp tục thanh toán mã QR hiện có để tránh tạo đơn trùng, hoặc hủy giữ chỗ cũ nếu muốn tạo lại."}
+                        </p>
+                      </div>
+                      <div className="booking-pending-actions">
+                        <button type="button" className="booking-primary-btn" onClick={handleContinueExistingHold}>
+                          {isEn ? "Continue QR payment" : "Tiếp tục thanh toán QR"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={cancellingPending}
+                          className="booking-secondary-btn"
+                          onClick={handleCancelExistingHold}
+                        >
+                          {cancellingPending
+                            ? (isEn ? "Cancelling…" : "Đang hủy…")
+                            : (isEn ? "Cancel previous hold" : "Hủy giữ chỗ cũ")}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {priceChangedNotice && (
+                    <div role="alert" className="booking-price-changed">
+                      <AlertTriangle size={20} aria-hidden="true" />
+                      <div>
+                        <strong>
+                          {isEn ? "Price updated from server" : "Giá thanh toán đã thay đổi"}
+                        </strong>
+                        <p>
+                          {priceChangedNotice.currentAmount != null
+                            ? (isEn
+                              ? `First payment changed from ${localizedMoney(priceChangedNotice.previousAmount)} to ${localizedMoney(priceChangedNotice.currentAmount)}. Please review the updated breakdown below and confirm again.`
+                              : `Thanh toán lần đầu đã thay đổi từ ${localizedMoney(priceChangedNotice.previousAmount)} sang ${localizedMoney(priceChangedNotice.currentAmount)}. Vui lòng kiểm tra lại bảng giá mới bên dưới và nhấn xác nhận lại.`)
+                            : (isEn
+                              ? "The unit price changed. Refreshing the latest quote from GoBox…"
+                              : "Giá đã thay đổi. Đang tải lại báo giá mới nhất từ hệ thống…")}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {pricingError && (
+                    <Panel>
+                      <div role="alert" className="quote-error">
+                        <p>{isEn ? "Unable to load the quote. No reservation or payment was created." : "Không tải được báo giá. Chưa tạo đơn đặt chỗ hoặc thanh toán."}</p>
+                        <p>{pricingError}</p>
+                      </div>
+                      <div className="booking-invalid-actions">
+                        <button
+                          type="button"
+                          className="booking-secondary-btn"
+                          onClick={() => {
+                            setPricingError("");
+                            setLivePricing(null);
+                            setPricingRetry((n) => n + 1);
+                          }}
+                        >
+                          <RefreshCw size={15} aria-hidden="true" />
+                          {tx("Thử lại")}
+                        </button>
+                        <button type="button" className="booking-secondary-btn" onClick={handleChangeSelection}>
+                          {isEn ? "Change selection" : "Đổi lựa chọn"}
+                        </button>
+                      </div>
+                    </Panel>
+                  )}
+
+                  {submitError && (
+                    <div role="alert" className="booking-submit-error">
+                      {submitError}
+                    </div>
+                  )}
+
+                  {pricingLoading && !quote && !pricingError && (
+                    <Panel>
+                      <p role="status">{isEn ? "Checking availability and calculating quote…" : "Đang kiểm tra chỗ trống và tính báo giá…"}</p>
+                    </Panel>
+                  )}
+
+                  {!pricingError && quote && (
+                    <BookingQuote
+                      onEditDetails={() => navigateStep("details")}
+                      onEditGoods={() => navigateStep("details")}
+                      draft={{
+                        ...draft,
+                        storageMode,
+                        duration: durationLabel,
+                        volume: num(selectedCatalogType.volumeM3),
+                      }}
+                      patch={patch}
+                      facility={facility}
+                      size={selectedSize}
+                      quote={quote}
+                      isLive={true}
+                      promo={promo}
+                      setPromo={setPromo}
+                    />
+                  )}
+                </>
+              )}
+            </form>
+          </div>
+        )}
+      </main>
+
+      {!catalogLoading && !catalogError && !invalidSelection && (
+        <div className="booking-bottom">
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={() => (isQuoteStep ? navigateStep("details") : handleChangeSelection())}
+          >
+            <ArrowLeft size={16} aria-hidden="true" />
+            {isQuoteStep ? (isEn ? "Back to details" : "Quay lại thông tin") : (isEn ? "Change selection" : "Đổi lựa chọn")}
+          </button>
+
+          <button
+            className={`booking-next${isQuoteStep ? " quote-pay-button" : ""}`}
+            form="booking-form"
+            type="submit"
+            disabled={isQuoteStep ? !canConfirm : !validDetails}
+          >
+            {isQuoteStep
+              ? submitting
+                ? (isEn ? "Processing…" : "Đang tạo mã QR…")
+                : priceChangedNotice?.currentAmount != null
+                ? `${isEn ? "Confirm new price" : "Xác nhận giá mới"} ${quote ? localizedMoney(quote.firstPayment) : ""}`
+                : `${isEn ? "Pay" : "Thanh toán"} ${quote ? localizedMoney(quote.firstPayment) : ""}`
+              : (isEn ? "Review & payment" : "Kiểm tra & thanh toán")}
+            <ArrowRight size={16} aria-hidden="true" />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

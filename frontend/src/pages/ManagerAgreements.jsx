@@ -189,7 +189,7 @@ function ManagerAgreements() {
                           Quick View
                         </button>
                         <Link
-                          to={`/manager-agreements/${agreement.id}`}
+                          to={`/manager/agreements/${agreement.id}`}
                           className="rounded-md bg-blue-50 border border-blue-200 px-2 py-1 text-xs font-medium text-blue-700 hover:bg-blue-100 transition"
                           title="Trang chi tiết hợp đồng"
                         >
@@ -352,7 +352,7 @@ function ManagerAgreements() {
                 {/* Link to Full Detail Page */}
                 <div className="pt-2 border-t border-slate-100">
                   <Link
-                    to={`/manager-agreements/${detail.id}`}
+                    to={`/manager/agreements/${detail.id}`}
                     className="w-full flex items-center justify-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 px-4 text-xs shadow-xs transition cursor-pointer"
                   >
                     <span>Xem toàn bộ hợp đồng, điều khoản &amp; nội quy chi tiết</span>

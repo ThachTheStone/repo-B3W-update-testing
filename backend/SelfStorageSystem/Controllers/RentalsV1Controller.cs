@@ -128,6 +128,19 @@ public sealed class RentalsV1Controller(
         return Ok(ApiResponse<HandoverRecordDto>.Ok(result, "Retrieved handover record successfully."));
     }
 
+    [HttpGet("api/v1/rentals/{agreementId:long}/unit-location")]
+    [ProducesResponseType(typeof(ApiResponse<CustomerUnitLocationMapDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetUnitLocationMap(long agreementId, CancellationToken ct)
+    {
+        if (!TryGetCustomerId(out var customerId))
+            return Unauthorized(ApiResponse.Fail("Cannot identify customer identity from token.", "Auth.UserTokenInvalid"));
+
+        var result = await rentalService.GetUnitLocationMapAsync(customerId, agreementId, ct);
+        return Ok(ApiResponse<CustomerUnitLocationMapDto>.Ok(result, "Retrieved unit location map successfully."));
+    }
+
     [HttpGet("api/v1/rentals/{agreementId:long}/authorized-members")]
     [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<AuthorizedMemberDto>>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiResponse), StatusCodes.Status404NotFound)]
@@ -260,12 +273,12 @@ public sealed class RentalsV1Controller(
 
     [HttpGet("api/v1/rentals/refunds/pending-bank-info")]
     [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<CustomerPendingRefundDto>>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetPendingBankInfoRefunds(CancellationToken ct)
+    public async Task<IActionResult> GetPendingBankInfoRefunds(CancellationToken ct, [FromQuery] bool includeProcessing = false)
     {
         if (!TryGetCustomerId(out var customerId))
             return Unauthorized(ApiResponse.Fail("Cannot identify customer identity from token.", "Auth.UserTokenInvalid"));
 
-        var result = await rentalService.GetPendingBankInfoRefundsAsync(customerId, ct);
+        var result = await rentalService.GetPendingBankInfoRefundsAsync(customerId, ct, includeProcessing);
         return Ok(ApiResponse<IReadOnlyList<CustomerPendingRefundDto>>.Ok(result, "Retrieved pending refunds successfully."));
     }
 

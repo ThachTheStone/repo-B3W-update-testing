@@ -1,0 +1,57 @@
+.goods-search { position: relative; display: flex; align-items: center; margin: 16px 0; }
+.goods-search > svg { position: absolute; left: 14px; color: #64748b; pointer-events: none; }
+.booking-goods .goods-search input { padding-left: 42px; }
+.goods-options { border: 0; margin: 0; padding: 0; display: block; }
+.booking-goods .goods-options label { display: flex; align-items: center; gap: 10px; padding: 13px; margin: 0; border: 1px solid var(--border-color, #d8e2f0); border-radius: 10px; cursor: pointer; }
+.booking-goods .goods-options input { width: 18px; height: 18px; flex-shrink: 0; margin: 0; accent-color: #06f; }
+.goods-options label.is-selected { background: var(--primary-light, #eaf2ff); border-color: #06f; }
+.goods-options label:focus-within { outline: 2px solid #06f; outline-offset: 2px; }
+.goods-clear, .goods-summary-heading button { color: #06f; border: 0; background: transparent; cursor: pointer; text-decoration: underline; }
+.goods-other { margin-top: 16px; }
+.goods-other small { display: block; text-align: right; color: #64748b; }
+.goods-summary { margin: 16px 0; padding: 14px; border: 1px solid var(--border-color, #d8e2f0); border-radius: 10px; }
+.goods-summary-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.goods-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.goods-tags span { border: 1px solid var(--border-color, #d8e2f0); border-radius: 16px; padding: 3px 10px; font-size: 13px; }
+.goods-description { white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 10px; }
+
+
+.goods-picker { position: relative; margin-top: 14px; }
+.booking-goods .goods-trigger { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 13px 15px; border: 1px solid var(--border-color, #d8e2f0); border-radius: 10px; background: var(--surface-color, #f7f9fc); color: inherit; text-align: left; cursor: pointer; }
+.goods-dropdown { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; right: 0; padding: 10px; border: 1px solid var(--border-color, #d8e2f0); border-radius: 12px; background: var(--surface-color, #fff); box-shadow: 0 10px 30px #142a4a20; }
+.booking-goods .goods-dropdown .goods-search { display: flex; margin: 0 0 8px; }
+.booking-goods .goods-search > svg { top: 50%; transform: translateY(-50%); }
+.booking-goods .goods-dropdown .goods-options { display: block; max-height: 208px; overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
+.booking-goods .goods-dropdown .goods-options label { border: 0; padding: 10px; border-radius: 6px; margin: 0 0 3px; }
+.booking-goods .goods-done { width: 100%; margin-top: 8px; padding: 8px; color: #06f; border: 0; border-top: 1px solid var(--border-color, #d8e2f0); background: transparent; cursor: pointer; }
+.goods-selected { margin: 12px 0; }
+.goods-selected span { display: inline-flex; align-items: center; gap: 6px; }
+.goods-selected button { display: inline-flex; padding: 2px; background: transparent; border: 0; color: inherit; cursor: pointer; }
+html.dark .goods-dropdown, html.dark .goods-trigger { background: #17263b; color: #e2e8f0; }
+html.dark .goods-options label.is-selected { background: #234468; }
+
+.goods-trigger:focus-visible, .goods-done:focus-visible, .goods-selected button:focus-visible { outline: 2px solid #06f; outline-offset: 2px; }
+.goods-trigger[aria-expanded="true"] > svg { transform: rotate(180deg); }
+.goods-dropdown .goods-options { scrollbar-width: thin; }
+
+.booking-goods .goods-trigger { min-height: 42px; padding: 9px 12px; font-size: 14px; }
+.booking-goods .goods-dropdown { padding: 8px; border-radius: 10px; }
+.booking-goods .goods-dropdown .goods-search { margin: 0 0 6px; }
+.booking-goods .goods-dropdown .goods-search input { height: 38px; min-height: 38px; padding: 8px 10px 8px 34px; font-size: 14px; border-radius: 7px; }
+.booking-goods .goods-dropdown .goods-search > svg { left: 10px; width: 16px; height: 16px; }
+.booking-goods .goods-dropdown .goods-options { max-height: 164px; }
+.booking-goods .goods-dropdown .goods-options label { min-height: 34px; padding: 7px 8px; margin-bottom: 2px; font-size: 14px; line-height: 20px; }
+.booking-goods .goods-dropdown .goods-options input { width: 16px; height: 16px; }
+.booking-goods .goods-done { padding: 6px; margin-top: 5px; font-size: 14px; }
+
+.booking-page .booking-goods .goods-dropdown .goods-search input[type="search"] { margin: 0; padding: 8px 10px 8px 34px; height: 38px; font-size: 14px; }
+
+.quote-card .goods-summary-embedded{margin:20px 0 0;padding:20px 0 0;border:0;border-top:1px solid var(--bk-line);border-radius:0}
+.goods-summary-embedded .goods-summary-heading{margin-bottom:12px}
+.goods-summary-embedded .goods-summary-heading strong{display:flex;align-items:center;gap:10px;font-size:15px}
+.goods-summary-icon{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;flex-shrink:0;background:#eaf2ff;color:#0065ff;border-radius:10px}
+.goods-summary-embedded .goods-summary-heading button{font-size:14px;font-weight:600;text-decoration:none;padding:6px 0;white-space:nowrap}
+.goods-summary-embedded .goods-summary-heading button:hover{text-decoration:underline}
+.goods-summary-embedded .goods-tags{gap:8px}
+.goods-summary-embedded .goods-tags>span{padding:6px 12px;border:0;background:#edf3fb;color:var(--bk-ink);font-size:13px}
+.goods-summary-embedded .goods-description{margin:12px 0 0;color:var(--bk-muted);font-size:14px;overflow-wrap:anywhere}

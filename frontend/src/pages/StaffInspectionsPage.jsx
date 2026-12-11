@@ -102,7 +102,7 @@ export default function StaffInspectionsPage() {
       <PageBackground />
       <main className="mx-auto max-w-[1320px] px-4 py-6 lg:px-6">
         <Link
-          to="/staff-dashboard"
+          to="/staff/dashboard"
           className="inline-flex items-center gap-1.5 text-sm font-semibold text-zinc-900 dark:text-zinc-100 hover:underline"
         >
           {t("staff_inspections.back", "← Bảng điều khiển Nhân viên")}
@@ -288,10 +288,17 @@ export default function StaffInspectionsPage() {
                                 <span className="font-bold">
                                   {t("staff_inspections.deduct_damage", "Khấu trừ hư hại: Hoàn lại")} {formatCurrency(item.refundAmount ?? item.inspectionResult?.refundAmount)}
                                 </span>
+                                {Number(item.unpaidRentDebt) > 0 && (
+                                  <span className="block mt-0.5">Đã trừ {formatCurrency(item.unpaidRentDebt)} tiền thuê chưa trả vào cọc.</span>
+                                )}
                               </div>
                             ) : (
                               <div className="rounded-lg bg-emerald-50 border border-emerald-200 p-2 text-emerald-900">
-                                <span className="font-bold">{t("staff_inspections.intact_refund", "Kho nguyên vẹn: Hoàn trả 100% cọc")}</span>
+                                <span className="font-bold">
+                                  {Number(item.unpaidRentDebt) > 0
+                                    ? `Kho nguyên vẹn: Hoàn lại ${formatCurrency(item.refundAmount ?? 0)} (đã trừ ${formatCurrency(item.unpaidRentDebt)} tiền thuê chưa trả)`
+                                    : t("staff_inspections.intact_refund", "Kho nguyên vẹn: Hoàn trả 100% cọc")}
+                                </span>
                               </div>
                             )}
 

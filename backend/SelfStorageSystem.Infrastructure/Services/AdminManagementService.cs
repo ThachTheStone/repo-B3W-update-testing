@@ -544,7 +544,7 @@ public async Task<AdminUserDetailDto> CreateInternalUserAsync(
             }
         }
 
-        var hasEmployeeRole = requestedRoleCodes.Any(r => AdminConstants.ValidStaffAssignmentRoles.Contains(r));
+        var hasEmployeeRole = requestedRoleCodes.Any(r => AdminConstants.ValidInternalRoles.Contains(r));
         if (hasEmployeeRole && user.EmployeeProfile == null)
         {
             var employeeCode = await GenerateUniqueEmployeeCodeAsync(cancellationToken);

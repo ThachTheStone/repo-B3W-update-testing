@@ -1,0 +1,17 @@
+node_modules/
+dist/
+.vs/
+.vscode/
+.idea/
+*.log
+.env*
+!.env.example
+TestResults/
+.DS_Store
+Thumbs.db
+
+# Playwright
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/

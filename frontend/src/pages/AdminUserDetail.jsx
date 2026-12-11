@@ -150,7 +150,7 @@ export default function AdminUserDetail() {
       <div className="reference-toolbar mb-4">
         <div>
           <Link
-            to="/admin-users"
+            to="/admin/users"
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-blue-600 mb-1.5 transition"
           >
             <ArrowLeft size={14} /> {t("admin.back_to_users", "Back to User Directory")}
