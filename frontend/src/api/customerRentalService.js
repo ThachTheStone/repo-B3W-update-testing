@@ -50,8 +50,8 @@ export const customerRentalService = {
     return rentalApi.submitRefundBankInfo(refundId, data);
   },
 
-  async getPendingBankInfoRefunds() {
-    return rentalApi.getPendingBankInfoRefunds();
+  async getPendingBankInfoRefunds(includeProcessing = false) {
+    return rentalApi.getPendingBankInfoRefunds(includeProcessing);
   },
 
   async getMyRentals(status) {
@@ -72,6 +72,10 @@ export const customerRentalService = {
 
   async getHandoverRecord(agreementId) {
     return rentalApi.getHandoverRecord(agreementId);
+  },
+
+  async getUnitLocationMap(agreementId) {
+    return rentalApi.getUnitLocationMap(agreementId);
   },
 
   async unlockUnit(agreementId, pin, accessPointId) {

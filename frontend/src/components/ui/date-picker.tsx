@@ -5,6 +5,7 @@ import { Portal } from "@ark-ui/react/portal";
 import { ChevronLeft, ChevronRight, Calendar as CalendarIcon, X } from "lucide-react";
 
 export interface DatePickerProps {
+  portalContainerRef?: React.RefObject<HTMLElement | null>;
   id?: string;
   name?: string;
   label?: string;
@@ -42,6 +43,7 @@ function safeParseDate(val?: string | Date | null) {
 }
 
 export const DatePickerComponent: React.FC<DatePickerProps> = ({
+  portalContainerRef,
   id,
   name,
   label,
@@ -123,7 +125,7 @@ export const DatePickerComponent: React.FC<DatePickerProps> = ({
           </ArkDatePicker.Trigger>
         </ArkDatePicker.Control>
 
-        <Portal>
+        <Portal container={portalContainerRef}>
           <ArkDatePicker.Positioner className="z-[99999]">
             <ArkDatePicker.Content className="w-[300px] rounded-2xl border border-zinc-200/90 dark:border-zinc-800 bg-white/98 dark:bg-zinc-900/98 p-4 shadow-[0_8px_30px_rgb(0,0,0,0.08)] backdrop-blur-md transition-all animate-in fade-in-0 zoom-in-95">
               <ArkDatePicker.Context>

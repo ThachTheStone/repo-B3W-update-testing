@@ -50,6 +50,7 @@ const TEXT = {
       ? [`Bạn đã nhập sai mã PIN quá nhiều lần. Vui lòng thử lại sau ${minutes} phút.`, `Too many incorrect PIN attempts. Please try again in ${minutes} minutes.`]
       : ["Bạn đã nhập sai mã PIN quá nhiều lần. Vui lòng thử lại sau.", "Too many incorrect PIN attempts. Please try again later."];
   },
+  "Rental.MoveOutOutsideContract": () => ["Ngày trả kho phải nằm trong thời hạn hợp đồng.", "The move-out date must be within the rental period."],
   "Rental.InvalidMoveOutDate": () => ["Ngày trả kho không được trước hôm nay.", "The move-out date cannot be earlier than today."],
   "Rental.MoveOutAlreadyRequested": () => [
     "Hợp đồng này đã có yêu cầu trả kho đang chờ xử lý.",
@@ -63,6 +64,14 @@ const TEXT = {
   "Reservation.PromotionInvalidOrExpired": () => ["Mã khuyến mại không hợp lệ hoặc đã hết hạn.", "Promotion code is invalid or has expired."],
   "Reservation.PromotionUsageLimitReached": () => ["Mã khuyến mại đã hết lượt sử dụng.", "Promotion code has reached its usage limit."],
   "Reservation.StartDateInPast": () => ["Ngày bắt đầu thuê không được trước hôm nay.", "Rental start date cannot be in the past."],
+  "Reservation.QuoteChanged": () => [
+    "Giá thuê đã thay đổi so với lần báo giá trước. Vui lòng xem lại bảng giá mới trước khi xác nhận.",
+    "The price has changed since your last quote. Please review the updated total before confirming.",
+  ],
+  "Reservation.NoAvailableUnits": () => [
+    "Ô kho đã hết chỗ cho khoảng thời gian bạn chọn. Vui lòng đổi ngày thuê hoặc chọn kho khác.",
+    "No units are available for your selected dates. Please adjust your dates or choose another unit.",
+  ],
   "Rental.IncorrectPin": () => ["Mã PIN mở khóa không chính xác. Vui lòng kiểm tra lại.", "Incorrect PIN. Please check and try again."],
   "StoredItem.ProhibitedItemDetected": () => [
     "Không được gửi hàng nguy hiểm, dễ cháy, dễ nổ hoặc hàng cấm. Vui lòng kiểm tra lại tên và mô tả món đồ.",

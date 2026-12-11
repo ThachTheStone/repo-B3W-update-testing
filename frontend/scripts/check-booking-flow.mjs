@@ -6,7 +6,7 @@ const browser = await chromium.launch({channel:'msedge',headless:true});
 const page=await browser.newPage({viewport:{width:1440,height:1000}});
 const user={id:999,fullName:'Booking Test',email:'booking@example.test',phoneNumber:'0900000000',roles:['storage_customer']};
 await page.addInitScript(user=>{if(location.hostname==='app.localhost'){localStorage.setItem('accessToken','test-only');localStorage.setItem('currentUser',JSON.stringify(user));}},user);
-await page.route(/\/api\/v1\//,r=>{const u=r.request().url();const data=u.endsWith('/auth/me')?user:u.includes('/unit-types')?[['MINI-DRY',1,1,1.2],['S-DRY',1.5,2,2.5],['M-DRY',2,3,2.5],['L-WARM',2.5,4,2.8],['XL-CLIMATE',4,4,3]].map(([code,widthM,lengthM,heightM])=>({code,widthM,lengthM,heightM,areaM2:widthM*lengthM,volumeM3:widthM*lengthM*heightM})):u.includes('/facilities')?[{id:1,name:'Cau Giay Self Storage',address:'10 Tran Thai Tong',city:'Ha Noi',code:'HN-CG',openingTime:'07:00:00',closingTime:'21:00:00',availableUnitCount:2,minMonthlyRate:850000},{id:2,name:'Thu Duc Self Storage',address:'01 Vo Van Ngan',city:'Ho Chi Minh City'}]:[];return r.fulfill({json:{success:true,data}});});
+await page.route(/\/api\/v1\//,r=>{const u=r.request().url();const data=u.endsWith('/auth/me')?user:u.includes('/unit-types')?[['MINI-DRY',1,1,1.2],['S-DRY',1.5,2,2.5],['M-DRY',2,3,2.5],['L-WARM',2.5,4,2.8],['XL-CLIMATE',4,4,3]].map(([code,widthM,lengthM,heightM])=>({code,widthM,lengthM,heightM,areaM2:widthM*lengthM,volumeM3:widthM*lengthM*heightM})):u.includes('/facilities')?[{id:1,name:'Gobox 2',address:'10 Tran Thai Tong',city:'Ha Noi',code:'HN-CG',openingTime:'07:00:00',closingTime:'21:00:00',availableUnitCount:2,minMonthlyRate:850000},{id:2,name:'Gobox 1',address:'01 Vo Van Ngan',city:'Ho Chi Minh City'}]:[];return r.fulfill({json:{success:true,data}});});
 await page.route('**/hubs/**',r=>r.abort());
 const errors=[];page.on('pageerror',e=>errors.push(e.message));
 try{
@@ -36,12 +36,12 @@ await page.waitForFunction(() => {
   const top = document.querySelector('.booking-service-details').getBoundingClientRect().top;
   return window.scrollY > 0 && top >= 0 && top < innerHeight / 2;
 });
-await page.getByRole('button',{name:/Cau Giay Self Storage/}).click();
+await page.getByRole('button',{name:/Gobox 2/}).click();
 await page.getByRole('button',{name:'Tiếp tục →',exact:true}).click();
 await page.getByRole('button',{name:'← Quay lại'}).click();
-assert.equal(await page.getByRole('button',{name:/Cau Giay Self Storage/}).getAttribute('aria-pressed'),'true');
+assert.equal(await page.getByRole('button',{name:/Gobox 2/}).getAttribute('aria-pressed'),'true');
 await page.getByRole('button',{name:/Giao tại kho/}).click();
-assert.equal(await page.getByRole('button',{name:/Cau Giay Self Storage/}).getAttribute('aria-pressed'),'true');
+assert.equal(await page.getByRole('button',{name:/Gobox 2/}).getAttribute('aria-pressed'),'true');
 await page.getByRole('button',{name:'Tiếp tục →',exact:true}).click();
 await page.getByRole('button',{name:/Kho S/}).click();
 assert.equal(await page.getByLabel('Thể tích lưu trữ (m³)').inputValue(),'7.5');

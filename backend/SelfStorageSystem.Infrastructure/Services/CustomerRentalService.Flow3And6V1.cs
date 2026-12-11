@@ -777,4 +777,115 @@ public partial class CustomerRentalService
             CheckoutRequired: totalDueAmount > 0m
         );
     }
+
+    private const int IllustrativeMapRows = 3;
+    private const int IllustrativeMapCols = 4;
+    private const int IllustrativeExpectedUnits = IllustrativeMapRows * IllustrativeMapCols;
+
+    public async Task<CustomerUnitLocationMapDto> GetUnitLocationMapAsync(
+        long customerId,
+        long agreementId,
+        CancellationToken cancellationToken = default)
+    {
+        var agreement = await _dbContext.RentalAgreements
+            .AsNoTracking()
+            .Include(a => a.Facility)
+            .Include(a => a.UnitAllocations)
+                .ThenInclude(ua => ua.StorageUnit)
+                    .ThenInclude(u => u!.Area)
+                        .ThenInclude(ar => ar!.ParentArea)
+            .FirstOrDefaultAsync(a => a.Id == agreementId, cancellationToken);
+
+        if (agreement == null)
+            throw AppException.FromError(RentalErrors.AgreementNotFound);
+
+        if (agreement.CustomerId != customerId)
+            throw AppException.FromError(RentalErrors.AccessForbidden);
+
+        var facilityAddress = string.Join(", ",
+            new[] { agreement.Facility?.AddressLine, agreement.Facility?.City }
+                .Where(s => !string.IsNullOrWhiteSpace(s)));
+
+        var activeAlloc = agreement.UnitAllocations
+            .Where(ua => ua.StorageUnit != null)
+            .OrderByDescending(ua => string.Equals(ua.Status, AllocationStatusConstants.Active, StringComparison.OrdinalIgnoreCase))
+            .ThenByDescending(ua => ua.Id)
+            .FirstOrDefault();
+
+        var assignedUnit = activeAlloc?.StorageUnit;
+
+        var dto = new CustomerUnitLocationMapDto
+        {
+            AgreementId = agreement.Id,
+            AgreementNo = agreement.AgreementNo,
+            FacilityId = agreement.FacilityId,
+            FacilityName = agreement.Facility?.Name ?? string.Empty,
+            FacilityAddress = facilityAddress,
+            HasAssignedUnit = assignedUnit != null,
+            AssignedUnitId = assignedUnit?.Id,
+            AssignedUnitCode = assignedUnit?.UnitCode,
+            FloorLabel = assignedUnit?.FloorLabel,
+            ZoneLabel = assignedUnit?.ZoneLabel,
+            AssignedAreaId = assignedUnit?.AreaId,
+            AssignedAreaCode = assignedUnit?.Area?.Code,
+            AssignedAreaName = assignedUnit?.Area?.Name,
+            ParentAreaName = assignedUnit?.Area?.ParentArea?.Name,
+            HasMapLayout = false,
+            IsIllustrative = true,
+            Rows = IllustrativeMapRows,
+            Columns = IllustrativeMapCols,
+            ExpectedUnitCount = IllustrativeExpectedUnits,
+            ActualUnitCount = 0,
+            Units = new List<CustomerUnitMapSlotDto>()
+        };
+
+        if (assignedUnit == null)
+        {
+            dto.LayoutIssueCode = "unit_unassigned";
+            return dto;
+        }
+
+        // Load all listed units in the agreement's facility regardless of occupancy/rental status
+        // so the 3x4 illustrative grid stays completely stable across customers and status transitions.
+        var rawUnits = await _dbContext.StorageUnits
+            .AsNoTracking()
+            .Where(u => u.FacilityId == agreement.FacilityId && u.IsListed)
+            .Select(u => new { u.Id, u.UnitCode })
+            .ToListAsync(cancellationToken);
+
+        var orderedUnits = rawUnits
+            .OrderBy(u => u.UnitCode, StringComparer.Ordinal)
+            .ThenBy(u => u.Id)
+            .ToList();
+
+        dto.ActualUnitCount = orderedUnits.Count;
+
+        if (orderedUnits.Count != IllustrativeExpectedUnits)
+        {
+            dto.LayoutIssueCode = "unit_count_mismatch";
+            return dto;
+        }
+
+        var assignedIndex = orderedUnits.FindIndex(u => u.Id == assignedUnit.Id);
+        if (assignedIndex < 0)
+        {
+            dto.LayoutIssueCode = "assigned_unit_not_in_facility_map";
+            return dto;
+        }
+
+        dto.Units = orderedUnits
+            .Select((u, idx) => new CustomerUnitMapSlotDto
+            {
+                UnitId = u.Id,
+                UnitCode = u.UnitCode,
+                RowIndex = idx / IllustrativeMapCols,
+                ColIndex = idx % IllustrativeMapCols,
+                IsCustomerUnit = u.Id == assignedUnit.Id
+            })
+            .ToList();
+
+        dto.HasMapLayout = true;
+        dto.LayoutIssueCode = null;
+        return dto;
+    }
 }

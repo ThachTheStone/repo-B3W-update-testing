@@ -3,8 +3,8 @@ import { API_URL, appUrl } from "./env.js";
 
 // Seeded facilities (Local_Storage_Model_V2_Seed.sql): 2 units per storage type per facility.
 export const FACILITIES = {
-  thuDuc: { id: 1, code: "HCM-TD", name: "Thu Duc Self Storage", city: "Ho Chi Minh" },
-  cauGiay: { id: 2, code: "HN-CG", name: "Cau Giay Self Storage", city: "Ha Noi", address: "10 Tran Thai Tong" },
+  thuDuc: { id: 1, code: "HCM-TD", name: "Gobox 1", city: "Ho Chi Minh" },
+  cauGiay: { id: 2, code: "HN-CG", name: "Gobox 2", city: "Ha Noi", address: "10 Tran Thai Tong" },
 };
 
 // Page object for /customer/booking (Flow 1, design doc 06/12: D6 facility + type only, D8 goods, D9 date only).

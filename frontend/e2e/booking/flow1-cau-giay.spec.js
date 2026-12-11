@@ -34,7 +34,7 @@ test.describe("Flow 1 ở cơ sở Cầu Giấy (HN-CG)", () => {
         await expect(button).toContainText(/[\d.]+ đ\/tháng/);
         await expect(button).toContainText(/\d+ ô còn trống/);
       }
-      await expect(bookingPage.page.getByText(/V2-HN-CG-/)).toHaveCount(0);
+      await expect(bookingPage.page.getByText(/Gobox2-/)).toHaveCount(0);
     });
   }
 
@@ -52,7 +52,7 @@ test.describe("Flow 1 ở cơ sở Cầu Giấy (HN-CG)", () => {
 
     const reservation = await bookingPage.payByQr(createdReservations, CUSTOMER.email);
     expect(reservation.facilityName).toBe(CAU_GIAY.name);
-    expect(reservation.unitCode, "Hệ thống phải tự gán một ô của cơ sở Cầu Giấy").toMatch(/^V2-HN-CG-STD-S-/);
+    expect(reservation.unitCode, "Hệ thống phải tự gán một ô của cơ sở Cầu Giấy").toMatch(/^Gobox2-A[12]$/);
     expect(reservation.expiresInSeconds, "Giữ chỗ 15 phút").toBe(900);
     await expect(page.getByRole("main")).toContainText(amount);
     await expect(page.getByRole("main")).toContainText(CAU_GIAY.name);

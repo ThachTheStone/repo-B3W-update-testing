@@ -13,6 +13,7 @@ export default function AuthMenu({ lang = "vi", compact = false, hideTrigger = f
   const [open, setOpen] = useState(false);
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedLogin = searchParams.get("auth") === "login";
+  const sessionExpired = searchParams.get("sessionExpired") === "true";
   const nextPath = loginReturnPath(searchParams.get("next") || "");
   const [modalState, setModal] = useState(null);
   const modal = modalState || (requestedLogin ? "login" : null); // null | "login" | "register" | "otp"
@@ -26,7 +27,7 @@ export default function AuthMenu({ lang = "vi", compact = false, hideTrigger = f
   const openModal = (mode) => { clearTimeout(closeTimer.current); setOpen(false); setGoogleError(""); setModal(mode); };
   const closeModal = useCallback(() => {
     setModal(null);
-    setSearchParams(params => { const clean = new URLSearchParams(params); clean.delete("auth"); clean.delete("next"); return clean; }, { replace: true });
+    setSearchParams(params => { const clean = new URLSearchParams(params); clean.delete("auth"); clean.delete("next"); clean.delete("sessionExpired"); return clean; }, { replace: true });
   }, [setSearchParams]);
 
   useEffect(() => () => clearTimeout(closeTimer.current), []);
@@ -106,7 +107,7 @@ export default function AuthMenu({ lang = "vi", compact = false, hideTrigger = f
         </div>
       )}
     </div>}
-    {modal && <AuthModal mode={modal} onModeChange={setModal} onClose={closeModal} lang={lang} next={nextPath} />}
+    {modal && <AuthModal mode={modal} onModeChange={setModal} onClose={closeModal} lang={lang} next={nextPath} sessionExpired={sessionExpired} />}
     </>
   );
 }

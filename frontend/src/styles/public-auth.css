@@ -19,3 +19,87 @@ html body .gobox-auth-dialog .bg-ds-hairline { background: #deddd7; }
 .gobox-auth-dialog [role="status"] { border-color: #81796e; color: #655e54; background: #f1f0ea; }
 @media(max-width:450px) { html body .gobox-auth-dialog { padding: 28px 20px; } }
 @media(prefers-reduced-motion:reduce) { .gobox-auth-dialog .gobox-auth-submit { transition: none; } }
+
+.gobox-auth-page {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: #fdfcf7;
+  color: #282828;
+}
+.gobox-auth-page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  max-width: 1120px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 18px 24px;
+  border-bottom: 1px solid #deddd7;
+}
+.gobox-auth-page-brand {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+.gobox-auth-page-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.gobox-auth-page-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #655e54;
+  text-decoration: none;
+  padding: 8px 10px;
+  transition: color 160ms;
+}
+.gobox-auth-page-back:hover {
+  color: #282828;
+}
+.gobox-auth-page-back:focus-visible {
+  outline: 2px solid #9b442c;
+  outline-offset: 2px;
+}
+.gobox-auth-page-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 36px 16px 48px;
+}
+html body .gobox-auth-dialog--standalone {
+  max-height: none;
+  overflow: visible;
+  background: #fffefa;
+  box-shadow: 0 12px 36px rgba(24, 21, 16, 0.06);
+}
+.gobox-auth-page-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px 20px;
+  padding: 18px 24px 28px;
+  font-size: 13px;
+  color: #655e54;
+}
+.gobox-auth-page-footer a {
+  color: #655e54;
+  text-decoration: none;
+}
+.gobox-auth-page-footer a:hover {
+  color: #282828;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (max-width: 520px) {
+  .gobox-auth-page-header { padding: 14px 16px; }
+  .gobox-auth-page-main { padding: 24px 12px 36px; }
+}

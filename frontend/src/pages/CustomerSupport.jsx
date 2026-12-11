@@ -54,7 +54,11 @@ function CustomerSupport() {
     if (location.state?.agreementId) {
       setSelectedUnitCode(String(location.state.agreementId));
     }
-  }, [location.state, setSelectedUnitCode]);
+    if (location.state?.requestKind === "preStartCancellation") {
+      setCategory("other");
+      setDescription(t("support.request_prestart_cancel", "Tôi muốn hủy hợp đồng trước ngày nhận kho. Vui lòng kiểm tra tình trạng bàn giao và khoản hoàn áp dụng."));
+    }
+  }, [location.state, setSelectedUnitCode, setCategory, setDescription, t]);
 
   const handleSubmit = (e) => {
     e.preventDefault();

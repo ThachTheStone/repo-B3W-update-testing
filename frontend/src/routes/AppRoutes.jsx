@@ -18,9 +18,11 @@ import { canonicalPath } from "../constants/routePaths";
 import CustomerHome from "../pages/CustomerHome";
 import Locations from "../pages/Locations";
 import ContactPage from "../pages/ContactPage";
-import AuthScene from "../pages/AuthScene";
+import PortalAuthPage from "../pages/PortalAuthPage";
 import AuthHandoff from "../pages/AuthHandoff";
 
+import { CustomerActivityProvider } from "../context/CustomerActivityContext";
+const CustomerReturns = lazy(() => import("../pages/CustomerReturns"));
 const CustomerDashboard = lazy(() => import("../pages/CustomerDashboard"));
 const CustomerStorageBooking = lazy(() => import("../pages/CustomerStorageBooking"));
 
@@ -31,14 +33,13 @@ const Profile = lazy(() => import("../pages/Profile"));
 const CustomerPaymentCheckout = lazy(() => import("../pages/CustomerPaymentCheckout"));
 const CustomerQrPayment = lazy(() => import("../pages/CustomerQrPayment"));
 const CustomerReservationDetail = lazy(() => import("../pages/CustomerReservationDetail"));
-const CustomerAccessControl = lazy(() => import("../pages/CustomerAccessControl"));
-const CustomerStoragePass = lazy(() => import("../pages/CustomerStoragePass"));
 const CustomerSupport = lazy(() => import("../pages/CustomerSupport"));
 const HelpCenter = lazy(() => import("../pages/HelpCenter"));
 const BookingFlow = lazy(() => import("../pages/BookingFlow"));
 const StorageCatalog = lazy(() => import("../pages/StorageCatalog"));
 const StorageTypeDetail = lazy(() => import("../pages/StorageTypeDetail"));
 const CustomerMyUnits = lazy(() => import("../pages/CustomerMyUnits"));
+const CustomerStoragePass = lazy(() => import("../pages/CustomerStoragePass"));
 
 // Lazy-loaded staff portal
 const StaffDashboard = lazy(() => import("../pages/StaffDashboard"));
@@ -86,25 +87,24 @@ function GuestAuth() {
   if (loading) return <RouteSuspenseFallback />;
   if (user) {
     const origin = location.state?.from;
-    const from = loginReturnPath(typeof origin === "string" ? origin : origin?.pathname ? `${origin.pathname}${origin.search || ""}${origin.hash || ""}` : "");
+    const query = new URLSearchParams(location.search);
+    const from = loginReturnPath(
+      typeof origin === "string"
+        ? origin
+        : origin?.pathname
+          ? `${origin.pathname}${origin.search || ""}${origin.hash || ""}`
+          : query.get("next") || ""
+    );
     return <Navigate to={resolveLoginDestination(user, from)} replace />;
   }
-  if (location.pathname === "/login") {
-    const origin = location.state?.from;
-    const query = new URLSearchParams(location.search);
-    const from = loginReturnPath(typeof origin === "string" ? origin : origin?.pathname ? `${origin.pathname}${origin.search || ""}${origin.hash || ""}` : query.get("next") || "");
-    const search = new URLSearchParams({ auth: "login" });
-    if (from) search.set("next", from);
-    return <Navigate to={`/home?${search}`} replace />;
-  }
-  return <AuthScene />;
+  return <PortalAuthPage />;
 }
 
 // Every page that shows the GoBox top menu shares one header: it stays in place while only the page below changes.
 // (Help centre, sign-in and the manager/admin console draw their own chrome.)
 const SHELL_PATHS = [
   "/home", "/locations", "/contact", "/customer/support", "/customer/storage-detail", "/customer/legacy-booking", "/account/profile",
-  "/customer/dashboard", "/storage", "/customer/booking", "/customer/qr-payment", "/customer/my-units", "/customer/access-control", "/customer/storage-pass", "/customer/storage-management",
+  "/customer/dashboard", "/customer/returns", "/storage", "/customer/booking", "/customer/qr-payment", "/customer/my-units", "/customer/access-control", "/customer/storage-pass", "/customer/storage-management",
   "/customer/billing", "/customer/checkout", "/customer/payment", "/customer/reservations",
   "/staff",
 ];
@@ -133,6 +133,7 @@ function AppRoutes() {
 
   const shell = usesSharedHeader(location.pathname);
   return (
+    <CustomerActivityProvider>
     <HeaderShellContext.Provider value={shell}>
     <PortalVisualTheme />
     {shell && <Header shell />}
@@ -168,14 +169,15 @@ function AppRoutes() {
               <Route path="/customer/storage-detail" element={<CustomerStorageDetail />} />
               <Route path="/customer/legacy-booking" element={<BookingFlow />} />
               <Route path="/customer/support" element={<CustomerSupport />} />
+              <Route path="/customer/returns" element={<CustomerReturns />} />
               <Route path="/customer/dashboard" element={<CustomerDashboard />} />
               <Route path="/customer/booking" element={<CustomerStorageBooking />} />
               <Route path="/customer/my-units" element={<CustomerMyUnits />} />
               <Route path="/customer/my-storages" element={<RouteAlias to="/customer/my-units" />} />
-              <Route path="/customer/access-control" element={<CustomerAccessControl />} />
+              <Route path="/customer/access-control" element={<RouteAlias to="/customer/my-units" />} />
               <Route path="/customer/access-ccontrol" element={<RouteAlias to="/customer/access-control" />} />
               <Route path="/customer/storage-pass" element={<CustomerStoragePass />} />
-              <Route path="/customer/storage-management" element={<CustomerStoragePass />} />
+              <Route path="/customer/storage-management" element={<RouteAlias to="/customer/my-units" />} />
             </Route>
             <Route element={<RequireAuth allowedRoles={CUSTOMER_ROLES} />}>
               <Route path="/customer/checkout" element={<CustomerPaymentCheckout />} />
@@ -256,6 +258,7 @@ function AppRoutes() {
       </Suspense>
     </PageTransition>
     </HeaderShellContext.Provider>
+    </CustomerActivityProvider>
   );
 }
 

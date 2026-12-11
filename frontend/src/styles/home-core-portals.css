@@ -44,3 +44,16 @@ html[data-gobox-portal] .g5-header > nav { justify-content: flex-start; }
 html[data-gobox-portal] footer.ds-footer :is(h2,p,li) { color: #eeeae2; }
 html[data-gobox-portal] .booking-progress progress::-webkit-progress-bar { background: #deddd7; }
 @media(prefers-reduced-motion:reduce) { html[data-gobox-portal] :is(button,a) { transition: none !important; } }
+
+/* Customer navigation uses the full viewport, with account controls at the right edge. */
+html[data-gobox-portal="customer"] .gobox-customer-header > div:first-child {
+  max-width: none;
+  width: 100%;
+  padding-inline: 24px;
+  justify-content: flex-start;
+  gap: 24px;
+}
+html[data-gobox-portal="customer"] .gobox-customer-header > div:first-child > :last-child { margin-left: auto; }
+@media(max-width:640px) {
+  html[data-gobox-portal="customer"] .gobox-customer-header > div:first-child { padding-inline: 12px; gap: 12px; }
+}

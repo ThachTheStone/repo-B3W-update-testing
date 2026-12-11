@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { useLocation } from "react-router-dom";
+import { useAuth } from "../hooks/useAuth";
 import { useHome } from "../hooks/useHome";
 import { useLanguage } from "../context/LanguageContext";
 import { appUrl } from "../config/portals";
@@ -26,8 +28,36 @@ const TOPICS = [
   ["other", "Khác", "Other"],
 ];
 
-function ContactForm({ label }) {
-  const [form, setForm] = useState({ name: "", email: "", phone: "", topic: "rent", message: "" });
+function buildPickupPrefill(state, user, label) {
+  if (state?.topic !== "pickup_consultation") {
+    return {
+      name: user?.fullName || user?.name || "",
+      email: user?.email || "",
+      phone: user?.phone || user?.phoneNumber || "",
+      topic: "rent",
+      message: "",
+    };
+  }
+  const lines = [
+    label("Yêu cầu tư vấn lấy hàng tận nhà", "Home pickup consultation request"),
+    state.facilityName ? `${label("Cơ sở", "Facility")}: ${state.facilityName}` : "",
+    state.unitTypeName ? `${label("Loại kho", "Unit size")}: ${state.unitTypeName}` : "",
+    state.startDate ? `${label("Ngày dự kiến thuê", "Planned start date")}: ${state.startDate}` : "",
+    state.durationMonths ? `${label("Thời hạn thuê", "Duration")}: ${state.durationMonths} ${label("tháng", "months")}` : "",
+    state.pickupAddress ? `${label("Địa chỉ lấy hàng", "Pickup address")}: ${state.pickupAddress}` : "",
+    state.pickupNote ? `${label("Ghi chú lấy hàng", "Pickup notes")}: ${state.pickupNote}` : "",
+  ].filter(Boolean);
+  return {
+    name: user?.fullName || user?.name || "",
+    email: user?.email || "",
+    phone: user?.phone || user?.phoneNumber || "",
+    topic: "rent",
+    message: lines.join("\n"),
+  };
+}
+
+function ContactForm({ label, initialForm }) {
+  const [form, setForm] = useState(initialForm);
   const [error, setError] = useState("");
   const [sent, setSent] = useState(false);
   const patch = (key) => (e) => { setSent(false); setForm((f) => ({ ...f, [key]: e.target.value })); };
@@ -110,13 +140,16 @@ function ContactForm({ label }) {
 
 export default function ContactPage() {
   const { lang, formatCurrency } = useLanguage();
+  const { user } = useAuth();
+  const location = useLocation();
   const label = (vi, en) => (lang === "vi" ? vi : en);
   const { allFacilities } = useHome();
   const [selection, setSelection] = useState({ city: "", selectedId: null });
+  const initialForm = buildPickupPrefill(location.state, user, label);
 
   const quick = [
     ["sell", label("Xem bảng giá", "See prices"), label("Kích thước & giá thuê", "Sizes & rates"), appUrl("/storage"), false],
-    ["calendar_add_on", label("Đặt kho ngay", "Book now"), label("Giữ chỗ kho phù hợp", "Reserve a unit"), appUrl("/customer/dashboard"), false],
+    ["calendar_add_on", label("Đặt kho ngay", "Book now"), label("Giữ chỗ kho phù hợp", "Reserve a unit"), appUrl("/storage"), false],
     ["chat", label("Chat Zalo", "Zalo chat"), label("Nhắn tin trực tiếp với GoBox", "Message GoBox directly"), SUPPORT_CONTACT.zalo, true],
     ["support_agent", label("Trung tâm hỗ trợ", "Help centre"), label("Câu hỏi thường gặp & gửi yêu cầu", "FAQs & requests"), appUrl("/help"), false],
   ];
@@ -231,7 +264,7 @@ export default function ContactPage() {
             </div>
           </section>
 
-          <ContactForm label={label} />
+          <ContactForm label={label} initialForm={initialForm} />
         </div>
 
         {/* Facility map (same block as the home page) */}

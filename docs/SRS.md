@@ -64,7 +64,7 @@ The system lets a self-storage company with several facilities:
 
 | Term | Meaning |
 |---|---|
-| Facility | A physical storage site (e.g. "Thu Duc Self Storage"). |
+| Facility | A physical storage site (e.g. "Gobox 1"). |
 | Unit | One storage space that can be rented, identified by a code such as `A-101`. |
 | Unit type | A size class (Small / Medium / Large) with standard dimensions. |
 | Reservation | A temporary hold on a unit before payment and check-in. |

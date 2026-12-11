@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
-import { House, Coins, MapPin, Headset, Package, KeyRound, CalendarPlus, CircleUserRound, ChevronDown } from "lucide-react";
+import { useCustomerActivity } from "../context/CustomerActivityContext";
+import { Undo2, House, Coins, MapPin, Headset, Package, CalendarPlus, CircleUserRound, ChevronDown, ArrowUpRight } from "lucide-react";
 import { useAuth } from "../hooks/useAuth";
 import { useLanguage } from "../context/LanguageContext";
 import { useSignalR } from "../context/SignalRContext";
@@ -10,14 +11,15 @@ import goboxWordmark from "../assets/brand/gobox-wordmark.png";
 import LanguageSwitcher from "./LanguageSwitcher";
 import FlagLanguageSwitcher from "./FlagLanguageSwitcher";
 import AuthMenu from "./auth/AuthMenu";
-import StartBookingLink from "./StartBookingLink";
+import "../styles/start-booking.css";
 import { ADMIN_ROLES, BUSINESS_OPERATIONS_ROLES, CUSTOMER_ROLES, MANAGER_ROLES, STAFF_ROLES, getDefaultRouteForUser, hasAnyRole } from "../constants/roles";
+import { activeCustomerNavKey } from "../domain/usecases/storageEntryAccess";
 
 const NAV_DEFINITIONS = [
   { key: "dashboard", labelKey: "nav.customer_home", fallback: "Home", vi: "Trang chủ", to: "/customer/dashboard", icon: House },
-  { key: "rent", labelKey: "nav.rent", fallback: "Rent a Unit", to: "/customer/booking", icon: CalendarPlus },
+  { key: "rent", labelKey: "nav.rent", fallback: "Rent a Unit", to: "/storage", icon: CalendarPlus },
   { key: "my-units", labelKey: "nav.my_units", fallback: "My Units", to: "/customer/my-units", icon: Package },
-  { key: "access", labelKey: "nav.pin_code", fallback: "PIN Code", to: "/customer/access-control", icon: KeyRound },
+  { key: "returns", labelKey: "nav.returns", vi: "Hoàn cọc và trả kho", fallback: "Refunds and returns", to: "/customer/returns", icon: Undo2 },
 ];
 
 const MARKETING_NAV = [
@@ -33,10 +35,23 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
   const { subscribe } = useSignalR();
   const navigate = useNavigate();
   const location = useLocation();
-  // Public marketing pages share the marketing header (section menu, account popup).
+  const { unitCount, caseCount } = useCustomerActivity();
+  function navLabel(item) {
+    const label = lang === "vi" && item.vi ? item.vi : t(item.labelKey, item.fallback);
+    const count = item.key === "my-units" ? unitCount : item.key === "returns" ? caseCount : 0;
+    return count > 0 ? `${label} (${count})` : label;
+  }
+  const isStaffRole = hasAnyRole(user?.roles || [], [...ADMIN_ROLES, ...BUSINESS_OPERATIONS_ROLES, ...MANAGER_ROLES, ...STAFF_ROLES]);
+  const isCustomerOnly = Boolean(user) &&
+    hasAnyRole(user?.roles || [], CUSTOMER_ROLES) &&
+    !isStaffRole;
+  const isStorageRoute = location.pathname === "/storage" || location.pathname.startsWith("/storage/");
+  // Unified Pricing (/storage) shows the Customer shell for signed-in Customers and the public header for Guests.
+  const isCustomerPortal = location.pathname.startsWith("/customer/") || (isCustomerOnly && isStorageRoute);
+  const displayUserBadge = showUserBadge && !isCustomerPortal;
   const isHome = location.pathname === "/home";
-  const isMarketing = isHome || ["/contact", "/locations", "/storage"].includes(location.pathname) || location.pathname.startsWith("/storage/");
-  const isCorePortal = location.pathname.startsWith("/customer/") || location.pathname.startsWith("/staff/") || (location.pathname === "/account/profile" && !hasAnyRole(user?.roles || [], [...ADMIN_ROLES, ...MANAGER_ROLES, ...BUSINESS_OPERATIONS_ROLES]));
+  const isMarketing = isHome || ["/contact", "/locations"].includes(location.pathname) || (!isCustomerOnly && isStorageRoute);
+  const isCorePortal = isCustomerPortal || location.pathname.startsWith("/staff/") || (location.pathname === "/account/profile" && !hasAnyRole(user?.roles || [], [...ADMIN_ROLES, ...MANAGER_ROLES, ...BUSINESS_OPERATIONS_ROLES]));
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(() => window.scrollY > 24);
   useEffect(() => {
@@ -49,16 +64,27 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
   const [activeSection, setActiveSection] = useState("");
   const navLockRef = useRef(0); // while a menu-triggered scroll runs, keep the clicked item highlighted
 
-  // Marketing page: header is sticky, so anchor jumps must stop below it.
+  // Measure live sticky header height into a shared CSS variable (--gobox-header-height)
+  // so sticky sub-bars (like BookingStepper) and anchor/validation scrolling stay aligned on every viewport and zoom level.
   useEffect(() => {
-    if (!isMarketing || !headerRef.current) return undefined;
+    if ((!isMarketing && !isCustomerPortal) || !headerRef.current) return undefined;
     const root = document.documentElement;
-    const apply = () => { root.style.scrollPaddingTop = `${headerRef.current?.offsetHeight || 0}px`; };
+    const apply = () => {
+      const h = headerRef.current?.offsetHeight || 0;
+      root.style.setProperty("--gobox-header-height", `${h}px`);
+      if (isMarketing) {
+        root.style.scrollPaddingTop = `${h}px`;
+      }
+    };
     apply();
     const ro = new ResizeObserver(apply);
     ro.observe(headerRef.current);
-    return () => { ro.disconnect(); root.style.scrollPaddingTop = ""; };
-  }, [isMarketing]);
+    return () => {
+      ro.disconnect();
+      root.style.removeProperty("--gobox-header-height");
+      if (isMarketing) root.style.scrollPaddingTop = "";
+    };
+  }, [isMarketing, isCustomerPortal]);
 
   // Marketing page: highlight the menu item of the section currently on screen.
   useEffect(() => {
@@ -159,12 +185,8 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
     window.location.assign(siteUrl("/home"));
   };
 
-  // The storage catalog is the customer "Home": highlight that menu item there.
+  // Highlight active customer menu item from the route when rendered by the shared shell.
   const activeKey = active || activeKeyForPath(location.pathname);
-  const isStaffRole = hasAnyRole(user?.roles || [], [...ADMIN_ROLES, ...BUSINESS_OPERATIONS_ROLES, ...MANAGER_ROLES, ...STAFF_ROLES]);
-  const isCustomerOnly = Boolean(user) &&
-    hasAnyRole(user?.roles || [], CUSTOMER_ROLES) &&
-    !hasAnyRole(user?.roles || [], [...ADMIN_ROLES, ...BUSINESS_OPERATIONS_ROLES, ...MANAGER_ROLES, ...STAFF_ROLES]);
   // The shared header is not told by the page, so read the same rules from the path:
   // staff screens and an employee's own profile hide the customer menu.
   const hideForPath = location.pathname.startsWith("/staff/") ||
@@ -172,7 +194,7 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
   const shouldHideCustomerNav = isMarketing || hideCustomerNav || hideForPath || (isStaffRole && (active === "ops" || active === "staff"));
 
   return (
-    <header ref={headerRef} className={`g5-header ${isMarketing ? "gobox-public-header sticky top-0" : "relative"} ${isHome ? "gobox-overlay-header" : ""} ${scrolled ? "is-scrolled" : ""} z-50 border-b border-zinc-200/80 dark:border-zinc-800 bg-white/85 dark:bg-zinc-900/85 backdrop-blur-md`}>
+    <header ref={headerRef} className={`g5-header ${isCustomerPortal ? "gobox-customer-header" : ""} ${isMarketing ? "gobox-public-header sticky top-0" : isCustomerPortal ? "sticky top-0" : "relative"} ${isHome ? "gobox-overlay-header" : ""} ${scrolled ? "is-scrolled" : ""} z-50 border-b border-zinc-200/80 dark:border-zinc-800 bg-white/85 dark:bg-zinc-900/85 backdrop-blur-md`}>
       <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between px-4 lg:px-6">
         <div className="flex items-center gap-6">
           <Link
@@ -202,7 +224,7 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
           <nav className="hidden items-center gap-1 lg:flex">
             {NAV_DEFINITIONS.map((item) => {
               const isProtected = item.key !== "rent" && item.key !== "home";
-              const label = lang === "vi" && item.vi ? item.vi : t(item.labelKey, item.fallback);
+              const label = navLabel(item);
               const handleItemClick = (e) => {
                 if (isProtected && !user) {
                   e.preventDefault();
@@ -227,7 +249,7 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
         )}
 
         <div className="flex shrink-0 items-center gap-2 sm:gap-3 text-[12px] font-semibold text-[#3a475a]">
-          {(!isMarketing && !shouldHideCustomerNav) && (
+          {(!isMarketing && !shouldHideCustomerNav && !isCustomerPortal) && (
             <a href={appUrl("/help")} aria-current={active === "support" ? "page" : undefined} aria-label={lang === "vi" ? "Hỗ trợ" : "Help"}
               className="flex shrink-0 items-center gap-1.5 rounded-[6px] px-2 py-2 text-[14px] font-semibold text-ds-ink transition hover:bg-ds-sunken hover:text-ds-primary dark:text-zinc-100 dark:hover:bg-zinc-800">
               <Headset size={20} strokeWidth={1.7} aria-hidden="true" />
@@ -241,8 +263,11 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
 
           {isMarketing ? (
             <>
-              <StartBookingLink>{lang === "vi" ? "Đặt kho ngay" : "Book storage now"}</StartBookingLink>
-              {!user && <AuthMenu lang={lang} hideTrigger />}
+              <a href={appUrl("/login")} className="gobox-start-booking">
+                {lang === "vi" ? "Vào trang quản lý kho" : "Manage my storage"}
+                <ArrowUpRight size={20} aria-hidden="true" />
+              </a>
+              <AuthMenu lang={lang} hideTrigger />
             </>
           ) : !user ? (
             <AuthMenu lang={lang} />
@@ -263,7 +288,7 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
                     isCorePortal ? <CircleUserRound size={26} strokeWidth={1.7} aria-hidden="true" /> : (user.fullName || user.email || "U").charAt(0).toUpperCase()
                   )}
                 </div>
-                {showUserBadge && !isMarketing && (
+                {displayUserBadge && !isMarketing && (
                   <div className="hidden leading-tight sm:block">
                     <div className="max-w-[150px] truncate text-[13px] font-semibold">
                       {user.fullName || user.email?.split("@")[0]}
@@ -274,7 +299,7 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
                     </div>
                   </div>
                 )}
-                <span className={`text-ds-muted ${showUserBadge && !isMarketing ? "flex sm:hidden" : "flex"}`} aria-hidden="true"><ChevronDown size={16} /></span>
+                <span className={`text-ds-muted ${displayUserBadge && !isMarketing ? "flex sm:hidden" : "flex"}`} aria-hidden="true"><ChevronDown size={16} /></span>
               </button>
 
               {menuOpen && (
@@ -363,11 +388,11 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
       )}
 
       {!shouldHideCustomerNav && (
-        <nav aria-label={t("nav.customer_portal", "Ứng dụng kho")} className="flex justify-center gap-1 overflow-x-auto border-t border-zinc-200 px-2 py-2 lg:hidden">
+        <nav aria-label={t("nav.customer_portal", "Ứng dụng kho")} className="flex justify-start gap-1 overflow-x-auto border-t border-zinc-200 px-2 py-2 lg:hidden">
           {NAV_DEFINITIONS.map((item) => (
             <Link key={item.key} to={item.to} aria-current={item.key === activeKey ? "page" : undefined}
               className={`inline-flex items-center gap-2 whitespace-nowrap px-3 py-2 text-sm ${item.key === activeKey ? "font-bold underline" : "font-medium"}`}>
-              <item.icon size={18} strokeWidth={1.7} aria-hidden="true" />{lang === "vi" && item.vi ? item.vi : t(item.labelKey, item.fallback)}
+              <item.icon size={18} strokeWidth={1.7} aria-hidden="true" />{navLabel(item)}
             </Link>
           ))}
         </nav>
@@ -497,12 +522,7 @@ function Header({ active, showUserBadge = true, hideCustomerNav = false }) {
 
 // Highlighted menu item for the shared header, which is not told by the page.
 function activeKeyForPath(pathname) {
-  if (pathname === "/customer/dashboard") return "dashboard";
-  if (pathname.startsWith("/storage")) return "home";
-  if (pathname === "/customer/booking" || pathname === "/customer/qr-payment") return "rent";
-  if (pathname === "/customer/my-units") return "my-units";
-  if (pathname === "/customer/access-control") return "access";
-  return undefined;
+  return activeCustomerNavKey(pathname);
 }
 
 // Customer pages share one header drawn by AppRoutes outside the page transition, so the menu

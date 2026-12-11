@@ -341,7 +341,7 @@ export default function ManagerAgreementDetailPage() {
                 <div>
                   <span className="text-slate-400 block text-[11px]">Cơ sở lưu trữ:</span>
                   <strong className="text-slate-900">
-                    {agreement.facilityName || (agreement.facilityId ? `Cơ sở #${agreement.facilityId}` : "Cơ sở Thu Duc Self Storage")}
+                    {agreement.facilityName || (agreement.facilityId ? `Cơ sở #${agreement.facilityId}` : "Cơ sở Gobox 1")}
                   </strong>
                   {agreement.facilityCode && <span className="ml-1.5 font-mono text-[10px] bg-slate-100 px-1.5 py-0.5 rounded text-slate-600">{agreement.facilityCode}</span>}
                 </div>

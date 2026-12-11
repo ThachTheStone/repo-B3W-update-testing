@@ -138,7 +138,7 @@ export function useSupport() {
   }, [tickets, activeTicketTab]);
 
   const primaryRental = activeRentals[0] || null;
-  const facilityName = facilityNameState || primaryRental?.facilityName || "Thu Duc Self Storage";
+  const facilityName = facilityNameState || primaryRental?.facilityName || "Gobox 1";
 
   const addTicket = async () => {
     if (submitLock.current) return;

@@ -17,9 +17,9 @@ SELECT f.id,u.id,r.rate,r.rate,r.fee,'2026-01-01',@manager
 FROM core.facilities f CROSS JOIN core.unit_types u JOIN @rates r ON r.code=u.code
 WHERE f.code IN ('HCM-TD','HN-CG') AND NOT EXISTS(SELECT 1 FROM core.facility_rates p WHERE p.facility_id=f.id AND p.unit_type_id=u.id);
 INSERT INTO core.storage_units(facility_id,unit_type_id,area_id,unit_code,floor_label,zone_label,physical_status,is_listed,notes)
-SELECT f.id,u.id,a.id,CONCAT('V2-',f.code,'-',u.code,'-',s.n),'1','V2','available',1,N'LOCAL SYNTHETIC V2 unit; not proof of real freezer equipment.'
+SELECT f.id,u.id,a.id,CONCAT(CASE f.code WHEN 'HCM-TD' THEN 'Gobox1-' ELSE 'Gobox2-' END,CASE WHEN u.code LIKE 'FRZ-%' THEN 'COLD-' ELSE '' END,CASE RIGHT(u.code,1) WHEN 'S' THEN 'A' WHEN 'M' THEN 'B' ELSE 'C' END,s.n),'1','V2','available',1,N'LOCAL SYNTHETIC V2 unit; not proof of real freezer equipment.'
 FROM core.facilities f CROSS JOIN core.unit_types u JOIN @rates r ON r.code=u.code
 CROSS JOIN (VALUES(1),(2)) s(n)
 CROSS APPLY(SELECT TOP 1 id FROM core.facility_areas WHERE facility_id=f.id AND is_active=1 ORDER BY id) a
-WHERE f.code IN ('HCM-TD','HN-CG') AND NOT EXISTS(SELECT 1 FROM core.storage_units x WHERE x.facility_id=f.id AND x.unit_code=CONCAT('V2-',f.code,'-',u.code,'-',s.n));
+WHERE f.code IN ('HCM-TD','HN-CG') AND NOT EXISTS(SELECT 1 FROM core.storage_units x WHERE x.facility_id=f.id AND x.unit_code IN (CONCAT('V2-',f.code,'-',u.code,'-',s.n),CONCAT(CASE f.code WHEN 'HCM-TD' THEN 'Gobox1-' ELSE 'Gobox2-' END,CASE WHEN u.code LIKE 'FRZ-%' THEN 'COLD-' ELSE '' END,CASE RIGHT(u.code,1) WHEN 'S' THEN 'A' WHEN 'M' THEN 'B' ELSE 'C' END,s.n)));
 COMMIT;

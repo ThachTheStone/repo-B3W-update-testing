@@ -32,18 +32,20 @@ function Footer() {
   const { user } = useAuth();
   const { pathname } = useLocation();
   const sharedPage = /^\/(help|account)(\/|$)/.test(pathname);
+  const isStorageRoute = pathname === "/storage" || pathname.startsWith("/storage/");
   let dashboard;
   if (pathname.startsWith("/customer/")) dashboard = "/customer/dashboard";
   else if (pathname.startsWith("/staff/")) dashboard = "/staff/dashboard";
-  else if (sharedPage && user) dashboard = getDefaultRouteForUser(user);
+  else if ((sharedPage || isStorageRoute) && user) dashboard = getDefaultRouteForUser(user);
   const isCustomer = dashboard === "/customer/dashboard";
+  if (isCustomer) return null;
   const label = (vi, en) => (lang === "vi" ? vi : en);
 
   const columns = [
     {
       title: dashboard && !isCustomer ? label("Công việc", "Workspace") : label("Dịch vụ", "Services"),
       items: isCustomer ? [
-        [label("Thuê ô kho", "Rent a unit"), "/customer/booking"],
+        [label("Thuê ô kho", "Rent a unit"), "/storage"],
         [label("Kho của tôi", "My units"), "/customer/my-units"],
         [label("Thanh toán & hóa đơn", "Payments & invoices"), "/customer/billing"],
       ] : dashboard === "/staff/dashboard" ? [
