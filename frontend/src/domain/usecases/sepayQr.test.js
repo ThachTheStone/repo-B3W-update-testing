@@ -8,27 +8,34 @@ import {
   isConfirmedPaidStatus,
   isUsableQrImageUrl,
   resolveOrderQrCandidates,
+  SEPAY_CONFIG,
   toLocalIsoDate,
   todayInTimeZone,
 } from "../../constants/sepayConfig.js";
 
 test("buildSePayQrUrl builds valid SePay QR URL with bank, account, amount and memo", () => {
-  const url = new URL(buildSePayQrUrl({ amount: 1768000, description: "RSV2026120612345" }));
+  const url = new URL(buildSePayQrUrl({ amount: 1768000, accountNo: "0123456789", description: "RSV2026120612345" }));
   assert.equal(url.origin, "https://qr.sepay.vn");
   assert.equal(url.pathname, "/img");
   assert.equal(url.searchParams.get("bank"), "Techcombank");
-  assert.equal(url.searchParams.get("acc"), "19072510876018");
+  assert.equal(url.searchParams.get("acc"), "0123456789");
   assert.equal(url.searchParams.get("amount"), "1768000");
   assert.equal(url.searchParams.get("des"), "RSV2026120612345");
 });
 
 test("buildVietQrFallbackUrl includes holder and qronly template", () => {
-  const url = new URL(buildVietQrFallbackUrl({ amount: 500000, description: "RSV001" }));
+  const url = new URL(buildVietQrFallbackUrl({ amount: 500000, description: "RSV001", accountNo: "0123456789", accountName: "GOBOX TEST" }));
   assert.equal(url.origin, "https://vietqr.app");
   assert.equal(url.searchParams.get("template"), "qronly");
   assert.equal(url.searchParams.get("amount"), "500000");
   assert.equal(url.searchParams.get("des"), "RSV001");
-  assert.ok(url.searchParams.get("holder"));
+  assert.equal(url.searchParams.get("holder"), "GOBOX TEST");
+});
+
+test("#107: no account number or holder name is hard-coded as default", () => {
+  assert.equal(SEPAY_CONFIG.accountNo, "");
+  assert.equal(SEPAY_CONFIG.accountName, "");
+  assert.deepEqual(resolveOrderQrCandidates({ transferContent: "DH1", bankCode: "Techcombank", accountNo: "", amount: 5000 }), []);
 });
 
 test("durationToMonths and toLocalIsoDate normalize booking inputs", () => {
@@ -78,10 +85,10 @@ test("buildBookingQrOrder preserves live BE reservation, checkout, unitCode, and
       amount: 3920000,
       vietQr: {
         bankCode: "Techcombank",
-        accountNo: "19072510876018",
-        accountName: "NGUYEN TAN DUNG",
+        accountNo: "0123456789",
+        accountName: "GOBOX TEST",
         transferContent: "DH77",
-        qrImageUrl: "https://qr.sepay.vn/img?bank=Techcombank&acc=19072510876018&amount=3920000&des=DH77",
+        qrImageUrl: "https://qr.sepay.vn/img?bank=Techcombank&acc=0123456789&amount=3920000&des=DH77",
       },
     },
   });

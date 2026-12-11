@@ -1,5 +1,7 @@
 // SePay / VietQR third-party QR configuration for customer QR checkout.
 // Override any field in fe/.env.local using VITE_SEPAY_* variables.
+// #107: no default account number or holder name. The repo is public; set VITE_SEPAY_ACCOUNT_NO
+// and VITE_SEPAY_ACCOUNT_NAME locally. Live orders use the account returned by the backend.
 export const SEPAY_ORDER_STORAGE_KEY = "gobox:qr-payment-order";
 
 const env = (typeof import.meta !== "undefined" && import.meta.env) || {};
@@ -9,8 +11,8 @@ export const SEPAY_CONFIG = Object.freeze({
   fallbackBaseUrl: "https://vietqr.app/img",
   bankCode: env.VITE_SEPAY_BANK_CODE || "Techcombank",
   bankDisplayName: env.VITE_SEPAY_BANK_NAME || "Techcombank (Ngân hàng Kỹ Thương Việt Nam)",
-  accountNo: env.VITE_SEPAY_ACCOUNT_NO || "19072510876018",
-  accountName: env.VITE_SEPAY_ACCOUNT_NAME || "NGUYEN TAN DUNG",
+  accountNo: env.VITE_SEPAY_ACCOUNT_NO || "",
+  accountName: env.VITE_SEPAY_ACCOUNT_NAME || "",
   template: env.VITE_SEPAY_QR_TEMPLATE || "compact",
 });
 
