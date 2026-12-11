@@ -5,20 +5,13 @@ import authApi from "../../services/api/authApi";
 import STORAGE_KEYS from "../../constants/storageKeys";
 import GoogleSignInButton from "./GoogleSignInButton";
 import { handOffToApp } from "./authHandoff";
+import "../../styles/public-auth.css";
 
 // Login / register / OTP popup for the public home page.
-// Styling follows docs/trello.com-DESIGN.md: one action blue (#0065FF), 6px corners,
-// hairline borders, inset 2px focus ring on inputs, flat surfaces.
-
-const inputCls =
-  "h-12 w-full rounded-[6px] border border-ds-line bg-white px-3.5 text-[15px] text-ds-ink outline-none transition " +
-  "placeholder:text-[#8590A2] hover:bg-ds-sunken focus:bg-white focus:shadow-[inset_0_0_0_2px_#388BFF] focus:border-transparent " +
-  "aria-[invalid=true]:border-[#E34935] dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800 dark:focus:bg-zinc-900";
-const primaryBtn =
-  "inline-flex h-12 w-full items-center justify-center gap-2 rounded-[6px] border border-ds-primary bg-ds-primary px-4 text-[16px] font-semibold text-white transition " +
-  "hover:border-ds-primary-hover hover:bg-ds-primary-hover active:bg-ds-primary-active focus-visible:outline-none focus-visible:shadow-[0_0_0_0.2rem_rgba(122,134,154,0.5)] disabled:cursor-not-allowed disabled:opacity-60";
-const linkBtn =
-  "font-semibold text-ds-primary-active hover:text-ds-primary-hover hover:underline focus-visible:outline-none focus-visible:shadow-[0_0_0_0.2rem_rgba(122,134,154,0.5)] rounded-[4px] dark:text-[#579DFF]";
+// Warm storefront styling; authentication behavior remains shared across modes.
+const inputCls = "gobox-auth-input";
+const primaryBtn = "gobox-auth-submit";
+const linkBtn = "gobox-auth-link";
 
 function Field({ id, label, children, hint }) {
   return (
@@ -65,7 +58,16 @@ function Divider({ children }) {
 // Backend errors carry an English message plus a stable errorCode; known codes are translated (#53).
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export default function AuthModal({ mode, onModeChange, onClose, lang = "vi", next }) {
+export default function AuthModal({
+  mode,
+  onModeChange,
+  onClose,
+  lang = "vi",
+  next,
+  sessionExpired = false,
+  standalone = false,
+  onAuthenticated,
+}) {
   const L = (vi, en) => (lang === "vi" ? vi : en);
   // Messages are kept as [vi, en] pairs and translated when drawn, so switching VIE/ENG re-translates
   // an error that is already on screen. Server text that has no translation stays a plain string.
@@ -74,7 +76,14 @@ export default function AuthModal({ mode, onModeChange, onClose, lang = "vi", ne
   const dialogRef = useRef(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [info, setInfo] = useState("");
+  const [info, setInfo] = useState(() =>
+    sessionExpired
+      ? T(
+          "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại để tiếp tục với lựa chọn kho của bạn.",
+          "Your session has expired. Please sign in again to continue with your booking selection."
+        )
+      : ""
+  );
 
   // login
   const [email, setEmail] = useState(() => localStorage.getItem(STORAGE_KEYS.REMEMBERED_EMAIL) || "");
@@ -108,14 +117,16 @@ export default function AuthModal({ mode, onModeChange, onClose, lang = "vi", ne
   const switchMode = (next) => { setError(""); setInfo(""); onModeChange(next); };
 
   // Esc to close, focus first field, keep Tab inside the dialog, lock background scroll.
+  // Standalone page mode (/login, /register) lives in normal document flow and skips modal locks.
   useEffect(() => {
+    if (standalone) return undefined;
     const previous = document.activeElement;
     const lenis = window.__goboxLenis;
     lenis?.stop();
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     const onKey = (e) => {
-      if (e.key === "Escape") { e.preventDefault(); onClose(); return; }
+      if (e.key === "Escape") { e.preventDefault(); onClose?.(); return; }
       if (e.key !== "Tab" || !dialogRef.current) return;
       const items = dialogRef.current.querySelectorAll('button:not([disabled]), input:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])');
       if (!items.length) return;
@@ -130,7 +141,7 @@ export default function AuthModal({ mode, onModeChange, onClose, lang = "vi", ne
       lenis?.start();
       previous?.focus?.();
     };
-  }, [onClose]);
+  }, [onClose, standalone]);
 
   useEffect(() => {
     const t = setTimeout(() => dialogRef.current?.querySelector("input")?.focus(), 30);
@@ -147,6 +158,7 @@ export default function AuthModal({ mode, onModeChange, onClose, lang = "vi", ne
     const token = res?.data?.accessToken;
     if (!token) { setError(T("Máy chủ không trả về phiên đăng nhập.", "The server did not return a session.")); return; }
     setInfo(T("Đăng nhập thành công! Đang chuyển tới tài khoản…", "Signed in! Taking you to your account…"));
+    if (onAuthenticated?.(res) === true) return;
     handOffToApp(token, next);
   };
 
@@ -156,7 +168,7 @@ export default function AuthModal({ mode, onModeChange, onClose, lang = "vi", ne
     catch (err) { setError(errText(err, T("Đăng nhập Google thất bại.", "Google sign-in failed."))); }
     finally { setBusy(false); }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lang]);
+  }, [lang, next]);
 
   const submitLogin = async (e) => {
     e.preventDefault();
@@ -249,21 +261,25 @@ export default function AuthModal({ mode, onModeChange, onClose, lang = "vi", ne
       : L("Đăng nhập", "Sign in");
   const patchReg = (key) => (e) => setReg((r) => ({ ...r, [key]: e.target.value }));
 
-  return createPortal(
-    <div className="fixed inset-0 z-[80] flex items-start justify-center overflow-y-auto bg-[rgba(9,30,66,0.54)] px-4 py-6 sm:items-center sm:py-10"
-      onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }} data-lenis-prevent>
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="auth-modal-title"
-        className="relative w-full max-w-[460px] rounded-[6px] border border-ds-hairline bg-white p-6 text-ds-ink shadow-[0_8px_16px_rgba(9,30,66,0.15)] sm:p-8 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100">
-        <button type="button" onClick={onClose} aria-label={L("Đóng", "Close")}
-          className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-[6px] text-ds-muted transition hover:bg-ds-sunken hover:text-ds-ink focus-visible:outline-none focus-visible:shadow-[0_0_0_0.2rem_rgba(122,134,154,0.5)] dark:text-zinc-400 dark:hover:bg-zinc-800">
-          <span className="material-symbols-outlined text-[22px]" aria-hidden="true">close</span>
-        </button>
+  const card = (
+      <div
+        ref={dialogRef}
+        role={standalone ? undefined : "dialog"}
+        aria-modal={standalone ? undefined : "true"}
+        aria-labelledby="auth-modal-title"
+        className={`public-font-trial gobox-auth-dialog${standalone ? " gobox-auth-dialog--standalone" : ""}`}
+      >
+        {!standalone && (
+          <button type="button" onClick={onClose} aria-label={L("Đóng", "Close")}
+            className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-[6px] text-ds-muted transition hover:bg-ds-sunken hover:text-ds-ink focus-visible:outline-none focus-visible:shadow-[0_0_0_0.2rem_rgba(122,134,154,0.5)] dark:text-zinc-400 dark:hover:bg-zinc-800">
+            <span className="material-symbols-outlined text-[22px]" aria-hidden="true">close</span>
+          </button>
+        )}
 
-        <h2 id="auth-modal-title" className="pr-10 text-[24px] font-semibold leading-tight">{title}</h2>
+        <h2 id="auth-modal-title" className={`${standalone ? "" : "pr-10 "}text-[24px] font-semibold leading-tight`}>{title}</h2>
 
         {mode === "login" && (
           <div className="mt-5 space-y-4">
-            <p className="text-[14px] text-ds-muted dark:text-zinc-400">{L("Đăng nhập với", "Sign in with")}</p>
             <GoogleSignInButton onCredential={onGoogle} lang={lang} />
             <Divider>{L("Hoặc đăng nhập với GoBox", "Or sign in with GoBox")}</Divider>
             <form onSubmit={submitLogin} className="space-y-3" noValidate>
@@ -367,6 +383,14 @@ export default function AuthModal({ mode, onModeChange, onClose, lang = "vi", ne
           </form>
         )}
       </div>
+  );
+
+  if (standalone) return card;
+
+  return createPortal(
+    <div className="gobox-auth-overlay"
+      onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }} data-lenis-prevent>
+      {card}
     </div>,
     document.body
   );

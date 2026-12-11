@@ -1,0 +1,38 @@
+.gobox-about-story { padding: 0; }
+.gobox-about-panorama { position: relative; margin: 0; width: 100%; height: calc(100vh - var(--about-header-height, 88px)); height: calc(100svh - var(--about-header-height, 88px)); overflow: hidden; background: #615344; }
+.gobox-about-photo { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center; }
+.gobox-about-panorama::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 25%,rgba(25,21,17,.35) 50%,rgba(25,21,17,.85)); pointer-events: none; }
+.gobox-about-overlay { position: absolute; z-index: 1; bottom: clamp(32px,6vh,72px); left: clamp(24px,4vw,64px); width: min(560px, 48%); right: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 24px; }
+.gobox-about-signature { position: absolute; z-index: 1; right: clamp(24px,4vw,64px); left: auto; bottom: clamp(32px,6vh,72px); width: clamp(180px,22vw,300px); }
+.gobox-about-signature img { display: block; width: 100%; height: auto; filter: brightness(0) invert(1); }
+html body .public-font-trial .gobox-about-overlay p { color: #fff !important; font-size: clamp(18px,1.7vw,25px); line-height: 1.55; max-width: 56ch; margin: 0; text-wrap: pretty; }
+.gobox-about-action { display: inline-flex; align-items: center; gap: 32px; min-height: 48px; padding: 12px 24px; background: #fdfcf7; color: #282828; text-decoration: none; }
+.gobox-about-action:hover { background: #e8e6dd; }
+.gobox-about-action:focus-visible { outline: 2px solid white; outline-offset: 5px; }
+@supports(animation-timeline: view()) {
+  @media(prefers-reduced-motion:no-preference) {
+    .gobox-about-photo { animation: gobox-about-enter linear both; animation-timeline: view(); animation-range: entry 0% entry 100%; }
+    @keyframes gobox-about-enter { from { transform: scale(1.06); } to { transform: scale(1); } }
+  }
+}
+@media(max-width:900px) {
+  .gobox-about-photo { object-position: 65% center; }
+  .gobox-about-overlay { left: 20px; right: 20px; width: auto; bottom: 32px; gap: 20px; }
+  .gobox-about-signature { left: auto; right: 20px; top: 32px; bottom: auto; width: 180px; }
+  .gobox-about-action { font-size: 15px; padding: 12px 18px; }
+}
+
+/* Only the opening keyword moves; the description and CTA remain still. */
+.gobox-about-keywords { display: grid; overflow: hidden; width: 100%; padding-block: 8px; }
+.gobox-about-keywords span { grid-area: 1 / 1; color: #fff; font-size: clamp(28px,3.2vw,46px); font-weight: 600; line-height: 1.25; text-decoration: underline; text-decoration-color: #d8b78d; text-decoration-thickness: 2px; text-underline-offset: 8px; padding-bottom: 12px; opacity: 0; animation: gobox-about-keyword 12s infinite; }
+@keyframes gobox-about-keyword {
+  0% { opacity: 0; transform: translateY(100%); }
+  4%, 29% { opacity: 1; transform: translateY(0); }
+  33.333%, 100% { opacity: 0; transform: translateY(-100%); }
+}
+@media(prefers-reduced-motion:reduce) {
+  .gobox-about-keywords span { animation: none; opacity: 0; transform: none; }
+  .gobox-about-keywords span:first-child { opacity: 1; }
+}
+
+@media(max-width:900px) { .gobox-about-panorama::after { background: linear-gradient(rgba(25,21,17,.45),transparent 30%,rgba(25,21,17,.85)); } }

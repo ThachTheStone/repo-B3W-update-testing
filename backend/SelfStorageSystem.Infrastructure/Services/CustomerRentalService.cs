@@ -235,6 +235,10 @@ public partial class CustomerRentalService : ICustomerRentalService
                 Dimensions = dimensions,
                 AreaM2 = unitType?.AreaM2,
                 VolumeM3 = unitType?.VolumeM3,
+                FacilityToday = localToday,
+                CancellableReservationId = r.Status == RentalAgreementStatusConstants.Draft && r.CheckedInAt == null
+                    && reservation?.Status is (ReservationStatusConstants.Pending or ReservationStatusConstants.AwaitingDeposit or ReservationStatusConstants.Confirmed)
+                    ? reservation.Id : null,
                 StartDate = r.StartDate,
                 EndDate = r.EndDate,
                 ActualEndDate = r.ActualEndDate,
@@ -1198,7 +1202,8 @@ public partial class CustomerRentalService : ICustomerRentalService
 
             throw AppException.FromError(RentalErrors.InvalidMoveOutDate);
 
-
+        if (request.RequestedMoveOutDate < agreement.StartDate || request.RequestedMoveOutDate > agreement.EndDate)
+            throw AppException.FromError(RentalErrors.MoveOutOutsideContract);
 
         var existingPendingMoveOut = await _dbContext.MoveOutRequests
 
@@ -2592,7 +2597,8 @@ public partial class CustomerRentalService : ICustomerRentalService
 
     public async Task<IReadOnlyList<CustomerPendingRefundDto>> GetPendingBankInfoRefundsAsync(
         long customerId,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool includeProcessing = false)
     {
         // Refund still "pending" = manager has not received bank info yet.
         var refunds = await _dbContext.Refunds
@@ -2602,7 +2608,11 @@ public partial class CustomerRentalService : ICustomerRentalService
             .Include(r => r.Agreement)
                 .ThenInclude(a => a!.UnitAllocations)
                     .ThenInclude(ua => ua.StorageUnit)
-            .Where(r => r.Status == RefundStatusConstants.Pending
+            .Where(r => (r.Status == RefundStatusConstants.Pending
+                        || (includeProcessing && (r.Status == RefundStatusConstants.Requested
+                            || r.Status == RefundStatusConstants.Approved
+                            || r.Status == RefundStatusConstants.PendingCounterPayout
+                            || r.Status == RefundStatusConstants.PendingManagerPayout)))
                         && r.Amount > 0m
                         && ((r.Agreement != null && r.Agreement.CustomerId == customerId)
                             || (r.Agreement == null && r.RequestedBy == customerId)))

@@ -5,7 +5,6 @@ import { useAuth } from "../hooks/useAuth";
 import { useLanguage } from "../context/LanguageContext";
 import { siteUrl } from "../config/portals";
 import BrandLogo from "../components/BrandLogo";
-import ThemeSwitcher from "../components/ThemeSwitcher";
 import Footer from "../components/Footer";
 import { HELP_TOPICS, POPULAR, SUPPORT_CONTACT, findFaq, searchHelp } from "../data/helpTopics";
 
@@ -42,7 +41,7 @@ function HelpTopBar({ user, onRequest }) {
           </Link>
         </div>
         <nav aria-label={tx("Tài khoản hỗ trợ")} className="flex shrink-0 items-center gap-1 text-[14px] text-ds-ink dark:text-zinc-100">
-          <span className="mr-2 hidden sm:inline-flex"><ThemeSwitcher /></span>
+
           <button type="button" onClick={onRequest} className={`rounded-[6px] px-2.5 py-2 font-semibold hover:bg-ds-sunken hover:text-ds-primary dark:hover:bg-zinc-800 ${focusRing}`}>
             {tx("Gửi yêu cầu")}
           </button>

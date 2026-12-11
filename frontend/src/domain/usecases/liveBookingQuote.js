@@ -1,16 +1,49 @@
-// Keep the full contract breakdown separate from the amount due at checkout.
+// Keep the full contract breakdown separate from the first payment due at checkout,
+// preserving first-period tax (taxAmount) distinct from full-contract tax (totalTaxAmount).
 export function getLiveBookingQuote(pricing) {
+  const months = Math.max(1, Number(pricing?.durationMonths) || 1);
+  const storage = Number(pricing?.rentSubtotal ?? 0);
+  const baseMonthlyRate =
+    pricing?.baseMonthlyRate != null
+      ? Number(pricing.baseMonthlyRate)
+      : Math.round(storage / months);
+  const deposit = Number(pricing?.depositAmount ?? 0);
+  const discount = Number(pricing?.discountAmount ?? 0);
+  const bookingFee = Number(pricing?.bookingFee ?? 0);
+  const vatRatePercent = Number(pricing?.vatRatePercent ?? 0);
+
+  // Backend PricingEngine.cs:
+  // - taxAmount = VAT for first billing period (max(0, baseMonthlyRate - discount) + bookingFee) * vatRatePercent / 100
+  // - totalTaxAmount = VAT across full contract (max(0, rentSubtotal - discount) + bookingFee) * vatRatePercent / 100
+  const hasExplicitFirstTax = pricing?.taxAmount != null;
+  const totalTax = Number(pricing?.totalTaxAmount ?? pricing?.taxAmount ?? 0);
+  const firstPeriodTax = hasExplicitFirstTax
+    ? Number(pricing.taxAmount)
+    : months === 1
+      ? totalTax
+      : 0;
+
+  const contractTaxableSubtotal = Math.max(0, storage - discount) + bookingFee;
+  const firstMonthRentNet = Math.max(0, baseMonthlyRate - discount);
+
   return {
-    storage: pricing.rentSubtotal,
-    months: pricing.durationMonths,
+    baseMonthlyRate,
+    storage,
+    months,
+    remainingMonths: Math.max(0, months - 1),
     shipping: 0,
     airConditioning: 0,
-    subtotal: pricing.rentSubtotal,
-    tax: pricing.totalTaxAmount,
-    deposit: pricing.depositAmount,
-    discount: pricing.discountAmount,
-    bookingFee: pricing.bookingFee,
-    total: pricing.totalContractAmount,
-    firstPayment: pricing.firstPaymentAmount,
+    subtotal: storage,
+    contractTaxableSubtotal,
+    tax: totalTax,
+    firstPeriodTax,
+    vatRatePercent,
+    deposit,
+    discount,
+    bookingFee,
+    firstMonthRentNet,
+    total: Number(pricing?.totalContractAmount ?? 0),
+    firstPayment: Number(pricing?.firstPaymentAmount ?? 0),
+    appliedPromotionCode: pricing?.appliedPromotionCode || "",
   };
 }

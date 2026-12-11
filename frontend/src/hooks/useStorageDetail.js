@@ -118,7 +118,7 @@ export function useStorageDetail() {
             categoryName,
             typeName: categoryName,
             fitNote: unitType?.description || "",
-            storageMode: picked.storageMode ?? unitType?.storageMode ?? (unitType?.code?.startsWith("FRZ-") || picked.unitCode?.includes("-FRZ-") ? "frozen" : null),
+            storageMode: picked.storageMode ?? unitType?.storageMode ?? (unitType?.code?.startsWith("FRZ-") || (picked.unitCode?.includes("-FRZ-") || picked.unitCode?.includes("-COLD-")) ? "frozen" : null),
             rentPrice: picked.monthlyRate ?? picked.monthlyPrice ?? 0,
             image: picked.imageUrl || getStorageUnitPhoto(unitType?.code, picked.id),
           });
@@ -228,7 +228,7 @@ export function useStorageDetail() {
   const [bookingLoading, setBookingLoading] = useState(false);
   const [bookingError, setBookingError] = useState("");
 
-  const unitStorageMode = unit?.storageMode ?? (unit?.unitCode?.includes("-FRZ-") ? "frozen" : null);
+  const unitStorageMode = unit?.storageMode ?? ((unit?.unitCode?.includes("-FRZ-") || unit?.unitCode?.includes("-COLD-")) ? "frozen" : null);
   const canSubmit = !getGoodsError(goods.goodsCategories, goods.goodsDescription, lang, unitStorageMode) && Boolean(unit) && agreeTerms && agreeLock && !pricingLoading && !bookingLoading && !isCustomDateInvalid && !pricingError;
 
   const submitBooking = async () => {

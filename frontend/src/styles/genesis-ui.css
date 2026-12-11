@@ -1,5 +1,5 @@
-/* Genesis-style visual layer. Presentation only: no markup, routes or behaviour.
-   Remove the import in main.jsx to go back to the previous look. */
+/* LEGACY layout compatibility. Home Core is the current design authority:
+   docs/design/HOME_CORE.md. Retained for management; not a rollback target. */
 
 /* ---- Tokens (light mode; dark mode keeps its earthy green palette) ---- */
 html:not(.dark) {

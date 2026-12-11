@@ -34,3 +34,13 @@ test("HTTPS local origins preserve default port rather than forcing HTTP port 80
   assert.deepEqual(getPortalOrigins("https://localhost"), {site:"https://localhost",app:"https://app.localhost"});
   assert.deepEqual(getPortalOrigins("http://localhost"), {site:"http://localhost",app:"http://app.localhost"});
 });
+
+test("public prices work on both hosts and locations keep query and hash", () => {
+  const origins = getPortalOrigins("https://gobox.com");
+  for (const host of [origins.site, origins.app]) {
+    for (const path of ["/storage", "/storage/9?facilityId=2#details"]) {
+      assert.equal(getPortalRedirect(new URL(host + path), origins), null);
+    }
+  }
+  assert.equal(getPortalRedirect(new URL("https://app.gobox.com/locations?city=HN#locations"), origins), "https://gobox.com/locations?city=HN#locations");
+});

@@ -1,0 +1,59 @@
+/* Home Core v1. Scoped to Customer/Staff, including body-portaled dialogs.
+   Management keeps its existing UI. See docs/design/HOME_CORE.md. */
+html[data-gobox-portal] {
+  --g5-bg: #fdfcf7; --g5-surface: #fffefa; --g5-ink: #282828; --g5-muted: #655e54; --g5-line: #deddd7; --g5-accent: #282828;
+  --ds-primary: #282828; --ds-primary-hover: #4e493f; --ds-primary-active: #403b34; --ds-primary-soft: #eeeae2; --ds-navy: #282828; --ds-list: #f1f0ea; --ds-focus: #9b442c;
+  --color-ds-primary: #282828; --color-ds-primary-hover: #4e493f; --color-ds-primary-active: #403b34; --color-ds-primary-soft: #eeeae2;
+  --color-ds-navy: #282828; --color-ds-ink: #282828; --color-ds-muted: #655e54; --color-ds-line: #deddd7; --color-ds-hairline: #deddd7; --color-ds-sunken: #f1f0ea; --color-ds-list: #f1f0ea;
+  --color-zinc-50: #fdfcf7; --color-zinc-100: #f1f0ea; --color-zinc-200: #deddd7; --color-zinc-300: #c8c1b6; --color-zinc-400: #938b7e; --color-zinc-500: #766e62; --color-zinc-600: #655e54; --color-zinc-700: #4e493f; --color-zinc-800: #403b34; --color-zinc-900: #282828; --color-zinc-950: #201e1b;
+  --color-slate-50: #fdfcf7; --color-slate-100: #f1f0ea; --color-slate-200: #deddd7; --color-slate-300: #c8c1b6; --color-slate-400: #938b7e; --color-slate-500: #766e62; --color-slate-600: #655e54; --color-slate-700: #4e493f; --color-slate-800: #403b34; --color-slate-900: #282828;
+}
+html[data-gobox-portal] body { background: #fdfcf7; color: #282828; }
+html[data-gobox-portal] .customer-portal {
+  --cp-ink: #282828; --cp-muted: #655e54; --cp-line: #deddd7; --cp-blue: #282828; --cp-bg: #fdfcf7; --cp-surface: #fffefa; --cp-raised: #f1f0ea; --cp-soft: #eeeae2; --cp-link: #835132;
+}
+html[data-gobox-portal] :is(.bg-white,.bg-white\/85,.bg-white\/90) { background-color: #fffefa; }
+html[data-gobox-portal] header.g5-header { background: #fdfcf7; border-color: #deddd7; box-shadow: none; }
+html[data-gobox-portal] .g5-header > div:first-child { min-height: 76px; height: auto; padding-block: 10px; }
+html[data-gobox-portal] .g5-header nav a { border-radius: 0 !important; color: #655e54; }
+html[data-gobox-portal] .g5-header nav a[aria-current="page"] { background: transparent !important; color: #282828 !important; box-shadow: inset 0 -2px #282828; }
+html[data-gobox-portal] main h1 { color: #282828; font-weight: 700 !important; letter-spacing: -.025em !important; }
+html[data-gobox-portal] :is(.customer-stat,.customer-service,.customer-rental-panel) { border-radius: 4px; box-shadow: none; }
+html[data-gobox-portal] .customer-stat strong { color: #835132; }
+html[data-gobox-portal] .customer-service:hover { background: #f1f0ea; border-color: #b8ad9c; }
+html[data-gobox-portal] :is(button,a):is(.bg-blue-600,.bg-blue-500,.bg-indigo-600,.bg-ds-primary,.bg-zinc-900,.customer-primary) { background: #282828 !important; color: #fff !important; border-color: #282828; border-radius: 4px; transition: background-color 180ms ease, transform 160ms ease; }
+html[data-gobox-portal] :is(button,a):is(.bg-blue-600,.bg-blue-500,.bg-indigo-600,.bg-ds-primary,.bg-zinc-900,.customer-primary):hover:not(:disabled) { background: #4e493f !important; }
+html[data-gobox-portal] :is(button,a):is(.bg-ds-primary,.bg-zinc-900,.customer-primary):active:not(:disabled) { transform: translateY(1px); }
+html[data-gobox-portal] :is(input,select,textarea) { accent-color: #282828; border-color: #c8c1b6; }
+html[data-gobox-portal] :is(button,a,input,select,textarea,summary):focus-visible { outline: 2px solid #9b442c; outline-offset: 3px; }
+html[data-gobox-portal] :is(thead,.bg-ds-sunken,.bg-ds-list) { background-color: #f1f0ea; }
+html[data-gobox-portal] footer.ds-footer { background: #282828 !important; }
+html[data-gobox-portal] .booking-page { --bk-blue: #282828; --bk-ink: #282828; --bk-muted: #655e54; --bk-line: #deddd7; --bk-card: #fffefa; background: #fdfcf7; }
+html[data-gobox-portal] :is(.booking-panel,.booking-service,.booking-location,.booking-benefits) { border-radius: 4px; }
+html[data-gobox-portal] .booking-page .is-selected { background: #eeeae2; }
+html[data-gobox-portal] :is(.booking-benefits,.booking-contact,.quote-shipping,.complete-notice:not(.email)) { background: #f1f0ea; border-color: #deddd7; color: #403b34; }
+html[data-gobox-portal] :is(.booking-service,.booking-location):hover { border-color: #9b8870; }
+html[data-gobox-portal] .booking-page input:not([type=radio]):not([type=checkbox]) { background: #fffefa; }
+html[data-gobox-portal] .booking-bottom .quote-pay-button { background: #282828; border-color: #282828; }
+html[data-gobox-portal] .gobox-language-trigger { display: grid; place-items: center; width: 44px; height: 40px; border: 1px solid #deddd7; border-radius: 6px; background: #fdfcf7; cursor: pointer; }
+html[data-gobox-portal] .gobox-language-options { background: #fffefa; color: #282828; border-color: #deddd7; }
+html[data-gobox-portal] .gobox-language-options button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; color: #282828; cursor: pointer; }
+html[data-gobox-portal] .gobox-language-options button:hover { background: #eeeae2; }
+html[data-gobox-portal] .gobox-language-options button[aria-pressed="true"] { background: #f1f0ea; }
+html[data-gobox-portal] .g5-header > nav { justify-content: flex-start; }
+html[data-gobox-portal] footer.ds-footer :is(h2,p,li) { color: #eeeae2; }
+html[data-gobox-portal] .booking-progress progress::-webkit-progress-bar { background: #deddd7; }
+@media(prefers-reduced-motion:reduce) { html[data-gobox-portal] :is(button,a) { transition: none !important; } }
+
+/* Customer navigation uses the full viewport, with account controls at the right edge. */
+html[data-gobox-portal="customer"] .gobox-customer-header > div:first-child {
+  max-width: none;
+  width: 100%;
+  padding-inline: 24px;
+  justify-content: flex-start;
+  gap: 24px;
+}
+html[data-gobox-portal="customer"] .gobox-customer-header > div:first-child > :last-child { margin-left: auto; }
+@media(max-width:640px) {
+  html[data-gobox-portal="customer"] .gobox-customer-header > div:first-child { padding-inline: 12px; gap: 12px; }
+}

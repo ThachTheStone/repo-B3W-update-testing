@@ -19,14 +19,11 @@ export default function HomeStorageIdeas({ label }) {
     <section id="storage-ideas" className="g5-storage-ideas" aria-labelledby="storage-ideas-title">
       <div className="g5-storage-ideas-heading">
         <div>
-          <h2 id="storage-ideas-title" className="g5-section-title">{label("Giải pháp lưu trữ", "Storage solutions")}</h2>
-          <p className="g5-storage-ideas-intro">{label(
-            "Giải phóng không gian sống và làm việc. GoBox phù hợp cho đồ dùng cá nhân, nội thất, hồ sơ và hàng hóa kinh doanh, với quy mô ô kho linh hoạt theo từng nhu cầu.",
-            "Free up space at home and at work. GoBox suits personal belongings, furniture, documents and business stock, with unit sizes for every need."
-          )}</p>
+          <h2 id="storage-ideas-title" className="g5-section-title">{label("Bạn có thể lưu trữ gì?", "What we can store")}</h2>
+
         </div>
       </div>
-      <div id="storage-ideas-gallery" className="g5-storage-marquee" aria-label={label("Các nhóm vật dụng có thể lưu trữ", "Storage item categories")}>
+      <div tabIndex={0} id="storage-ideas-gallery" className="g5-storage-marquee" aria-label={label("Các nhóm vật dụng có thể lưu trữ", "Storage item categories")}>
         <div className="g5-storage-track">
           {[0, 1].map((copy) => (
             <ul className="g5-storage-group" key={copy} aria-hidden={copy === 1 ? true : undefined}>

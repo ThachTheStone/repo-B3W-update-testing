@@ -1429,6 +1429,39 @@ public class CustomerRentalServiceTests
         Assert.Equal("CG-B202", result.UnitCode);
     }
 
+    [Theory]
+    [InlineData(1, false)]
+    [InlineData(2, true)]
+    [InlineData(7, true)]
+    [InlineData(8, false)]
+    public async Task MoveOutDateMustFallWithinAgreement(int offset, bool allowed)
+    {
+        using var db = CreateInMemoryDbContext();
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var agreement = new RentalAgreement
+        {
+            Id = 303, AgreementNo = "AGR-303", CustomerId = 1001, FacilityId = 1,
+            Status = RentalAgreementStatusConstants.Active,
+            StartDate = today.AddDays(2), EndDate = today.AddDays(7)
+        };
+        db.RentalAgreements.Add(agreement);
+        await db.SaveChangesAsync();
+        var request = new RequestMoveOutRequest(today.AddDays(offset), null, "VCB", "123456789", "TEST");
+        var service = CreateService(db);
+        if (allowed)
+        {
+            await service.RequestMoveOutAsync(1001, 303, request, CancellationToken.None);
+            Assert.Single(db.MoveOutRequests);
+        }
+        else
+        {
+            var ex = await Assert.ThrowsAsync<AppValidationException>(() =>
+                service.RequestMoveOutAsync(1001, 303, request, CancellationToken.None));
+            Assert.Equal(RentalErrors.MoveOutOutsideContract.Code, ex.Error.Code);
+            Assert.Empty(db.MoveOutRequests);
+        }
+    }
+
     [Fact]
     public async Task RequestMoveOutAsync_ShouldCapReasonTo250Chars_WhenBankDetailsAndReasonAreLong()
     {
