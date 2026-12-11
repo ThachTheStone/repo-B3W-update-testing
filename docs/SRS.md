@@ -330,8 +330,8 @@ Each flow lists the requirements (FR), the main scenario, alternatives and the b
 | FR-3-09 | The Facility Manager shall approve or reject a transfer request. After approval and payment (if any), staff hand over the new unit and take back the old one. The old unit is released only after its handover-out is confirmed (BR-TRF-03). |
 | FR-3-10 | The customer shall request move-out, choosing a move-out date, and see a preview of the estimated deposit refund (BR-FIN-02). |
 | FR-3-11 | Staff shall inspect the returned unit (item by item: good, acceptable, damaged, missing) with photos and record the overall condition. |
-| FR-3-12 | If damage or cleaning is needed, staff shall propose an extra charge with evidence; the Facility Manager approves or rejects it (see Flow 7). |
-| FR-3-13 | The system shall calculate the final settlement: refund = deposit − unpaid rent − approved charges. If negative, the system creates an invoice for the difference (BR-FIN-02). |
+| FR-3-12 | If damage or cleaning is needed, staff shall record each item and its cost with evidence at the inspection. The system deducts the cost from the deposit at once; there is no separate FM approval of the charge. The FM checks the result at the refund approval step (D17). Charges that come from a support ticket follow FR-7-10. |
+| FR-3-13 | The system shall calculate the final settlement: refund = deposit − unpaid rent − recorded inspection charges. If negative, the system creates an invoice for the difference (BR-FIN-02). |
 | FR-3-14 | The Facility Manager shall approve the refund; staff or the manager records the payout (bank transfer or cash at the counter) with a reference. |
 | FR-3-15 | After move-out the system shall set the agreement to `completed`, revoke all credentials, and set the unit to `cleaning`; when cleaning is done staff set it to `available`. |
 | FR-3-16 | Staff shall update the unit status at any time to `available`, `occupied`, `cleaning`, `maintenance`, `damaged`, `pending_inspection` or `out_of_service`, following the allowed transitions ([section 6.1](#61-storage-unit)). Each change is stored in the unit status history. |
