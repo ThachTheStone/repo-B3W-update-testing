@@ -2,6 +2,8 @@
 
 Khi sửa giao diện, đọc [docs/design/HOME_CORE.md](docs/design/HOME_CORE.md) trước. Home hiện tại là chuẩn thiết kế mới, thay thế chỉ dẫn hình ảnh Genesis/Trello. Không hồi phục UI cũ. Customer/Staff áp dụng chuẩn mới; Manager/Admin chỉ đổi logo đến khi được duyệt tiếp.
 
+Khi sửa thanh toán (SePay, VietQR, webhook, giá thuê demo), đọc [docs/qa/real-payment-demo.md](docs/qa/real-payment-demo.md) trước: giảng viên yêu cầu demo chuyển khoản thật 5.000–10.000 đ, webhook SePay xác nhận tự động. Agent không quét QR, không chuyển tiền, không nhập thông tin ngân hàng.
+
 Trước khi làm việc, đọc và tuân theo:
 
 - [SOUL.md](SOUL.md): vai trò cố vấn, nói đúng sự thật, không khen nịnh, bắt buộc mở GitHub Issue khi bắt được lỗi.
