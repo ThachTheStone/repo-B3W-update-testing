@@ -1038,6 +1038,171 @@ public class FacilityManagerServiceTests
         Assert.Equal(800000m, updatedRefund.Amount);
     }
 
+    [Theory]
+    [InlineData("REFUND-CANCEL-RSV-11-5", "cancellation")]
+    [InlineData("REFUND-EMERGENCY-CANCEL-11-5-1700000000", "cancellation")]
+    [InlineData("REFUND-OVERPAY-5", "payment_adjustment")]
+    [InlineData("REFUND-LATE-5", "payment_adjustment")]
+    public async Task RefundApprovals_NonDepositRefundAboveDeposit_KeepsRefundAmount_Issue103(string idempotencyKey, string expectedType)
+    {
+        await using var db = CreateInMemoryDbContext();
+        var service = new FacilityManagerService(db, NullLogger<FacilityManagerService>.Instance);
+        await SeedFacilityAndManagerAsync(db, 1, 10);
+
+        db.Users.Add(new User
+        {
+            Id = 103,
+            Email = "customer103@storage.local",
+            Status = UserStatusConstants.Active,
+            PasswordHash = "hash",
+            CreatedAt = DateTimeOffset.UtcNow,
+            CustomerProfile = new CustomerProfile { UserId = 103, FullName = "Customer Cancel" }
+        });
+        db.RentalAgreements.Add(new RentalAgreement
+        {
+            Id = 11,
+            FacilityId = 1,
+            CustomerId = 103,
+            AgreementNo = "AGR-HCM-TD-20261208-0011",
+            StartDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(2)),
+            EndDate = DateOnly.FromDateTime(DateTime.UtcNow.AddMonths(1)),
+            MonthlyRateSnapshot = 150000m,
+            DepositSnapshot = 100000m,
+            DepositBalance = 100000m,
+            Status = RentalAgreementStatusConstants.Terminated,
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow
+        });
+        db.Invoices.Add(new Invoice
+        {
+            Id = 1103,
+            AgreementId = 11,
+            CustomerId = 103,
+            InvoiceNo = "INV-103",
+            IssueDate = DateOnly.FromDateTime(DateTime.UtcNow),
+            DueDate = DateOnly.FromDateTime(DateTime.UtcNow),
+            TotalAmount = 250000m,
+            PaidAmount = 250000m,
+            Status = InvoiceStatusConstants.Paid,
+            Currency = "VND",
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow
+        });
+        db.Payments.Add(new Payment
+        {
+            Id = 5,
+            CustomerId = 103,
+            TargetInvoiceId = 1103,
+            Amount = 250000m,
+            Currency = "VND",
+            Method = "bank_transfer",
+            Provider = "sepay",
+            Metadata = "{}",
+            Status = PaymentConstants.StatusSucceeded,
+            IdempotencyKey = "pmt-103",
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow
+        });
+        db.Refunds.Add(new Refund
+        {
+            Id = 5,
+            PaymentId = 5,
+            AgreementId = 11,
+            Amount = 250000m,
+            Currency = "VND",
+            Provider = "sepay",
+            IdempotencyKey = idempotencyKey,
+            Reason = "Refund due to customer cancelling confirmed reservation before check-in",
+            Status = RefundStatusConstants.Pending,
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow
+        });
+        await db.SaveChangesAsync();
+
+        var listing = await service.GetRefundApprovalsAsync(1, 10, false);
+        var item = Assert.Single(listing);
+        Assert.Equal(250000m, item.Amount);
+        Assert.Equal(250000m, item.RecommendedRefundAmount);
+        Assert.Equal(0m, item.EstimatedDeductions);
+        Assert.Equal(expectedType, item.RefundType);
+
+        var decision = await service.DecideRefundApprovalAsync(5, new ManagerDecideRefundApprovalRequest
+        {
+            Decision = ApprovalDecisionConstants.Approved,
+            Reason = "Approve cancellation refund"
+        }, 10, false);
+
+        Assert.Equal(250000m, decision.ApprovedAmount);
+        var updated = await db.Refunds.FindAsync(5L);
+        Assert.Equal(250000m, updated!.Amount);
+        Assert.Equal(RefundStatusConstants.Approved, updated.Status);
+    }
+
+    [Fact]
+    public async Task ProcessRefundPayoutAsync_CancelledAgreementRefund_PreservesCancelledStatusAndFullAmount_Issue103()
+    {
+        await using var db = CreateInMemoryDbContext();
+        var service = new FacilityManagerService(db, NullLogger<FacilityManagerService>.Instance);
+        await SeedFacilityAndManagerAsync(db, 1, 10);
+
+        var customer = new User
+        {
+            Id = 104,
+            Email = "customer104@storage.local",
+            Status = UserStatusConstants.Active,
+            PasswordHash = "hash",
+            CreatedAt = DateTimeOffset.UtcNow,
+            CustomerProfile = new CustomerProfile { UserId = 104, FullName = "Customer Cancel Payout" }
+        };
+        db.Users.Add(customer);
+
+        var agreement = new RentalAgreement
+        {
+            Id = 12,
+            FacilityId = 1,
+            CustomerId = 104,
+            AgreementNo = "AGR-HCM-TD-20261209-0012",
+            StartDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(2)),
+            EndDate = DateOnly.FromDateTime(DateTime.UtcNow.AddMonths(1)),
+            MonthlyRateSnapshot = 150000m,
+            DepositSnapshot = 100000m,
+            DepositBalance = 100000m,
+            Status = RentalAgreementStatusConstants.Cancelled,
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow
+        };
+        db.RentalAgreements.Add(agreement);
+
+        var refund = new Refund
+        {
+            Id = 6,
+            PaymentId = 6,
+            AgreementId = 12,
+            Amount = 250000m,
+            Currency = "VND",
+            Provider = "sepay",
+            IdempotencyKey = "REFUND-CANCEL-RSV-12-6",
+            Reason = "{\"bank\":\"Vietcombank\",\"acc\":\"0123456789\",\"holder\":\"CUSTOMER CANCEL\"}",
+            Status = RefundStatusConstants.Pending,
+            CreatedAt = DateTimeOffset.UtcNow,
+            UpdatedAt = DateTimeOffset.UtcNow
+        };
+        db.Refunds.Add(refund);
+        await db.SaveChangesAsync();
+
+        var payout = await service.ProcessRefundPayoutAsync(6, new ManagerProcessRefundPayoutRequest
+        {
+            TransactionReference = "TX-CANCEL-103",
+            Note = "Payout cancellation refund"
+        }, 10, false);
+
+        Assert.Equal(250000m, payout.Amount);
+        Assert.Equal(250000m, refund.Amount);
+        Assert.Equal(RefundStatusConstants.Completed, refund.Status);
+        Assert.Equal(RentalAgreementStatusConstants.Cancelled, agreement.Status);
+        Assert.Equal(0m, agreement.DepositBalance);
+    }
+
     [Fact]
     public async Task Delinquency_Actions_BR_REN_04_Compliance()
     {

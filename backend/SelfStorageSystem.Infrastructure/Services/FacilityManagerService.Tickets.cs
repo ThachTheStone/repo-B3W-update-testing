@@ -1936,9 +1936,19 @@ public partial class FacilityManagerService : IFacilityManagerService
 
 
 
-        // Complete Agreement & MoveOutRequest
+        // Complete Agreement & MoveOutRequest (deposit settlement only).
+        // Issue #103: cancellation / payment-adjustment refunds belong to an agreement that is already
+        // cancelled (or never started); moving it to 'completed' violates the DB status-transition trigger.
 
-        refund.Agreement.Status = RentalAgreementStatusConstants.Completed;
+        var isDepositSettlement = ResolveRefundType(refund) == RefundTypeDepositSettlement;
+
+        if (isDepositSettlement)
+
+        {
+
+            refund.Agreement.Status = RentalAgreementStatusConstants.Completed;
+
+        }
 
         refund.Agreement.DepositBalance = 0m;
 
@@ -1946,7 +1956,7 @@ public partial class FacilityManagerService : IFacilityManagerService
 
 
 
-        if (refund.Agreement.MoveOutRequest != null)
+        if (isDepositSettlement && refund.Agreement.MoveOutRequest != null)
 
         {
 
@@ -1982,7 +1992,7 @@ public partial class FacilityManagerService : IFacilityManagerService
 
                 TemplateCode = "REFUND_PAYOUT_COMPLETED",
 
-                Subject = $"[Hoàn cọc thành công #{refund.Id}] HĐ #{refund.Agreement.AgreementNo}",
+                Subject = $"[{(isDepositSettlement ? "Hoàn cọc" : "Hoàn tiền")} thành công #{refund.Id}] HĐ #{refund.Agreement.AgreementNo}",
                 DeduplicationKey = $"refund-payout-{refund.Id}-{now.ToUnixTimeSeconds()}",
 
                 Payload = System.Text.Json.JsonSerializer.Serialize(new
@@ -1993,7 +2003,7 @@ public partial class FacilityManagerService : IFacilityManagerService
                     amount = refund.Amount,
                     transactionReference = txRef,
                     payoutMethod = "bank_transfer",
-                    message = $"Quản lý cơ sở {refund.Agreement.Facility?.Name} đã chuyển khoản hoàn tất số tiền cọc {refund.Amount:N0} VND vào {bankTarget}. Mã giao dịch: {txRef}."
+                    message = $"Quản lý cơ sở {refund.Agreement.Facility?.Name} đã chuyển khoản hoàn tất số tiền {(isDepositSettlement ? "cọc" : "hoàn")} {refund.Amount:N0} VND vào {bankTarget}. Mã giao dịch: {txRef}."
                 }),
                 Status = "pending",
                 ScheduledAt = now,

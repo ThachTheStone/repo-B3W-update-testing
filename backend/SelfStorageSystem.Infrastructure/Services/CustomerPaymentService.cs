@@ -1348,9 +1348,15 @@ public class CustomerPaymentService : ICustomerPaymentService
                     }
                     if (policyVersionId <= 0) policyVersionId = 1;
 
+                    var facilityCode = reservation.Facility?.Code
+                        ?? await _dbContext.Facilities.AsNoTracking()
+                            .Where(f => f.Id == reservation.FacilityId)
+                            .Select(f => f.Code)
+                            .FirstOrDefaultAsync(cancellationToken);
+
                     createdAgreement = new RentalAgreement
                     {
-                        AgreementNo = $"AGR-HCM-{now:yyyyMMdd}-{reservation.Id:D4}",
+                        AgreementNo = AgreementNoBuilder.Build(facilityCode, now, reservation.Id),
                         ReservationId = reservation.Id,
                         CustomerId = reservation.CustomerId,
                         FacilityId = reservation.FacilityId,

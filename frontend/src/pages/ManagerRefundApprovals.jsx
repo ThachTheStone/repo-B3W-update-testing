@@ -1,4 +1,4 @@
-import { refundBank, hasRefundBank, requireRefundPayout, uploadRefundProof } from "../domain/usecases/refundPayout";
+import { refundBank, hasRefundBank, requireRefundPayout, uploadRefundProof, resolveRefundDisplay } from "../domain/usecases/refundPayout";
 import { useEffect, useState } from "react";
 import {
   Building2,
@@ -187,7 +187,7 @@ export default function ManagerRefundApprovals() {
 
     const refundAmount = draft.overrideAmount
       ? Number(draft.overrideAmount)
-      : refund.recommendedRefundAmount ?? refund.amount ?? refund.originalDeposit ?? 0;
+      : resolveRefundDisplay(refund).netRefund;
 
     setSubmittingPayoutId(refund.refundId);
     setError("");
@@ -343,16 +343,10 @@ export default function ManagerRefundApprovals() {
               if (reason && typeof reason === "object") displayReason = reason.note || "Khách yêu cầu hoàn cọc qua chuyển khoản ngân hàng.";
             } catch { /* Legacy free-text reason. */ }
 
-            const cleanOriginalDeposit = Number(refund.originalDeposit || 0);
-            const cleanRecommendedRefund = (refund.recommendedRefundAmount != null && Number(refund.recommendedRefundAmount) > 0)
-              ? Number(refund.recommendedRefundAmount)
-              : (refund.amount != null && Number(refund.amount) > 0)
-              ? Number(refund.amount)
-              : cleanOriginalDeposit;
-            let cleanEstimatedDeductions = Number(refund.estimatedDeductions || 0);
-            if (cleanEstimatedDeductions === 0 && cleanOriginalDeposit > cleanRecommendedRefund) {
-              cleanEstimatedDeductions = cleanOriginalDeposit - cleanRecommendedRefund;
-            }
+            const refundDisplay = resolveRefundDisplay(refund);
+            const cleanOriginalDeposit = refundDisplay.baseAmount;
+            const cleanRecommendedRefund = refundDisplay.netRefund;
+            const cleanEstimatedDeductions = refundDisplay.deductions;
 
             const refundAmount = draft.overrideAmount
               ? Number(draft.overrideAmount)
@@ -402,7 +396,9 @@ export default function ManagerRefundApprovals() {
                 <div className="mt-3 grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-center">
                   <div className="rounded-lg border border-slate-100 bg-slate-50/70 p-2.5">
                     <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                      {t("common.deposit", "Tiền cọc ban đầu (Deposit)")}
+                      {refundDisplay.isDepositSettlement
+                        ? t("common.deposit", "Tiền cọc ban đầu (Deposit)")
+                        : t("refunds.cancellation_refund_base", "Số tiền hoàn theo chính sách hủy")}
                     </div>
                     <div className="mt-0.5 text-xs font-bold text-slate-800">
                       {formatCurrency(cleanOriginalDeposit)}

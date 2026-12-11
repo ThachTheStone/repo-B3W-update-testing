@@ -1,4 +1,4 @@
-import { refundBank, hasRefundBank, requireRefundPayout, uploadRefundProof } from "../domain/usecases/refundPayout";
+import { refundBank, hasRefundBank, requireRefundPayout, uploadRefundProof, resolveRefundDisplay } from "../domain/usecases/refundPayout";
 import { useLanguage } from "../context/LanguageContext";
 import { useState, useEffect } from "react";
 import {
@@ -93,13 +93,10 @@ export default function ProcessRefundPayoutModal({
   const bankReady = hasRefundBank(refund);
   const bankCode = resolveBankCode(bankName);
 
-  const refundAmount =
-    refund.recommendedRefundAmount ??
-    refund.amount ??
-    refund.originalDeposit ??
-    0;
+  const refundDisplay = resolveRefundDisplay(refund);
+  const refundAmount = refundDisplay.netRefund;
 
-  const memo = `HOAN COC ${refund.agreementNo || refund.refundId}`;
+  const memo = `${refundDisplay.isDepositSettlement ? "HOAN COC" : "HOAN TIEN"} ${refund.agreementNo || refund.refundId}`;
 
   // VietQR URL generation
   const cleanBank = bankCode.replace(/\s+/g, "").trim();

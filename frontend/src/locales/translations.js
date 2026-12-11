@@ -1004,7 +1004,7 @@ export const translations = {
     "moveout.unpaid_charges": "Công nợ / Hóa đơn chưa thanh toán",
     "refunds.pending_bank_title": "Hoàn cọc đang chờ bạn nhập số tài khoản",
     "refunds.pending_bank_desc": "Các hợp đồng dưới đây đã kết thúc hoặc nghiệm thu xong. Vui lòng cung cấp số tài khoản để quản lý cơ sở chuyển khoản hoàn cọc cho bạn.",
-    "refunds.refund_amount_needed": "Cần hoàn cọc",
+    "refunds.refund_amount_needed": "Cần hoàn tiền",
     "refunds.account_number": "Số tài khoản",
     "refunds.account_holder": "Tên chủ tài khoản",
     "refunds.submit_bank_info": "Gửi STK nhận hoàn cọc",
