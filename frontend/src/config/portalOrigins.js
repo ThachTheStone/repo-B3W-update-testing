@@ -10,9 +10,11 @@ export function getPortalOrigins(origin, env = {}) {
 }
 
 // Pages served on the public site; everything else lives on the app host.
-export const PUBLIC_SITE_PATHS = ["/home", "/contact"];
+export const PUBLIC_SITE_PATHS = ["/home", "/contact", "/locations"];
 
 export function getPortalRedirect(location, origins) {
+  // The public catalogue is also available on the app host to preserve customer sessions.
+  if (location.pathname === "/storage" || location.pathname.startsWith("/storage/")) return null;
   const publicPage = PUBLIC_SITE_PATHS.includes(location.pathname) || (location.pathname === "/" && location.origin !== origins.app);
   const targetOrigin = publicPage ? origins.site : origins.app;
   return location.origin !== targetOrigin

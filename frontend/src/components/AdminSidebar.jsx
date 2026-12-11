@@ -42,7 +42,7 @@ export default function AdminSidebar({
             onClick={onClose}
             className="block text-base font-bold text-white no-underline tracking-tight"
           >
-            <BrandLogo />
+            <BrandLogo inverted={!isAdmin} />
           </Link>
         )}
         {collapsible && !isOpen && (

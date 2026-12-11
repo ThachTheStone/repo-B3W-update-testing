@@ -1,0 +1,22 @@
+@font-face { font-family: "GoBox Montserrat"; font-style: normal; font-weight: 400; font-display: swap; src: url("/fonts/montserrat/Montserrat-400.woff2") format("woff2"); }
+
+@font-face { font-family: "GoBox Montserrat"; font-style: normal; font-weight: 500; font-display: swap; src: url("/fonts/montserrat/Montserrat-500.woff2") format("woff2"); }
+
+@font-face { font-family: "GoBox Montserrat"; font-style: normal; font-weight: 600; font-display: swap; src: url("/fonts/montserrat/Montserrat-600.woff2") format("woff2"); }
+
+@font-face { font-family: "GoBox Montserrat"; font-style: normal; font-weight: 700; font-display: swap; src: url("/fonts/montserrat/Montserrat-700.woff2") format("woff2"); }
+
+
+/* LanguageProvider keeps html[lang] in sync with the language selector. */
+html[lang="vi"] .public-font-trial,
+html[lang="vi"] body:has(.public-font-trial) .g5-header,
+html[lang="vi"] body:has(.public-font-trial) footer.ds-footer {
+  --font-display: "GoBox Montserrat", "Inter", sans-serif;
+  font-family: "GoBox Montserrat", "Inter", sans-serif;
+}
+html[lang="vi"] .public-font-trial :is(h1,h2,h3,strong.font-display,input,select,textarea,button),
+html[lang="vi"] body:has(.public-font-trial) .g5-header :is(a,button),
+html[lang="vi"] body:has(.public-font-trial) footer.ds-footer h2 {
+  font-family: "GoBox Montserrat", "Inter", sans-serif;
+}
+html[lang="vi"] .public-font-trial :is(h1,h2,h3) { font-weight: 500 !important; }

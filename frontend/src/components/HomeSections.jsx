@@ -1,11 +1,11 @@
-import { appUrl } from "../config/portals";
-import aboutWarehouse from "../assets/gobox-about-warehouse.png";
-import { useCallback, useEffect, useRef, useState } from "react";
+import goboxWordmark from "../assets/brand/gobox-wordmark.png";
+import "../styles/public-about.css";
+import aboutWarehouse from "../assets/about/warehouse-warm.webp";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { useAuth } from "../hooks/useAuth";
-import { useLanguage } from "../context/LanguageContext";
-import AuthModal from "./auth/AuthModal";
-import { getStorageUnitPhoto } from "../constants/assets";
+import personalStorage from "../assets/home-banners/personal-warehouse-v2.webp";
+import businessStorage from "../assets/home-banners/business-warehouse-v2.webp";
+import movingStorage from "../assets/home-banners/moving-warehouse-v2.webp";
 
 // Presentational sections of the home page. `label(vi, en)` picks the language.
 
@@ -19,230 +19,79 @@ function SectionHeading({ eyebrow, title, text }) {
   );
 }
 
-// In-page jump to the services table, through Lenis when it runs (see components/SmoothScroll.jsx).
-function scrollToSizes(e) {
-  const el = document.getElementById("sizes");
-  if (!el) return;
-  e.preventDefault();
-  window.history.replaceState(null, "", "#sizes");
-  const lenis = window.__goboxLenis;
-  if (lenis) lenis.scrollTo(el, { offset: -16 });
-  else el.scrollIntoView({ behavior: "smooth" });
-}
-
-// Hero: navy diagonal panel over the warehouse photo, then a price line and three facts.
-// Same copy, links and live numbers as before; only the layout and look changed
-// (design canvas artboard "06 · Trang chủ GoBox", styles in styles/trello-ui.css).
-export function HomeHero({ label, units, facilityCount, typeCount, formatCurrency }) {
-  const areas = units.map((u) => Number(u.areaM2)).filter((n) => n > 0);
-  const min = Math.min(...areas);
-  const max = Math.max(...areas);
-  const prices = units.map((u) => Number(u.rentPrice)).filter((n) => n > 0);
-  const minPrice = prices.length ? Math.min(...prices) : null;
-  const money = (v) => (formatCurrency ? formatCurrency(v) : new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(v));
-  const { user } = useAuth();
-  const { lang } = useLanguage();
-  const [authModal, setAuthModal] = useState(null); // null | "login" | "register" | "otp"
-  const [authNext, setAuthNext] = useState("");
-  const closeAuthModal = useCallback(() => setAuthModal(null), []);
-  const requireLogin = (e, path) => {
-    if (user) return;
-    e.preventDefault();
-    setAuthNext(path);
-    setAuthModal("login");
-  };
-  const facts = [
-    areas.length > 0 && [`${min === max ? min : `${min}–${max}`} m²`, label("Diện tích ô kho sẵn sàng cho thuê", "Unit sizes ready to rent")],
-    facilityCount > 0 && [facilityCount, label("Cơ sở còn chỗ trống", "Facilities with space")],
-    typeCount > 0 && [typeCount, label("Loại kho đang mở đặt chỗ", "Unit types open for booking")],
-  ].filter(Boolean);
-
+export function HomeHero({ label }) {
+  const [slide, setSlide] = useState(0);
+  const [progressRun, setProgressRun] = useState(0);
+  const [focused, setFocused] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  const slides = [
+    [personalStorage, label("Nhà rộng hơn. Đồ vẫn còn", "More room at home. Keep what matters"), "/storage", label("Xem bảng giá", "View pricing")],
+    [businessStorage, label("Thêm chỗ cho hàng kinh doanh", "More room for your business"), "/storage", label("Chọn kho", "Find your storage")],
+    [movingStorage, label("Chuyển nhà, có chỗ gửi đồ", "Moving home? Store in between"), "/locations", label("Tìm địa điểm kho", "Find a location")],
+  ];
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReducedMotion(media.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
   return (
-    <>
-      <section className="ds-hero" aria-label="GoBox">
-        <img
-          className="ds-hero-photo"
-          src={aboutWarehouse}
-          alt={label("Kho GoBox Self Storage với cửa cuốn mở và xe tải đang nhận hàng", "GoBox Self Storage warehouse with an open shutter and a delivery truck")}
-        />
-        <div className="ds-hero-panel" aria-hidden="true" />
-        <div className="ds-hero-stripe" aria-hidden="true" />
-        <div className="ds-hero-inner">
-          <div className="flex max-w-[560px] flex-col gap-6 text-white">
-            <p className="flex items-center gap-2.5 text-[12px] font-medium uppercase text-[#B3D4FF]">
-              <span className="h-0.5 w-6 bg-ds-primary" aria-hidden="true" />
-              {label("Dịch vụ kho tự quản", "Self storage service")}
-            </p>
-            <h1 className="font-display text-[34px] font-medium leading-[1.12] text-white sm:text-[42px] lg:text-[46px]">
-              {label("Không gian lưu trữ riêng,", "Your own storage space,")} <span className="block text-[#85B8FF]">{label("quản lý trọn vẹn trực tuyến", "managed entirely online")}</span>
-            </h1>
-            <p className="text-[18px] leading-relaxed text-[#DFE1E6] sm:text-[20px]">
-              {label(
-                "Chọn ô kho phù hợp, đặt chỗ và thanh toán trong vài phút. Theo dõi hợp đồng, hóa đơn và mã PIN ra vào trên cùng một tài khoản.",
-                "Choose the right unit, book and pay in minutes. Track contracts, invoices and your entry PIN from one account."
-              )}
-            </p>
-            <div className="flex flex-wrap gap-3">
-              {/* Both need an account: guests get the sign-in popup here, then land on the page they chose. */}
-              <Link
-                to={appUrl("/customer/booking")}
-                onClick={(e) => requireLogin(e, "/customer/booking")}
-                className="inline-flex h-[52px] items-center rounded-[6px] border border-ds-primary bg-ds-primary px-6 text-[16px] font-medium text-white transition hover:border-ds-primary-hover hover:bg-ds-primary-hover"
-              >
-                {label("Đặt kho ngay", "Book now")}
-              </Link>
-              <a
-                href={appUrl("/storage")}
-                onClick={(e) => requireLogin(e, "/storage")}
-                className="inline-flex h-[52px] items-center rounded-[6px] border-[1.5px] border-white px-6 text-[16px] font-medium text-white transition hover:bg-white hover:text-ds-navy"
-              >
-                {label("Xem kho", "View units")}
-              </a>
-            </div>
+    <section className="gobox-editorial" aria-label={label("GoBox — lưu trữ cho bạn", "GoBox — storage for you")}
+      onFocus={(event) => setFocused(event.target.matches(":focus-visible"))} onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false); }}>
+      {slides.map(([photo, title, destination, action], index) => (
+        <div key={photo} className={`gobox-banner-slide ${slide === index ? "is-active" : ""}`} aria-hidden={slide !== index} inert={slide !== index ? true : undefined}>
+          <img src={photo} alt="" fetchPriority={index === 0 ? "high" : "auto"} />
+          <div className="gobox-banner-copy">
+            {index === 0 ? <h1>{title}</h1> : <h2>{title}</h2>}
+            <Link to={destination} className="gobox-banner-cta">{action}</Link>
           </div>
         </div>
-      </section>
-      {authModal && <AuthModal mode={authModal} onModeChange={setAuthModal} onClose={closeAuthModal} lang={lang} next={authNext} />}
-
-      <div className="border-b border-ds-hairline dark:border-zinc-800">
-        <div className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-4 px-6 py-5">
-          <p className="text-[18px] leading-relaxed text-ds-ink dark:text-zinc-100">
-            {minPrice != null && (
-              <>
-                {label("Giá thuê từ ", "Rent from ")}
-                <strong>{money(minPrice)}/{label("tháng", "month")}</strong>{label(", niêm yết rõ theo từng ô kho. ", ", priced per unit. ")}
-              </>
-            )}
-            {label("Tham khảo ", "See our ")}
-            <a href="#sizes" onClick={scrollToSizes} className="font-bold text-ds-primary-active hover:underline dark:text-[#85B8FF]">
-              {label("bảng dịch vụ", "services")}
-            </a>
-            .
-          </p>
-        </div>
-      </div>
-
-      {facts.length > 0 && (
-        <section aria-label={label("Điểm chính", "Key facts")} className="mx-auto grid w-full max-w-[1280px] grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-5 px-6 pb-4 pt-10">
-          {facts.map(([big, small]) => (
-            <div key={small} className="flex flex-col gap-1.5 rounded-[6px] bg-ds-list p-6 dark:bg-zinc-900">
-              <span className="font-display text-[32px] font-bold text-ds-primary dark:text-[#579DFF]">{big}</span>
-              <span className="text-[15px] text-ds-muted dark:text-zinc-400">{small}</span>
-            </div>
-          ))}
-        </section>
-      )}
-    </>
-  );
-}
-
-export function HomeAbout({ label }) {
-  return (
-    <section id="about" className="g5-about" aria-labelledby="g5-about-title">
-      <figure className="g5-about-visual">
-        <img src={aboutWarehouse} alt={label("Minh họa kho GoBox - Self Storage và xe vận chuyển", "Illustration of the GoBox - Self Storage warehouse and delivery truck")} loading="lazy" width="1448" height="1086" />
-      </figure>
-      <div className="g5-about-copy">
-        <h2 id="g5-about-title" className="g5-section-title">{label("Về GoBox", "About GoBox")}</h2>
-        <p>{label(
-          "GoBox Self Storage cung cấp dịch vụ kho tự quản cho cá nhân, gia đình và doanh nghiệp. Mỗi khách hàng sở hữu một không gian riêng, ra vào bằng mã PIN cá nhân và quản lý toàn bộ hợp đồng trên nền tảng trực tuyến.",
-          "GoBox Self Storage provides self storage for individuals, families and businesses. Every customer gets a private space, enters with a personal PIN and manages their whole contract online."
-        )}</p>
-        <p>{label(
-          "Được phát triển bởi một đội ngũ trẻ, GoBox số hóa toàn bộ quy trình thuê kho: tìm ô trống, đặt chỗ, thanh toán, gia hạn và trả kho đều thực hiện trực tuyến, không cần thủ tục giấy tờ tại quầy.",
-          "Built by a young team, GoBox puts the whole rental process online: finding a free unit, booking, paying, renewing and moving out, with no paperwork at the counter."
-        )}</p>
-        <p>{label(
-          "Chúng tôi đặt minh bạch và an toàn lên hàng đầu: giá niêm yết theo từng ô kho, hạ tầng và quy trình vận hành được chuẩn hóa đồng bộ giữa các cơ sở, cùng đội ngũ hỗ trợ khách hàng trong suốt thời gian thuê.",
-          "We put transparency and safety first: prices listed per unit, infrastructure and operations standardised across facilities, and a support team throughout your rental."
-        )}</p>
+      ))}
+      <div className="gobox-banner-controls" role="group" aria-label={label("Chọn ảnh banner", "Choose banner slide")}>
+        {slides.map(([, title], index) => (
+          <button key={index} type="button" aria-label={title} aria-pressed={slide === index}
+            onClick={() => { setSlide(index); setProgressRun((run) => run + 1); }}>
+            <span className="gobox-banner-progress" aria-hidden="true">
+              {slide === index && <span key={`${slide}-${progressRun}`} className="gobox-banner-progress-fill"
+                style={{ animationPlayState: focused || reducedMotion ? "paused" : "running" }}
+                onAnimationEnd={() => {
+                  if (!focused && !reducedMotion) setSlide((current) => (current + 1) % slides.length);
+                }} />}
+            </span>
+          </button>
+        ))}
       </div>
     </section>
   );
 }
 
-export function HomeSizes({ label }) {
-  const [selectedCode, setSelectedCode] = useState(null);
-  const dialogRef = useRef(null);
+export function HomeAbout({ label }) {
+  const sectionRef = useRef(null);
   useEffect(() => {
-    if (!selectedCode) return;
-    const dialog = dialogRef.current;
-    const previousOverflow = document.body.style.overflow;
-    dialog.showModal();
-    document.body.style.overflow = "hidden";
-    return () => {
-      dialog.close();
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [selectedCode]);
-  const sizes = [
-    ["mini", "MINI-DRY", "1 m²", label("Tủ lưu trữ cá nhân", "Personal locker"), label("Lựa chọn lý tưởng cho cá nhân, linh hoạt trong việc lưu trữ đồ dùng cá nhân.", "An ideal choice for individuals, with flexible storage for personal belongings.")],
-    ["small", "S-DRY", "3 m²", label("Kho tiêu chuẩn S", "Standard S"), label("Chuyên dụng cho bảo quản thực phẩm, đồ gia dụng.", "Designed for storing food and household items.")],
-    ["medium", "M-DRY", "6 m²", label("Kho tiêu chuẩn M", "Standard M"), label("Lý tưởng và tiện lợi cho việc để hàng tồn kho, các thiết bị, nội thất căn hộ...", "Ideal and convenient for inventory, equipment and apartment furniture.")],
-    ["large", "L-WARM", "10 m²", label("Kho tiêu chuẩn L", "Standard L"), label("Tiện lợi cho các loại đồ gỗ, thiết bị dân dụng cỡ lớn.", "Convenient for wooden furniture and large household equipment.")],
-    ["xlarge", "XL-CLIMATE", "16 m²", label("Kho doanh nghiệp XL", "Business XL"), label("Chuyên dụng cho hàng hóa kinh doanh của doanh nghiệp.", "Designed for business goods and commercial inventory.")],
-  ];
-  const selected = sizes.find((item) => item[1] === selectedCode);
+    const header = document.querySelector(".gobox-public-header");
+    if (!header) return;
+    const measure = () => sectionRef.current?.style.setProperty("--about-header-height", `${header.getBoundingClientRect().height}px`);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, []);
   return (
-    <section id="sizes">
-      <SectionHeading
-        title={label("Dịch vụ lưu trữ", "Storage services")}
-        text={label(
-          "Năm quy mô ô kho, từ tủ cá nhân 1 m² đến kho 16 m² cho doanh nghiệp, đáp ứng nhu cầu lưu trữ ngắn hạn lẫn dài hạn.",
-          "Five unit sizes, from a 1 m² personal locker to a 16 m² business unit, for short and long-term storage."
-        )}
-      />
-      <div className="g5-sizes">
-        {sizes.map(([, code, area, title]) => (
-          <button
-            key={code}
-            type="button"
-            className="g5-service-card"
-            aria-label={`${title} · ${area} · ${label("Xem chi tiết", "View details")}`}
-            aria-haspopup="dialog"
-            onClick={() => setSelectedCode(code)}
-          >
-            <img src={getStorageUnitPhoto(code)} alt="" loading="lazy" />
-            <span className="g5-service-caption" aria-hidden="true">
-              <span className="g5-service-card-title">{title}</span>
-              <span className="g5-service-card-link">{label("Xem chi tiết", "View details")} <span>→</span></span>
-            </span>
-          </button>
-        ))}
-      </div>
-      <dialog
-        ref={dialogRef}
-        className="g5-service-dialog"
-        aria-labelledby="service-dialog-title"
-        aria-describedby="service-dialog-description"
-        onCancel={() => setSelectedCode(null)}
-        onClick={(event) => {
-          if (event.target === event.currentTarget) setSelectedCode(null);
-        }}
-      >
-        {selected && (
-          <div className="g5-service-detail">
-            <div className="g5-service-photo">
-              <img src={getStorageUnitPhoto(selected[1])} alt={selected[3]} />
-              <span aria-hidden="true">GOBOX / STORAGE</span>
-            </div>
-            <div className="g5-service-copy">
-              <button type="button" className="g5-service-close" onClick={() => setSelectedCode(null)} aria-label={label("Đóng", "Close")} autoFocus>×</button>
-              <p className="g5-service-kicker">{label("Dịch vụ lưu trữ", "Storage services")}</p>
-              <h2 id="service-dialog-title">{selected[3]}</h2>
-              <dl className="g5-service-spec">
-                <dt>{label("Diện tích", "Floor area")}</dt>
-                <dd>{selected[2]}</dd>
-              </dl>
-              <div className="g5-service-description">
-                <h3>{label("Không gian dành cho bạn", "Space for your needs")}</h3>
-                <p id="service-dialog-description">{selected[4]}</p>
-              </div>
-              <span className="g5-service-number" aria-hidden="true">0{sizes.indexOf(selected) + 1} / 05</span>
-            </div>
+    <section ref={sectionRef} id="about" className="gobox-about-story" aria-labelledby="g5-about-title">
+      <h2 id="g5-about-title" className="sr-only">GoBox</h2>
+      <figure className="gobox-about-panorama">
+        <img className="gobox-about-photo" src={aboutWarehouse} alt={label("Minh hoạ dãy ô kho và khu lưu trữ hàng hoá", "Illustration of storage units and a warehouse bay")} loading="lazy" width="1672" height="941" />
+        <div className="gobox-about-signature" aria-hidden="true"><img src={goboxWordmark} alt="" width="2160" height="720" /></div>
+        <figcaption className="gobox-about-overlay">
+          <div className="gobox-about-keywords" aria-label={label("Đồ cá nhân. Đồ gia đình. Hàng kinh doanh.", "Personal belongings. Household goods. Business stock.")}>
+            {[label("Đồ cá nhân", "Personal belongings"), label("Đồ gia đình", "Household goods"), label("Hàng kinh doanh", "Business stock")].map((word, index) => (
+              <span key={index} aria-hidden="true" style={{ animationDelay: `${index * 4}s` }}>{word}</span>
+            ))}
           </div>
-        )}
-      </dialog>
+          <p>{label("Chọn chỗ phù hợp, đặt kho và quản lý hợp đồng ngay trên GoBox.", "Find your space, book and manage your rental with GoBox.")}</p>
+          <Link className="gobox-about-action" to="/locations">{label("Ghé xem địa điểm kho", "Explore our locations")} <span aria-hidden="true">↗</span></Link>
+        </figcaption>
+      </figure>
     </section>
   );
 }
@@ -258,15 +107,15 @@ export function UnitsHeading({ label }) {
   );
 }
 
-// Demo amenity copy; replace with facility amenities from the API when available.
+// Demo amenity copy keyed by seeded facility id; replace with facility amenities from the API when available.
 const facilityAmenities = {
-  "Cau Giay Self Storage": [
+  2: [ // HN-CG
     ["Thuận tiện gửi nhận đồ tại khu vực Cầu Giấy", "Convenient storage access in Cau Giay"],
     ["Không gian linh hoạt cho đồ cá nhân và hồ sơ", "Flexible space for personal items and documents"],
     ["Truy cập ô kho bằng mã PIN cá nhân", "Access your unit with a personal PIN"],
     ["Quản lý thời hạn thuê và hỗ trợ trực tuyến", "Manage rentals and request support online"],
   ],
-  "Thu Duc Self Storage": [
+  1: [ // HCM-TD
     ["Dễ dàng kết nối từ trục đường Võ Văn Ngân", "Convenient access from Vo Van Ngan Street"],
     ["Đa dạng ô kho cho đồ gia dụng và hàng kinh doanh", "Storage options for household and business goods"],
     ["Mã PIN riêng giúp chủ động ra vào kho", "Personal PIN access for independent visits"],
@@ -274,14 +123,14 @@ const facilityAmenities = {
   ],
 };
 
-export function HomeFacilities({ label, facilities, formatCurrency, selection, onSelect }) {
+export function HomeFacilities({ label, facilities, formatCurrency, selection, onSelect, locationPage = false }) {
   const { city, selectedId } = selection;
   const [satellite, setSatellite] = useState(true);
   const [zoom, setZoom] = useState(15);
   const cities = [...new Set(facilities.map((f) => f.city).filter(Boolean))];
   const visible = facilities.filter((f) => !city || f.city === city);
   const selected = visible.find((f) => f.id === selectedId) || visible[0];
-  const amenities = facilityAmenities[selected?.name] || [];
+  const amenities = facilityAmenities[selected?.id] || [];
   const address = selected ? [selected.address, selected.city, "Vietnam"].filter(Boolean).join(", ") : "";
   const mapsKey = import.meta.env.VITE_GOOGLE_MAPS_EMBED_API_KEY?.trim();
   const directions = `https://www.google.com/maps/dir/?${new URLSearchParams({ api: "1", destination: address })}`;
@@ -318,8 +167,8 @@ export function HomeFacilities({ label, facilities, formatCurrency, selection, o
             ))}
           </div>
           <div className="g5-network-list">
-            {visible.map((f) => (
-              <button type="button" key={f.id} className="g5-network-location" aria-pressed={selected?.id === f.id} onClick={() => onSelect({ city, selectedId: f.id })}>
+            {visible.map((f) => {
+              const card = (              <button type="button" className="g5-network-location" aria-pressed={selected?.id === f.id} onClick={() => onSelect({ city, selectedId: f.id })}>
                 <span className="material-symbols-outlined" aria-hidden="true">location_on</span>
                 <span>
                   <span className="g5-network-name">{f.name}</span>
@@ -329,10 +178,16 @@ export function HomeFacilities({ label, facilities, formatCurrency, selection, o
                     {f.fromValue != null && <span>{label("Từ", "From")} {formatCurrency(f.fromValue)}/{label("tháng", "month")}</span>}
                   </span>
                 </span>
-              </button>
-            ))}
+              </button>);
+              return locationPage ? <article key={f.id} className={`locations-card ${selected?.id === f.id ? "is-selected" : ""}`}>
+                {card}
+                <div className="locations-card-actions">
+                  <Link className="locations-book" to={`/storage?facilityId=${f.id}`}>{label("Chọn kho tại đây", "Find a unit here")} <span aria-hidden="true">↗</span></Link>
+                </div>
+              </article> : <div key={f.id}>{card}</div>;
+            })}
           </div>
-          {amenities.length > 0 && <div className="g5-network-amenities" aria-live="polite">
+          {!locationPage && amenities.length > 0 && <div className="g5-network-amenities" aria-live="polite">
             <h3>{label("Tiện ích tại cơ sở", "On-site amenities")}</h3>
             <p>{selected.name}</p>
             <ul>
@@ -343,7 +198,7 @@ export function HomeFacilities({ label, facilities, formatCurrency, selection, o
             </ul>
           </div>}
         </div>
-        {selected && <div className="g5-network-map">
+        {selected && <div id={locationPage ? "locations-selected-map" : undefined} className="g5-network-map">
           <div className="g5-network-toolbar">
             <h3>{selected.name}</h3>
             {mapSrc && <div className="g5-network-controls">
@@ -360,6 +215,9 @@ export function HomeFacilities({ label, facilities, formatCurrency, selection, o
               <p>{[selected.address, selected.city].filter(Boolean).join(", ")}</p>
               <p>{label("Xem vị trí và đường đi trên Google Maps.", "View this location and get directions on Google Maps.")}</p>
             </div>}
+          <Link className="g5-network-directions" to={`/storage?facilityId=${selected.id}`}>
+            {label("Xem bảng giá tại cơ sở này", "View prices at this location")} →
+          </Link>
           <a className="g5-network-directions" href={directions} target="_blank" rel="noopener noreferrer">
             <span className="material-symbols-outlined" aria-hidden="true">directions</span>
             {label("Chỉ đường trên Google Maps", "Directions on Google Maps")} ↗

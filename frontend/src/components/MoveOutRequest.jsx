@@ -1,5 +1,7 @@
+import { useCustomerActivity } from "../context/CustomerActivityContext";
 import DatePicker from "@/components/ui/date-picker";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { toLocalIsoDate, todayInTimeZone } from "../constants/sepayConfig";
 import RefundPreview from "./RefundPreview";
 import rentalService from "../api/customerRentalService";
 import { useLanguage } from "../context/LanguageContext";
@@ -7,12 +9,6 @@ import { apiErrorText } from "../domain/usecases/apiErrorText";
 import { earlyMoveOutDays, earlyMoveOutWarning } from "../domain/usecases/earlyMoveOut";
 
 const REFUND_DONE = new Set(["completed", "succeeded"]);
-
-// Local calendar date (YYYY-MM-DD).
-function todayIso() {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
 
 const POPULAR_BANKS = [
   "Vietcombank (VCB)",
@@ -33,9 +29,10 @@ const POPULAR_BANKS = [
   "OCB",
 ];
 
-export default function MoveOutRequest({ agreementId }) {
+export default function MoveOutRequest({ agreementId, rental, embedded = false, portalContainerRef }) {
   const id = useId();
   const lock = useRef(false);
+  const { refresh } = useCustomerActivity();
   const { t, lang, formatCurrency, formatDate, translateStatus } = useLanguage();
   const L = (vi, en) => (lang === "en" ? en : vi);
 
@@ -54,9 +51,10 @@ export default function MoveOutRequest({ agreementId }) {
   const [rentalEnd, setRentalEnd] = useState("");
 
   // Issue #60 (2): only dates inside the contract period, and never in the past, can be picked.
-  const today = todayIso();
-  const minDate = rentalStart && rentalStart > today ? rentalStart : today;
-  const maxDate = rentalEnd || undefined;
+  const today = rental?.facilityToday || toLocalIsoDate(todayInTimeZone());
+  const start = rentalStart || rental?.startDate;
+  const minDate = start && start > today ? start : today;
+  const maxDate = rentalEnd || rental?.endDate || undefined;
   // Decision 08/12 (#72): early move-out does not refund the remaining rent; warn before sending.
   const earlyDays = earlyMoveOutDays(date, rentalEnd);
 
@@ -136,6 +134,7 @@ export default function MoveOutRequest({ agreementId }) {
         bankAccountNumber: cleanAccount,
         bankAccountHolder: accountHolder.trim().toUpperCase(),
       });
+      refresh();
       setMoveOut(resp || null);
       await loadDetail();
     } catch (err) {
@@ -152,7 +151,7 @@ export default function MoveOutRequest({ agreementId }) {
   }
 
   return (
-    <details className="text-xs group">
+    <details open={embedded || undefined} className={`text-xs group ${embedded ? "rental-embedded-form" : ""}`}>
       <summary className="cursor-pointer font-semibold text-zinc-900 dark:text-zinc-100 hover:text-blue-600 dark:hover:text-blue-400 flex items-center justify-between transition-colors select-none py-0.5">
         <span className="flex items-center gap-2">
           <span className="material-symbols-outlined text-[18px] text-amber-600">output</span>
@@ -237,7 +236,7 @@ export default function MoveOutRequest({ agreementId }) {
               <label htmlFor={`${id}-date`} className="mb-1 block font-semibold text-slate-700">
                 {t("moveout.expected_date", "Expected Move-out Date")} *
               </label>
-              <DatePicker id={`${id}-date`} required min={minDate} max={maxDate} value={date} onChange={(event) => { setDate(event.target.value); setError(""); }} />
+              <DatePicker portalContainerRef={portalContainerRef} id={`${id}-date`} required min={minDate} max={maxDate} value={date} onChange={(event) => { setDate(event.target.value); setError(""); }} />
               {earlyDays > 0 && (
                 <p role="note" className="mt-1.5 flex items-start gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-2 text-[11px] font-medium text-amber-900">
                   <span className="material-symbols-outlined text-[16px] text-amber-600" aria-hidden="true">warning</span>

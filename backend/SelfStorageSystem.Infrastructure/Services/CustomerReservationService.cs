@@ -226,13 +226,20 @@ public class CustomerReservationService : ICustomerReservationService
             _dbContext.Invoices.Add(invoice);
             await _dbContext.SaveChangesAsync(cancellationToken);
 
+            var firstPeriodEndDate = request.DurationMonths <= 1
+                ? endDate
+                : request.StartDate.AddMonths(1);
+            var rentLineDescription = request.DurationMonths <= 1
+                ? $"Rental fee for {unitType.Name} ({request.StartDate:yyyy-MM-dd} - {firstPeriodEndDate:yyyy-MM-dd})"
+                : $"First-month rental fee for {unitType.Name} ({request.StartDate:yyyy-MM-dd} - {firstPeriodEndDate:yyyy-MM-dd})";
+
             var lineItems = new List<InvoiceLine>
             {
                 new()
                 {
                     InvoiceId = invoice.Id,
                     LineType = InvoiceLineTypeConstants.Rent,
-                    Description = $"Rental fee for {unitType.Name} ({request.StartDate:yyyy-MM-dd} - {endDate:yyyy-MM-dd})",
+                    Description = rentLineDescription,
                     Quantity = 1,
                     UnitPrice = quote.BaseMonthlyRate,
                     LineAmount = quote.BaseMonthlyRate,

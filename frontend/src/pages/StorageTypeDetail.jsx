@@ -3,6 +3,10 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
+import { useAuth } from "../hooks/useAuth";
+import { CUSTOMER_ROLES, hasAnyRole } from "../constants/roles";
+import { appUrl, portals } from "../config/portals";
+import { buildBookingSelectionPath } from "../domain/usecases/pricingBookingFlow";
 import { TYPE_INFO, num, useStorageCatalog } from "../data/storageCatalog";
 import { UnitTypeVisual } from "./StorageCatalog";
 
@@ -15,6 +19,7 @@ const TERMS = [1, 3, 6, 12];
 
 export default function StorageTypeDetail() {
   const { tx, lang, money: localizedMoney } = useCustomerText();
+  const { user } = useAuth();
   const { unitTypeId } = useParams();
   const [params] = useSearchParams();
   const navigate = useNavigate();
@@ -127,11 +132,23 @@ export default function StorageTypeDetail() {
               </div>
               <p className="mb-4 mt-1.5 text-[12px] text-ds-muted dark:text-zinc-400">{tx("Chưa gồm tiền cọc và phí đặt chỗ — báo giá đầy đủ ở bước tiếp theo.")}</p>
               <button type="button" disabled={!offer?.count}
-                onClick={() => navigate(`/customer/booking?step=details&facilityId=${offer.facility.id}&unitTypeId=${type.id}&months=${months}`)}
+                onClick={() => {
+                  const target = buildBookingSelectionPath({ facilityId: offer.facility.id, unitTypeId: type.id, durationMonths: months });
+                  if (!target) return;
+                  if (user && hasAnyRole(user.roles || [], CUSTOMER_ROLES)) {
+                    navigate(target);
+                  } else if (!user) {
+                    if (window.location.origin === portals.app) {
+                      navigate(target);
+                    } else {
+                      window.location.assign(appUrl(target));
+                    }
+                  }
+                }}
                 className={`flex h-[52px] w-full items-center justify-center rounded-[6px] bg-ds-primary px-6 text-[16px] font-medium text-white hover:bg-ds-primary-hover disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}>
                 {tx("Đặt kho này →")}
               </button>
-              <p className="mb-0 mt-2.5 text-center text-[12px] text-ds-muted dark:text-zinc-400">{tx("Chuyển đến bước 3/5 để điền thông tin và lịch gửi — kho đã được chọn sẵn.")}</p>
+              <p className="mb-0 mt-2.5 text-center text-[12px] text-ds-muted dark:text-zinc-400">{lang === "en" ? "Continue to Booking details with your selected unit." : "Chuyển thẳng tới Thông tin đặt kho với lựa chọn này."}</p>
             </aside>
           </div>
         )}

@@ -1,0 +1,17 @@
+/* Public pages: system font (see system-font.css). Keep the existing logo typography. */
+.public-font-trial {
+  font-family: var(--gobox-system-font);
+}
+
+.public-font-trial :is(h1, h2, h3) {
+  font-family: var(--gobox-system-font);
+  font-weight: 400 !important;
+}
+
+.public-font-trial strong.font-display {
+  font-family: var(--gobox-system-font);
+}
+
+.public-font-trial .g5-logo-text {
+  font-family: "Inter Tight", "Inter", sans-serif;
+}

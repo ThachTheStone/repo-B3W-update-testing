@@ -1,25 +1,26 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import catalogApi from "../services/api/catalogApi";
+import { isValidIsoDateString, parseDurationMonths } from "../domain/usecases/pricingBookingFlow";
 
-// Shared data for the public "Xem kho" pages and the "Đặt kho ngay" flow:
-// facilities, unit types and what is free right now, grouped as offers (facility × unit type).
+// Shared data for the unified Pricing page and the Booking flow:
+// facilities, unit types and backend availability, grouped as offers (facility x unit type).
 
 // Vietnamese labels and usage hints per unit-type code (the API names are English).
 export const TYPE_INFO = {
-  "STD-S": { vi: "Kho thường Nhỏ", group: "S", fits: "Thùng đồ cá nhân, tài liệu và nội thất nhỏ" },
-  "STD-M": { vi: "Kho thường Vừa", group: "M", fits: "Đồ gia đình, thiết bị và hàng kinh doanh" },
-  "STD-L": { vi: "Kho thường Lớn", group: "L", fits: "Lô hàng thương mại và hàng xếp pallet" },
-  "FRZ-S": { vi: "Kho đông lạnh Nhỏ", group: "S", fits: "Hàng cần bảo quản đông lạnh" },
-  "FRZ-M": { vi: "Kho đông lạnh Vừa", group: "M", fits: "Lô hàng cần bảo quản đông lạnh" },
-  "FRZ-L": { vi: "Kho đông lạnh Lớn", group: "L", fits: "Lô hàng đông lạnh lớn; cần xác nhận tải trọng" },
-  "MINI-DRY": { vi: "Tủ khô mini", group: "MINI", fits: "Vali, hồ sơ, đồ theo mùa" },
-  "S-DRY": { vi: "Kho khô S", group: "S", fits: "Đồ một phòng ngủ nhỏ, xe máy, thùng đồ" },
-  "S-SEAFOOD": { vi: "Kho lạnh S", group: "S", fits: "Hàng thủy hải sản, thực phẩm cần giữ lạnh" },
-  "M-DRY": { vi: "Kho khô M", group: "M", fits: "Đồ căn hộ 1–2 phòng ngủ, hàng khô" },
-  "M-WARM": { vi: "Kho ấm M", group: "M", fits: "Đồ gỗ, nhạc cụ, đồ cần tránh ẩm lạnh" },
-  "M-SEAFOOD": { vi: "Kho đông lạnh M", group: "M", fits: "Hải sản, thực phẩm đông lạnh" },
-  "L-WARM": { vi: "Kho ấm L", group: "L", fits: "Đồ cả căn hộ, hàng kinh doanh" },
-  "XL-CLIMATE": { vi: "Kho điều hòa XL", group: "XL", fits: "Kho doanh nghiệp, hàng cần ổn định nhiệt độ" },
+  "STD-S": { vi: "Kho thường Nhỏ", shortVi: "Kho Nhỏ", shortEn: "Small", group: "S", fits: "Thùng đồ cá nhân, tài liệu và nội thất nhỏ" },
+  "STD-M": { vi: "Kho thường Vừa", shortVi: "Kho Vừa", shortEn: "Medium", group: "M", fits: "Đồ gia đình, thiết bị và hàng kinh doanh" },
+  "STD-L": { vi: "Kho thường Lớn", shortVi: "Kho Lớn", shortEn: "Large", group: "L", fits: "Lô hàng thương mại và hàng xếp pallet" },
+  "FRZ-S": { vi: "Kho đông lạnh Nhỏ", shortVi: "Kho đông lạnh Nhỏ", shortEn: "Small Frozen", group: "S", fits: "Hàng cần bảo quản đông lạnh" },
+  "FRZ-M": { vi: "Kho đông lạnh Vừa", shortVi: "Kho đông lạnh Vừa", shortEn: "Medium Frozen", group: "M", fits: "Lô hàng cần bảo quản đông lạnh" },
+  "FRZ-L": { vi: "Kho đông lạnh Lớn", shortVi: "Kho đông lạnh Lớn", shortEn: "Large Frozen", group: "L", fits: "Lô hàng đông lạnh lớn; cần xác nhận tải trọng" },
+  "MINI-DRY": { vi: "Tủ khô mini", shortVi: "Tủ mini", shortEn: "Mini", group: "MINI", fits: "Vali, hồ sơ, đồ theo mùa" },
+  "S-DRY": { vi: "Kho khô S", shortVi: "Kho S", shortEn: "Small", group: "S", fits: "Đồ một phòng ngủ nhỏ, xe máy, thùng đồ" },
+  "S-SEAFOOD": { vi: "Kho lạnh S", shortVi: "Kho lạnh S", shortEn: "Small Cold", group: "S", fits: "Hàng thủy hải sản, thực phẩm cần giữ lạnh" },
+  "M-DRY": { vi: "Kho khô M", shortVi: "Kho M", shortEn: "Medium", group: "M", fits: "Đồ căn hộ 1–2 phòng ngủ, hàng khô" },
+  "M-WARM": { vi: "Kho ấm M", shortVi: "Kho ấm M", shortEn: "Medium Warm", group: "M", fits: "Đồ gỗ, nhạc cụ, đồ cần tránh ẩm lạnh" },
+  "M-SEAFOOD": { vi: "Kho đông lạnh M", shortVi: "Kho đông lạnh M", shortEn: "Medium Frozen", group: "M", fits: "Hải sản, thực phẩm đông lạnh" },
+  "L-WARM": { vi: "Kho ấm L", shortVi: "Kho ấm L", shortEn: "Large Warm", group: "L", fits: "Đồ cả căn hộ, hàng kinh doanh" },
+  "XL-CLIMATE": { vi: "Kho điều hòa XL", shortVi: "Kho XL", shortEn: "Extra Large", group: "XL", fits: "Kho doanh nghiệp, hàng cần ổn định nhiệt độ" },
 };
 
 export const SIZE_GROUPS = [["S", "Nhỏ · 4 m²"], ["M", "Vừa · 20 m²"], ["L", "Lớn · 120 m²"]];
@@ -38,40 +39,99 @@ export function typeDims(t) {
   return t ? `${num(t.lengthM)} × ${num(t.widthM)} × ${num(t.heightM)} m` : "";
 }
 
-export function useStorageCatalog() {
-  const [state, setState] = useState({ loading: true, error: "", facilities: [], types: [], unitsByFacility: {}, detailsByFacility: {} });
+export function useStorageCatalog({ facilityId = "all", startDate = "", durationMonths = "" } = {}) {
+  const [base, setBase] = useState({ loading: true, error: "", facilities: [], types: [], detailsByFacility: {} });
+  const [avail, setAvail] = useState({ initialized: false, loading: true, error: "", unitsByFacility: {} });
   const [reload, setReload] = useState(0);
+  const [availReload, setAvailReload] = useState(0);
+  const baseSeqRef = useRef(0);
+  const availSeqRef = useRef(0);
+
+  const normalizedStart = isValidIsoDateString(startDate) ? startDate.trim() : "";
+  const normalizedMonths = parseDurationMonths(durationMonths);
+  const normalizedFacility = facilityId && facilityId !== "all" ? String(facilityId) : "all";
 
   useEffect(() => {
+    const seq = ++baseSeqRef.current;
     let active = true;
-    setState((s) => ({ ...s, loading: true, error: "" }));
+    setBase((s) => ({ ...s, loading: true, error: "" }));
     (async () => {
       try {
         const [facilities, types] = await Promise.all([catalogApi.getFacilities(), catalogApi.getUnitTypes()]);
-        const [lists, details] = await Promise.all([
-          Promise.all(facilities.map(f => catalogApi.getAvailableUnits(f.id))),
-          Promise.all(facilities.map(f => catalogApi.getFacilityDetail(f.id))),
-        ]);
+        const details = await Promise.all(facilities.map((f) => catalogApi.getFacilityDetail(f.id)));
         const detailsByFacility = Object.fromEntries(facilities.map((f, i) => [f.id, details[i]]));
-        const unitsByFacility = Object.fromEntries(facilities.map((f, i) => [f.id, lists[i]]));
-        if (active) setState({ loading: false, error: "", facilities, types, unitsByFacility, detailsByFacility });
+        if (active && seq === baseSeqRef.current) {
+          setBase({ loading: false, error: "", facilities, types, detailsByFacility });
+        }
       } catch (err) {
-        if (active) setState((s) => ({ ...s, loading: false, error: err?.message || "Không tải được danh sách kho." }));
+        if (active && seq === baseSeqRef.current) {
+          setBase((s) => ({ ...s, loading: false, error: err?.message || "Không tải được danh sách kho." }));
+        }
       }
     })();
     return () => { active = false; };
   }, [reload]);
 
-  // One offer per facility × unit type, including types that are full right now (count 0).
+  useEffect(() => {
+    if (base.loading) return undefined;
+    if (base.error) {
+      setAvail({ initialized: true, loading: false, error: "", unitsByFacility: {} });
+      return undefined;
+    }
+
+    const targets = normalizedFacility === "all"
+      ? base.facilities
+      : base.facilities.filter((f) => String(f.id) === normalizedFacility);
+
+    const seq = ++availSeqRef.current;
+    let active = true;
+
+    if (targets.length === 0) {
+      setAvail({ initialized: true, loading: false, error: "", unitsByFacility: {} });
+      return undefined;
+    }
+
+    setAvail((prev) => ({ ...prev, loading: true, error: "" }));
+
+    const queryParams = {};
+    if (normalizedStart) queryParams.startDate = normalizedStart;
+    if (normalizedMonths) queryParams.durationMonths = Number(normalizedMonths);
+
+    (async () => {
+      try {
+        const lists = await Promise.all(targets.map((f) => catalogApi.getAvailableUnits(f.id, queryParams)));
+        if (!active || seq !== availSeqRef.current) return;
+        const unitsByFacility = Object.fromEntries(targets.map((f, i) => [f.id, Array.isArray(lists[i]) ? lists[i] : []]));
+        setAvail({ initialized: true, loading: false, error: "", unitsByFacility });
+      } catch (err) {
+        if (!active || seq !== availSeqRef.current) return;
+        setAvail((prev) => ({
+          ...prev,
+          initialized: true,
+          loading: false,
+          error: err?.message || "Không kiểm tra được tình trạng kho cho lịch đã chọn.",
+        }));
+      }
+    })();
+
+    return () => { active = false; };
+  }, [base.loading, base.error, base.facilities, normalizedFacility, normalizedStart, normalizedMonths, availReload]);
+
+  // One offer per facility x unit type, including types that are full right now (count 0).
   const offers = useMemo(() => {
     const out = [];
-    for (const f of state.facilities) {
-      const units = state.unitsByFacility[f.id] || [];
-      for (const t of state.types) {
-        const availability = state.detailsByFacility[f.id]?.unitTypes?.find(item => item.unitTypeId === t.id);
+    const targetFacilities = normalizedFacility === "all"
+      ? base.facilities
+      : base.facilities.filter((f) => String(f.id) === normalizedFacility);
+
+    for (const f of targetFacilities) {
+      const units = avail.unitsByFacility[f.id] || [];
+      for (const t of base.types) {
+        const availability = base.detailsByFacility[f.id]?.unitTypes?.find((item) => item.unitTypeId === t.id);
         if (!availability || !availability.totalUnitCount) continue;
         const free = units.filter((u) => u.unitTypeId === t.id);
-        const rate = availability.monthlyRate;
+        const unitRate = free.find((u) => Number(u.monthlyRate) > 0)?.monthlyRate;
+        const rate = (normalizedStart && unitRate != null) ? unitRate : availability.monthlyRate;
         out.push({
           key: `${f.id}-${t.id}`,
           facility: f,
@@ -87,7 +147,22 @@ export function useStorageCatalog() {
       }
     }
     return out;
-  }, [state.facilities, state.types, state.unitsByFacility, state.detailsByFacility]);
+  }, [base.facilities, base.types, base.detailsByFacility, avail.unitsByFacility, normalizedFacility, normalizedStart]);
 
-  return { ...state, offers, retry: () => setReload((n) => n + 1) };
+  return {
+    loading: base.loading || (!avail.initialized && !base.error),
+    availabilityLoading: !base.loading && avail.loading,
+    error: base.error,
+    availabilityError: avail.error,
+    facilities: base.facilities,
+    types: base.types,
+    unitsByFacility: avail.unitsByFacility,
+    detailsByFacility: base.detailsByFacility,
+    offers,
+    retry: () => {
+      setReload((n) => n + 1);
+      setAvailReload((n) => n + 1);
+    },
+    retryAvailability: () => setAvailReload((n) => n + 1),
+  };
 }

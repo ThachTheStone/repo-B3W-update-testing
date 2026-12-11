@@ -7,53 +7,47 @@ export const FACILITIES = {
   cauGiay: { id: 2, code: "HN-CG", name: "Cau Giay Self Storage", city: "Ha Noi", address: "10 Tran Thai Tong" },
 };
 
-// Page object for /customer/booking (Flow 1, design doc 06/12: D6 facility + type only, D8 goods, D9 date only).
+// Page object for Flow 1 (PR #110 "GoBox Home Core"): /storage pricing cards -> facility popup
+// "Thuê tại đây" -> /customer/booking?step=details (contact, delivery, goods, start date, months)
+// -> "Kiểm tra & thanh toán" (step=quote) -> QR payment.
 export class BookingPage {
   constructor(page) {
     this.page = page;
-    this.next = page.getByRole("button", { name: "Tiếp tục →" });
-    this.toQuote = page.getByRole("button", { name: "Xem báo giá →" });
-    this.payButton = page.getByRole("button", { name: /^Thanh toán [\d.]+ đ →$/ });
+    this.toQuote = page.getByRole("button", { name: "Kiểm tra & thanh toán" });
+    this.payButton = page.getByRole("button", { name: /^Thanh toán [\d.]+ đ/ });
   }
 
   async open() {
-    await this.page.goto(appUrl("/customer/booking"));
+    await this.page.goto(appUrl("/storage"));
   }
 
-  facilityCard(facility) {
-    return this.page.getByRole("button", { name: new RegExp(facility.name) });
+  // Pricing card for one size and storage mode, e.g. ("Kho Nhỏ", "Kho đông lạnh") -> "Kho đông lạnh Nhỏ · 4 m²".
+  sizeCard(size, mode = "Kho thường") {
+    const heading = mode === "Kho đông lạnh" ? size.replace(/^Kho /, "Kho đông lạnh ") : size;
+    return this.page.locator("li.pricing-card").filter({ has: this.page.locator("h2", { hasText: new RegExp(`^${heading} ·`) }) });
   }
 
-  sizeButton(size) {
-    return this.page.getByRole("button", { name: new RegExp(size) });
+  // Facility row in the popup opened by "Đặt kho ngay".
+  facilityOption(facility) {
+    return this.page.getByRole("dialog").getByRole("listitem").filter({ hasText: facility.name });
   }
 
-  // Step 1 -> step 2 for "Giao tại kho" at the given facility.
-  async chooseDropOff(facility) {
-    await this.page.getByRole("button", { name: /Giao tại kho/ }).click();
-    await this.facilityCard(facility).click();
-    await this.next.click();
-    await expect(this.page.getByRole("heading", { name: "Đồ của bạn cần bao nhiêu không gian?" })).toBeVisible();
+  async openFacilityChoice(size, mode) {
+    const card = this.sizeCard(size, mode);
+    await expect(card.getByRole("button", { name: "Đặt kho ngay" }), `Còn ô trống loại ${size} (${mode})? Nếu không, chạy lại seed DB.`).toBeEnabled();
+    await card.getByRole("button", { name: "Đặt kho ngay" }).click();
+    await expect(this.page.getByRole("dialog")).toBeVisible();
   }
 
-  async chooseStorageMode(mode) {
-    await this.page.getByRole("button", { name: mode, exact: true }).click();
-  }
-
-  // Step 2 -> step 3.
-  async chooseSize(size, facility) {
-    const button = this.sizeButton(size);
-    await expect(button, `Còn ô trống loại ${size} tại ${facility.name}? Nếu không, chạy lại seed DB.`).toBeEnabled();
-    await button.click();
-    await this.next.click();
-    await expect(this.page).toHaveURL(/step=details/);
-  }
-
+  // Pricing -> details step for "Tôi mang đồ đến kho" at the given facility.
   async goToDetails({ facility, size, mode = "Kho thường" }) {
     await this.open();
-    await this.chooseDropOff(facility);
-    await this.chooseStorageMode(mode);
-    await this.chooseSize(size, facility);
+    await this.openFacilityChoice(size, mode);
+    await this.facilityOption(facility).getByRole("button", { name: "Thuê tại đây" }).click();
+    await expect(this.page).toHaveURL(/step=details/);
+    await expect(this.page.getByRole("heading", { name: "Thông tin đặt kho" })).toBeVisible();
+    await expect(this.page.getByRole("region", { name: "Kho đã chọn" })).toContainText(facility.name);
+    await expect(this.page.getByRole("radio", { name: /Tôi mang đồ đến kho/ })).toBeChecked();
   }
 
   async chooseGoods(...categories) {
@@ -65,15 +59,12 @@ export class BookingPage {
   // Start date = check-in date (D9). Today is always selectable and always in the visible month.
   async chooseMoveInToday() {
     await this.page.getByRole("button", { name: /^Hôm nay/ }).click();
-    // D9 removed appointment slots (#51, PR #67). Older builds still require one, so pick it only if shown.
-    const slot = this.page.getByLabel(/^Ca 1:/);
-    if (await slot.count()) await slot.check();
   }
 
-  // Step 3 -> step 4 (quote). Returns the first-payment amount shown on the pay button, e.g. "250.000 đ".
+  // Details -> quote. Returns the first-payment amount shown on the pay button, e.g. "250.000 đ".
   async openQuote() {
     await this.toQuote.click();
-    await expect(this.page.getByRole("heading", { name: "Xem báo giá của bạn" })).toBeVisible();
+    await expect(this.page.getByRole("heading", { name: "Kiểm tra & thanh toán", level: 1 })).toBeVisible();
     await expect(this.payButton).toBeEnabled();
     return (await this.payButton.innerText()).match(/[\d.]+ đ/)[0];
   }

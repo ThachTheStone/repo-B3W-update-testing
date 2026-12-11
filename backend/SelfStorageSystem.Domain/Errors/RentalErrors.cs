@@ -43,6 +43,9 @@ public static class RentalErrors
     public static readonly Error InvalidMoveOutDate =
         Error.Validation("Rental.InvalidMoveOutDate", "Requested move-out date cannot be earlier than today.");
 
+    public static readonly Error MoveOutOutsideContract =
+        Error.Validation("Rental.MoveOutOutsideContract", "The move-out date must be within the rental period.");
+
     public static readonly Error MoveOutNotFound =
         Error.NotFound("Rental.MoveOutNotFound", "Move-out request was not found.");
 
