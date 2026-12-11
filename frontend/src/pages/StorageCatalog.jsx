@@ -1,16 +1,66 @@
-import { useCustomerText } from "../hooks/useCustomerText";
-import { groupCatalogOffers } from "../domain/usecases/catalogBooking";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useId, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { Search, X } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Funnel, Package, Snowflake, X } from "lucide-react";
+import { useCustomerText } from "../hooks/useCustomerText";
+import { useAuth } from "../hooks/useAuth";
+import { useModalDialog } from "../hooks/useModalDialog";
+import { groupCatalogOffers } from "../domain/usecases/catalogBooking";
+import {
+  DEFAULT_PRICING_FILTERS,
+  PRICING_DURATION_OPTIONS,
+  buildBookingSelectionPath,
+  countActivePricingFilters,
+  addressSearchKey,
+  cityTag,
+  facilityAddressLabel,
+  formatIsoDateDisplay,
+  getAppliedFilterTags,
+  hasCompleteRentalPeriod,
+  isValidIsoDateString,
+  parsePricingFiltersFromParams,
+  writePricingFiltersToParams,
+} from "../domain/usecases/pricingBookingFlow";
+import { CUSTOMER_ROLES, hasAnyRole } from "../constants/roles";
+import { appUrl, portals } from "../config/portals";
+import { toLocalIsoDate, todayInTimeZone } from "../constants/sepayConfig";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
-import { SIZE_GROUPS, TYPE_INFO, isFrozen, num, typeDims, useStorageCatalog } from "../data/storageCatalog";
+import { TYPE_INFO, isFrozen, num, useStorageCatalog } from "../data/storageCatalog";
 
-// tx("Xem kho"): compare every unit type at every facility, filter, then book or open the detail page.
+import "../styles/public-pricing.css";
+import standardSmall from "../assets/pricing/standard-small.webp";
+import standardMedium from "../assets/pricing/standard-medium.webp";
+import standardLarge from "../assets/pricing/standard-large.webp";
+import frozenSmall from "../assets/pricing/frozen-small.webp";
+import frozenMedium from "../assets/pricing/frozen-medium.webp";
+import frozenLarge from "../assets/pricing/frozen-large.webp";
 
-const focusRing = "focus-visible:outline-none focus-visible:shadow-[0_0_0_0.2rem_rgba(122,134,154,0.5)]";
+const pricingPhotos = {
+  "STD-S": standardSmall, "STD-M": standardMedium, "STD-L": standardLarge,
+  "FRZ-S": frozenSmall, "FRZ-M": frozenMedium, "FRZ-L": frozenLarge,
+};
+
+function PricingPhoto({ type }) {
+  const { lang } = useCustomerText();
+  const src = pricingPhotos[type.code];
+  return src ? (
+    <img
+      className="pricing-photo"
+      src={src}
+      width="1448"
+      height="1086"
+      loading="lazy"
+      alt={
+        lang === "vi"
+          ? `Minh họa ${isFrozen(type) ? "kho đông lạnh" : "kho thường"} ${num(type.areaM2)} m²`
+          : `${num(type.areaM2)} m² ${isFrozen(type) ? "frozen" : "standard"} storage illustration`
+      }
+    />
+  ) : (
+    <UnitTypeVisual area={type.areaM2} />
+  );
+}
 
 export function UnitTypeVisual({ area, className = "h-[150px]" }) {
   return (
@@ -20,266 +70,761 @@ export function UnitTypeVisual({ area, className = "h-[150px]" }) {
         <path d="M60 52l46-22M60 52v42M60 52L14 30" stroke="#0065FF" strokeWidth="2" />
         <path d="M34 40v34l20 10V50z" fill="#FFFFFF" stroke="#0065FF" strokeWidth="1.5" />
       </svg>
-      {area != null && <span className="absolute left-2.5 top-2.5 rounded-[4px] bg-ds-navy px-2 py-1 text-[12px] font-semibold text-white">{num(area)} m²</span>}
+      {area != null && (
+        <span className="absolute left-2.5 top-2.5 rounded-[4px] bg-ds-navy px-2 py-1 text-[12px] font-semibold text-white">
+          {num(area)} m²
+        </span>
+      )}
     </div>
   );
 }
 
-function Chip({ on, onClick, children }) {
-  return (
-    <button type="button" aria-pressed={on} onClick={onClick}
-      className={`h-11 rounded-[6px] px-4 text-[15px] transition ${focusRing} ${on ? "border border-ds-primary bg-ds-primary-soft font-bold text-ds-primary-active dark:bg-[#1C2B41] dark:text-[#85B8FF]" : "border border-ds-line hover:border-ds-primary dark:border-zinc-700"}`}>
-      {children}
-    </button>
-  );
+function sizeHeadingName(type, lang) {
+  const info = TYPE_INFO[type?.code];
+  if (lang === "en") return info?.shortEn || type?.name || "Storage";
+  return info?.shortVi || info?.vi || type?.name || "Ô kho";
 }
 
-const lower = (s) => String(s).normalize("NFC").replace(/²/g, "2").toLowerCase();
-const fold = (s) => lower(s).normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d");
+function availabilityBadgeText(count, fromRate, completePeriod, lang) {
+  const isVi = lang === "vi";
+  if (fromRate == null) return isVi ? "Chưa có giá" : "Pricing unavailable";
+  if (count <= 0) {
+    return completePeriod
+      ? (isVi ? "Hết chỗ cho lịch đã chọn" : "Full for selected dates")
+      : (isVi ? "Tạm hết chỗ" : "Currently full");
+  }
+  return completePeriod
+    ? (isVi ? `Còn ${count} ô cho lịch đã chọn` : `${count} available for selected dates`)
+    : (isVi ? `Hiện còn ${count} ô` : `${count} currently available`);
+}
 
-const detailCard = "rounded-[6px] border border-ds-hairline bg-white p-6 dark:border-zinc-800 dark:bg-zinc-900";
-
-// "Xem chi tiết" popup: same overlay behaviour as the sign-in popup (backdrop, Esc, focus trap,
-// page scroll locked) showing the unit type's facts and where it is free right now.
-function StorageDetailModal({ typeOffers, onClose }) {
+function StorageDetailDialog({
+  typeOffers,
+  appliedFilters,
+  focusLocations = false,
+  roleNotice,
+  onBookFacility,
+  onClose,
+}) {
   const { tx, lang, money: localizedMoney } = useCustomerText();
-  const navigate = useNavigate();
+  const isVi = lang === "vi";
   const dialogRef = useRef(null);
+  const titleId = useId();
+  const locationsHeadingId = useId();
+  useModalDialog(dialogRef);
+
   const type = typeOffers[0]?.type;
-  const info = TYPE_INFO[type?.code];
-  const title = type ? `${tx(info?.vi || type.name)} · ${num(type.areaM2)} m²` : tx("Chi tiết kho");
-  const best = typeOffers.filter((o) => o.count > 0).sort((a, b) => (a.fromRate ?? Infinity) - (b.fromRate ?? Infinity))[0];
-
-  useEffect(() => {
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const opener = document.activeElement;
-    const onKey = (e) => {
-      if (e.key === "Escape") { e.preventDefault(); onClose(); return; }
-      if (e.key !== "Tab" || !dialogRef.current) return;
-      const items = dialogRef.current.querySelectorAll("button:not([disabled]), a[href]");
-      if (!items.length) return;
-      const first = items[0], last = items[items.length - 1];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-    };
-    document.addEventListener("keydown", onKey);
-    dialogRef.current?.querySelector("button")?.focus();
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = overflow;
-      opener?.focus?.();
-    };
-  }, [onClose]);
-
   if (!type) return null;
 
+  const info = TYPE_INFO[type.code];
+  const title = `${sizeHeadingName(type, lang)} · ${num(type.areaM2)} m²`;
+  const completePeriod = hasCompleteRentalPeriod(appliedFilters);
+  const totalAvailable = typeOffers.reduce((sum, offer) => sum + offer.count, 0);
+  const anyBookable = totalAvailable > 0;
+
+  const periodSummary = completePeriod
+    ? (isVi
+      ? `Kiểm tra chỗ trống từ ${formatIsoDateDisplay(appliedFilters.startDate, lang)} trong ${appliedFilters.durationMonths} tháng.`
+      : `Availability checked from ${formatIsoDateDisplay(appliedFilters.startDate, lang)} for ${appliedFilters.durationMonths} month(s).`)
+    : (isVi
+      ? "Số ô còn trống phản ánh tình trạng hiện tại. Khả dụng chính xác sẽ được kiểm tra theo ngày và thời hạn thuê của bạn."
+      : "Counts reflect current availability. Exact availability is verified for your rental dates and term.");
+
+  const handleBackdropClick = (event) => {
+    if (event.target !== dialogRef.current || event.detail === 0) return;
+    const rect = dialogRef.current.getBoundingClientRect();
+    const outside =
+      event.clientX < rect.left ||
+      event.clientX > rect.right ||
+      event.clientY < rect.top ||
+      event.clientY > rect.bottom;
+    if (outside) onClose();
+  };
+
   return createPortal(
-    <div className="fixed inset-0 z-[80] flex items-start justify-center overflow-y-auto bg-[rgba(9,30,66,0.54)] px-4 py-6 sm:items-center sm:py-10"
-      onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }} data-lenis-prevent>
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="storage-detail-title"
-        className="relative w-full max-w-[1120px] space-y-5 rounded-[8px] bg-ds-sunken p-4 text-ds-ink shadow-[0_8px_24px_rgba(9,30,66,0.3)] dark:bg-zinc-950 dark:text-zinc-100 sm:p-6">
-        <button type="button" onClick={onClose} aria-label={tx("Đóng")}
-          className={`absolute right-3 top-3 z-10 flex h-10 w-10 items-center justify-center rounded-[6px] text-ds-muted hover:bg-white hover:text-ds-ink dark:hover:bg-zinc-800 ${focusRing}`}>
-          <X size={22} />
+    <dialog
+      ref={dialogRef}
+      className="public-font-trial gobox-pricing-dialog"
+      data-lenis-prevent
+      aria-labelledby={titleId}
+      onClick={handleBackdropClick}
+      onCancel={(event) => {
+        event.preventDefault();
+        onClose();
+      }}
+    >
+      <div className="pricing-dialog-top">
+        <span className={`pricing-type-badge ${isFrozen(type) ? "pricing-type-badge-frozen" : "pricing-type-badge-standard"}`}>
+          {isFrozen(type) ? <Snowflake size={15} aria-hidden="true" /> : <Package size={15} aria-hidden="true" />}
+          {isFrozen(type) ? tx("Kho đông lạnh") : tx("Kho thường")}
+        </span>
+        <button
+          type="button"
+          autoFocus={!focusLocations}
+          onClick={onClose}
+          aria-label={isVi ? "Đóng" : "Close"}
+          className="pricing-close-icon"
+        >
+          <X size={20} aria-hidden="true" />
         </button>
-
-        <section className={detailCard}>
-          <div className="flex flex-wrap items-center gap-6">
-            <UnitTypeVisual area={type.areaM2} className="h-[240px] min-w-[240px] flex-1" />
-            <div className="min-w-[260px] flex-1">
-              <p className="m-0 text-[12px] font-medium uppercase text-ds-primary-active dark:text-[#85B8FF]">{isFrozen(type) ? tx("Kho đông lạnh") : tx("Kho thường")}</p>
-              <h2 id="storage-detail-title" className="mb-3 mt-2 font-display text-[34px] font-medium leading-[1.12] lg:text-[40px]">{title}</h2>
-              <p className="mb-5 mt-0 text-[18px] leading-[1.6] text-[#44546F] dark:text-zinc-300">{tx(info?.fits || type.description)}{tx(". Ra vào bằng mã PIN cá nhân.")}</p>
-              <dl className="m-0 grid grid-cols-3 gap-2.5">
-                {[[tx("Dài × Rộng"), `${num(type.lengthM)} × ${num(type.widthM)} m`], [tx("Chiều cao"), `${num(type.heightM)} m`], [tx("Thể tích"), `${num(type.volumeM3)} m³`]].map(([k, v]) => (
-                  <div key={k} className="rounded-[6px] bg-ds-sunken p-2.5 dark:bg-zinc-800">
-                    <dt className="text-[12px] text-ds-muted dark:text-zinc-400">{k}</dt>
-                    <dd className="m-0 mt-0.5 font-bold">{v}</dd>
-                  </div>
-                ))}
-              </dl>
-              {type.maxWeightKg > 0 && <p className="mb-0 mt-3 text-[13px] text-ds-muted dark:text-zinc-400">{tx("Tải trọng tối đa:")} {num(type.maxWeightKg)} kg</p>}
-            </div>
-          </div>
-        </section>
-
-        <section aria-labelledby="storage-detail-where" className={detailCard}>
-          <h3 id="storage-detail-where" className="m-0 mb-4 text-[21px] font-medium">{tx("Còn trống ở đâu?")}</h3>
-          <ul className="m-0 list-none space-y-2.5 p-0">
-            {typeOffers.map((o) => (
-              <li key={o.facility.id} className="flex flex-wrap items-center justify-between gap-3 rounded-[6px] border border-ds-hairline px-4 py-3 dark:border-zinc-800">
-                <span>
-                  <span className="block font-semibold">{o.facility.name}</span>
-                  <span className="text-[13px] text-ds-muted dark:text-zinc-400">{[o.facility.address, o.facility.city].filter(Boolean).join(", ")}{o.facility.openingTime ? ` · ${o.facility.openingTime.slice(0, 5)} – ${(o.facility.closingTime || "").slice(0, 5)}` : ""}</span>
-                </span>
-                <span className={`text-[14px] font-semibold ${o.count ? "text-ds-primary-active dark:text-[#85B8FF]" : "text-[#626F86]"}`}>
-                  {o.count ? (lang === "en" ? `${o.count} available · from ${localizedMoney(o.fromRate)}/month` : `Còn ${o.count} ô · từ ${localizedMoney(o.fromRate)}/tháng`) : tx(o.fromRate == null ? "Chưa có giá" : "Hết chỗ")}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <div className="flex flex-wrap justify-end gap-2.5">
-          <button type="button" onClick={onClose}
-            className={`flex h-12 items-center justify-center rounded-[6px] border border-ds-line bg-white px-6 text-[16px] font-medium dark:border-zinc-700 dark:bg-zinc-900 ${focusRing}`}>
-            {tx("Đóng")}
-          </button>
-          <button type="button" disabled={!best}
-            onClick={() => navigate(`/customer/booking?step=details&facilityId=${best.facility.id}&unitTypeId=${type.id}`)}
-            className={`flex h-12 items-center justify-center rounded-[6px] bg-ds-primary px-6 text-[16px] font-medium text-white hover:bg-ds-primary-hover disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}>
-            {best ? tx("Đặt kho này") : tx("Chưa thể đặt kho")}
-          </button>
-        </div>
       </div>
-    </div>,
+
+      <section className="pricing-dialog-section">
+        <div className="pricing-detail-summary">
+          <div className="pricing-detail-photo">
+            <PricingPhoto type={type} />
+          </div>
+          <div className="pricing-detail-info">
+            <h2 id={titleId}>{title}</h2>
+            <p className="pricing-detail-fit">{tx(info?.fits || type.description)}</p>
+            <dl className="pricing-specs">
+              <div>
+                <dt>{tx("Dài × Rộng")}</dt>
+                <dd>{num(type.lengthM)} × {num(type.widthM)} m</dd>
+              </div>
+              <div>
+                <dt>{tx("Chiều cao")}</dt>
+                <dd>{num(type.heightM)} m</dd>
+              </div>
+              <div>
+                <dt>{tx("Thể tích")}</dt>
+                <dd>{num(type.volumeM3)} m³</dd>
+              </div>
+              <div>
+                <dt>{completePeriod ? (isVi ? "Còn trống theo lịch" : "Available for dates") : (isVi ? "Hiện còn trống" : "Currently available")}</dt>
+                <dd>{totalAvailable}</dd>
+              </div>
+            </dl>
+            {type.maxWeightKg > 0 && (
+              <p className="pricing-detail-weight">
+                {tx("Tải trọng tối đa:")} {num(type.maxWeightKg)} kg
+              </p>
+            )}
+          </div>
+        </div>
+      </section>
+
+      <section aria-labelledby={locationsHeadingId} className="pricing-dialog-section">
+        <div className="pricing-locations-head">
+          <h3 id={locationsHeadingId}>
+            {focusLocations
+              ? (isVi ? "Chọn cơ sở để đặt kho" : "Choose a facility to book")
+              : (isVi ? "Cơ sở có lựa chọn này" : "Available facilities")}
+          </h3>
+          <p className="pricing-period-note">{periodSummary}</p>
+        </div>
+
+        {roleNotice && (
+          <div role="alert" className="pricing-inline-alert">
+            {roleNotice}
+          </div>
+        )}
+
+        {!anyBookable && (
+          <div role="status" className="pricing-inline-notice">
+            {completePeriod
+              ? (isVi
+                ? "Loại kho này hiện hết chỗ cho khoảng thời gian bạn chọn. Hãy đóng popup để đổi ngày thuê, thời hạn hoặc chọn kích thước khác."
+                : "This unit type is full for your selected dates. Close this dialog to adjust dates, term, or choose another size.")
+              : (isVi
+                ? "Loại kho này tạm hết chỗ tại các cơ sở đang xem. Vui lòng chọn cơ sở hoặc kích thước khác."
+                : "This unit type is currently full at the displayed facilities. Please choose another location or size.")}
+          </div>
+        )}
+
+        <ul className="pricing-location-list">
+          {typeOffers.map((offer, index) => {
+            const bookable = offer.count > 0 && offer.fromRate != null;
+            return (
+              <li key={offer.facility.id} className="pricing-location-row">
+                <div className="pricing-location-meta">
+                  <strong className="pricing-location-name">{offer.facility.name} {offer.facility.city && <small className="pricing-city-tag">{cityTag(offer.facility.city)}</small>}</strong>
+                  <span className="pricing-location-address">
+                    {[offer.facility.address, offer.facility.city].filter(Boolean).join(", ")}
+                    {offer.facility.openingTime
+                      ? ` · ${offer.facility.openingTime.slice(0, 5)} - ${(offer.facility.closingTime || "").slice(0, 5)}`
+                      : ""}
+                  </span>
+                  <div className="pricing-location-pricing">
+                    <span className="pricing-location-rate">
+                      {offer.fromRate != null ? (
+                        <>
+                          <strong>{localizedMoney(offer.fromRate)}</strong>
+                          <span>{tx("/tháng")}</span>
+                        </>
+                      ) : (
+                        tx("Chưa có giá")
+                      )}
+                    </span>
+                    <span className={`pricing-location-stock ${bookable ? "is-free" : "is-full"}`}>
+                      {availabilityBadgeText(offer.count, offer.fromRate, completePeriod, lang)}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="pricing-location-actions">
+                  <button
+                    type="button"
+                    autoFocus={focusLocations && index === 0 && bookable}
+                    disabled={!bookable}
+                    onClick={() => onBookFacility(offer.facility.id, type.id)}
+                    className="pricing-primary pricing-rent-here"
+                  >
+                    {bookable ? (isVi ? "Thuê tại đây" : "Rent here") : (isVi ? "Hết chỗ" : "Full")}
+                    {bookable && <ArrowRight size={16} aria-hidden="true" />}
+                  </button>
+                  <Link
+                    className="pricing-secondary-link"
+                    to={`/locations?facilityId=${offer.facility.id}`}
+                    onClick={onClose}
+                  >
+                    {isVi ? "Xem cơ sở" : "View location"}
+                    <ArrowUpRight size={15} aria-hidden="true" />
+                  </Link>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+
+      <div className="pricing-dialog-footer">
+        <button type="button" onClick={onClose} className="pricing-close-button">
+          {isVi ? "Đóng" : "Close"}
+        </button>
+      </div>
+    </dialog>,
     document.body
   );
 }
 
-const legendClass ="mb-2 text-[13px] font-semibold text-ds-muted dark:text-zinc-400";
-
 export default function StorageCatalog() {
   const { tx, lang, money: localizedMoney } = useCustomerText();
-  const { loading, error, facilities, offers, retry } = useStorageCatalog();
-  const [fac, setFac] = useState("all");
-  const [size, setSize] = useState("all");
-  const [ac, setAc] = useState("all");
+  const isVi = lang === "vi";
+  const { user } = useAuth();
+  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const onlyFree = searchParams.get("available") === "true";
-  const setOnlyFree = (value) => setSearchParams(previous => {
-    const next = new URLSearchParams(previous);
-    if (value) next.set("available", "true"); else next.delete("available");
-    return next;
-  }, { replace: true });
-  const [query, setQuery] = useState("");
-  const [detailTypeId, setDetailTypeId] = useState(null);
-  const closeDetail = useCallback(() => setDetailTypeId(null), []);
 
-  // Free-text match on the unit type (both languages), its code, usage hint, size and facility.
-  // Every typed word must appear. A query typed with Vietnamese accents is matched exactly
-  // ("kho khô" finds only dry units), one typed without accents matches either way ("dong lanh" finds "đông lạnh").
-  const matches = (o) => {
-    const q = lower(query).trim();
-    if (!q) return true;
-    const info = TYPE_INFO[o.type.code];
-    const raw = lower([info?.vi, info?.vi && tx(info.vi), o.type.name, o.type.code, info?.fits, info?.fits && tx(info.fits), o.type.description, o.facility.name, `${num(o.type.areaM2)} m2`].filter(Boolean).join(" "));
-    const accented = fold(q) !== q;
-    const text = accented ? raw : fold(raw);
-    return q.split(/\s+/).every((w) => text.includes(w));
+  const { filters: appliedFilters, mode: storageMode } = useMemo(
+    () => parsePricingFiltersFromParams(searchParams),
+    [searchParams]
+  );
+
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [addressQuery, setAddressQuery] = useState("");
+  const [draftFilters, setDraftFilters] = useState(appliedFilters);
+  const [filterValidationError, setFilterValidationError] = useState("");
+  const [detailState, setDetailState] = useState(null); // { typeId, focusLocations }
+  const [roleNotice, setRoleNotice] = useState("");
+  const filterPanelId = useId();
+  const fieldPrefix = useId();
+
+  const {
+    loading,
+    availabilityLoading,
+    error,
+    availabilityError,
+    facilities,
+    offers,
+    retry,
+    retryAvailability,
+  } = useStorageCatalog({
+    facilityId: appliedFilters.facilityId,
+    startDate: appliedFilters.startDate,
+    durationMonths: appliedFilters.durationMonths,
+  });
+
+  const matchingFacilities = facilities.filter(f =>
+    addressSearchKey([facilityAddressLabel(f), f.city].join(" ")).includes(addressSearchKey(addressQuery))
+  );
+
+  const minDateIso = useMemo(() => {
+    const selectedFacility = facilities.find((f) => String(f.id) === String(draftFilters.facilityId));
+    return toLocalIsoDate(todayInTimeZone(selectedFacility?.timezone || selectedFacility?.timeZone));
+  }, [facilities, draftFilters.facilityId]);
+
+  const commitFilters = useCallback(
+    (nextFilters, nextMode = storageMode) => {
+      setSearchParams(
+        (prev) => writePricingFiltersToParams(prev, nextFilters, nextMode),
+        { replace: true }
+      );
+    },
+    [setSearchParams, storageMode]
+  );
+
+  const toggleFilterPanel = () => {
+    setAddressQuery("");
+    setFilterValidationError("");
+    if (!filterOpen) {
+      setDraftFilters(appliedFilters);
+      setFilterOpen(true);
+    } else {
+      // Closing without clicking Apply keeps appliedFilters untouched
+      setDraftFilters(appliedFilters);
+      setFilterOpen(false);
+    }
   };
 
-  const list = useMemo(() => groupCatalogOffers(offers
-    .filter((o) => (fac === "all" || String(o.facility.id) === fac) && (size === "all" || o.group === size) && (ac === "all" || isFrozen(o.type) === (ac === "yes")) && (!onlyFree || o.count > 0) && matches(o)))
-    .sort((a, b) => (b.count > 0) - (a.count > 0) || (a.fromRate ?? Infinity) - (b.fromRate ?? Infinity) || a.type.areaM2 - b.type.areaM2),
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  [offers, fac, size, ac, onlyFree, query, lang]);
+  const handleApplyFilters = (event) => {
+    event.preventDefault();
+    setFilterValidationError("");
+    if (draftFilters.startDate) {
+      if (!isValidIsoDateString(draftFilters.startDate) || draftFilters.startDate < minDateIso) {
+        setFilterValidationError(
+          isVi
+            ? "Ngày bắt đầu thuê phải từ hôm nay trở đi."
+            : "Start date must be today or later."
+        );
+        return;
+      }
+    }
+    if (addressQuery.trim() && draftFilters.facilityId === "all" && matchingFacilities.length !== 1) {
+      setFilterValidationError(isVi ? "Chọn một địa chỉ kho hoặc xóa từ khóa để xem tất cả." : "Select an address or clear the search to see all locations.");
+      return;
+    }
+    const facilityId = addressQuery.trim() && draftFilters.facilityId === "all" ? String(matchingFacilities[0].id) : draftFilters.facilityId;
+    commitFilters({ ...draftFilters, facilityId }, storageMode);
+    setFilterOpen(false);
+  };
+
+  const handleResetDraftFilters = () => {
+    commitFilters(appliedFilters, "all");
+    setAddressQuery("");
+    setFilterValidationError("");
+    setDraftFilters({ ...DEFAULT_PRICING_FILTERS });
+  };
+
+  const handleRemoveAppliedTag = (removePatch) => {
+    const next = { ...appliedFilters, ...removePatch };
+    setDraftFilters(next);
+    setFilterValidationError("");
+    commitFilters(next, storageMode);
+  };
+
+  const handleClearAllAppliedFilters = () => {
+    setDraftFilters({ ...DEFAULT_PRICING_FILTERS });
+    setFilterValidationError("");
+    commitFilters({ ...DEFAULT_PRICING_FILTERS }, "all");
+    setFilterOpen(false);
+  };
+
+
+
+  const closeDetail = useCallback(() => {
+    setDetailState(null);
+    setRoleNotice("");
+  }, []);
+
+  // Unified booking start handler shared by card "Đặt kho ngay" and popup "Thuê tại đây".
+  const startBookingSelection = useCallback(
+    (facilityId, unitTypeId) => {
+      setRoleNotice("");
+      const target = buildBookingSelectionPath({
+        facilityId,
+        unitTypeId,
+        startDate: appliedFilters.startDate,
+        durationMonths: appliedFilters.durationMonths,
+        step: "details",
+      });
+      if (!target) return;
+
+      const isCustomer = Boolean(user) && hasAnyRole(user.roles || [], CUSTOMER_ROLES);
+      if (user && !isCustomer) {
+        setRoleNotice(
+          isVi
+            ? "Tài khoản nhân viên hoặc quản trị không thể đặt kho trực tiếp. Vui lòng đăng nhập bằng tài khoản Khách hàng."
+            : "Staff or management accounts cannot create customer bookings. Please sign in with a Customer account."
+        );
+        return;
+      }
+
+      if (isCustomer) {
+        setDetailState(null);
+        navigate(target);
+        return;
+      }
+
+      // Unified app-host entry: if already signed in on app origin, lands directly on the booking form;
+      // otherwise RequireAuth routes to the single /login page with `?next=...` preserved.
+      setDetailState(null);
+      if (window.location.origin === portals.app) {
+        navigate(target);
+      } else {
+        window.location.assign(appUrl(target));
+      }
+    },
+    [appliedFilters.startDate, appliedFilters.durationMonths, isVi, navigate, user]
+  );
+
+  const selectedSingleFacility = useMemo(() => {
+    if (appliedFilters.facilityId === "all") return null;
+    return facilities.find((f) => String(f.id) === String(appliedFilters.facilityId)) || null;
+  }, [appliedFilters.facilityId, facilities]);
+
+  const modeOffers = useMemo(
+    () => storageMode === "all" ? offers : offers.filter((o) => isFrozen(o.type) === (storageMode === "frozen")),
+    [offers, storageMode]
+  );
+
+  const cards = useMemo(() => {
+    const filtered = appliedFilters.onlyAvailable ? modeOffers.filter((o) => o.count > 0) : modeOffers;
+    return groupCatalogOffers(filtered).sort((a, b) => a.type.areaM2 - b.type.areaM2);
+  }, [modeOffers, appliedFilters.onlyAvailable]);
+
+  const activeFilterCount = countActivePricingFilters(appliedFilters) + Number(storageMode !== "all");
+  const appliedTags = useMemo(
+    () => [
+      ...(storageMode === "all" ? [] : [{ key: "mode", label: storageMode === "frozen" ? (isVi ? "Kho đông lạnh" : "Frozen storage") : (isVi ? "Kho thường" : "Standard storage") }]),
+      ...getAppliedFilterTags(appliedFilters, facilities, lang),
+    ],
+    [appliedFilters, facilities, lang, storageMode, isVi]
+  );
+  const completePeriod = hasCompleteRentalPeriod(appliedFilters);
+  const hasPartialPeriod =
+    !completePeriod && Boolean(appliedFilters.startDate || appliedFilters.durationMonths);
+
+  const detailOffers = useMemo(() => {
+    if (!detailState) return [];
+    return offers.filter((o) => String(o.type.id) === String(detailState.typeId));
+  }, [detailState, offers]);
+
+  const handleCardBookClick = (card) => {
+    if (card.count <= 0 || card.fromRate == null) return;
+    if (selectedSingleFacility) {
+      const exactOffer = modeOffers.find(
+        (o) => String(o.facility.id) === String(selectedSingleFacility.id) && String(o.type.id) === String(card.type.id)
+      );
+      if (exactOffer && exactOffer.count > 0 && exactOffer.fromRate != null) {
+        startBookingSelection(exactOffer.facility.id, exactOffer.type.id);
+        return;
+      }
+    }
+    // Viewing "Tất cả cơ sở": open popup so the customer explicitly selects a facility.
+    setRoleNotice("");
+    setDetailState({ typeId: card.type.id, focusLocations: true });
+  };
 
   return (
-    <div className="flex min-h-screen flex-col bg-white text-ds-ink dark:bg-zinc-950 dark:text-zinc-100">
+    <div className="public-font-trial gobox-pricing-page flex min-h-screen flex-col">
       <Header />
-      <section className="bg-ds-navy text-white">
-        <div className="mx-auto max-w-[1280px] px-6 pb-20 pt-10 lg:pt-12">
-          <p className="m-0 flex items-center gap-3 text-[12px] font-medium uppercase text-[#85B8FF]"><span className="h-px w-8 bg-[#85B8FF]" aria-hidden="true" />{tx("Xem kho")}</p>
-          <h1 className="mb-4 mt-4 font-display text-[34px] font-medium leading-[1.12] sm:text-[40px] lg:text-[46px]">{tx("Tìm kho phù hợp với bạn")}</h1>
-          <p className="m-0 max-w-[640px] text-[18px] leading-[1.625] text-[#DFE1E6] sm:text-[20px]">{tx("So sánh kích thước, giá và số ô còn trống ở từng cơ sở. Chưa cần đăng nhập.")}</p>
-        </div>
-      </section>
+      <main className="pricing-main" aria-label={isVi ? "Bảng giá và chọn kho" : "Storage pricing"}>
+        <h1 className="sr-only">{isVi ? "Bảng giá và chọn kho GoBox" : "GoBox storage pricing"}</h1>
 
-      <main className="mx-auto -mt-9 w-full max-w-[1280px] flex-1 px-6 pb-14">
-        <div role="search" aria-label={tx("Lọc kho")}
-          className="flex flex-wrap items-end gap-x-7 gap-y-4 rounded-[6px] border border-ds-hairline bg-white px-5 py-4 shadow-[0_8px_16px_rgba(9,30,66,0.15)] dark:border-zinc-800 dark:bg-zinc-900">
-          <label className="flex flex-col text-[13px] font-semibold text-ds-muted dark:text-zinc-400">
-            <span className="mb-2">{tx("Cơ sở")}</span>
-            <select value={fac} onChange={(e) => setFac(e.target.value)} className={`h-11 w-[240px] max-w-full rounded-[6px] border border-ds-line bg-white px-3 text-[15px] font-normal text-ds-ink dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 ${focusRing}`}>
-              <option value="all">{tx("Tất cả cơ sở")}</option>
-              {facilities.map((f) => <option key={f.id} value={String(f.id)}>{f.name}</option>)}
-            </select>
-          </label>
-          <label className="flex flex-col text-[13px] font-semibold text-ds-muted dark:text-zinc-400">
-            <span className="mb-2">{tx("Kích thước")}</span>
-            <select value={size} onChange={(e) => setSize(e.target.value)} className={`h-11 w-[240px] max-w-full rounded-[6px] border border-ds-line bg-white px-3 text-[15px] font-normal text-ds-ink dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 ${focusRing}`}>
-              <option value="all">{tx("Tất cả kích thước")}</option>
-              {SIZE_GROUPS.map(([g, label]) => <option key={g} value={g}>{tx(label)}</option>)}
-            </select>
-          </label>
-          <fieldset className="m-0 border-0 p-0">
-            <legend className={legendClass}>{tx("Loại bảo quản")}</legend>
-            <div className="flex flex-wrap gap-2">
-              <Chip on={ac === "all"} onClick={() => setAc("all")}>{tx("Tất cả")}</Chip>
-              <Chip on={ac === "yes"} onClick={() => setAc("yes")}>{tx("Kho đông lạnh")}</Chip>
-              <Chip on={ac === "no"} onClick={() => setAc("no")}>{tx("Kho thường")}</Chip>
-            </div>
-          </fieldset>
-          <label className="flex h-11 cursor-pointer items-center gap-2.5 text-[14px] font-semibold">
-            <input type="checkbox" checked={onlyFree} onChange={(e) => setOnlyFree(e.target.checked)} className="h-[18px] w-[18px] accent-ds-primary" />
-            {tx("Chỉ hiện kho còn trống")}
-          </label>
-          <label className="flex min-w-[220px] flex-1 flex-col text-[13px] font-semibold text-ds-muted dark:text-zinc-400">
-            <span className="mb-2">{tx("Tìm kiếm")}</span>
-            <span className="relative">
-              <Search size={18} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ds-muted" />
-              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tx("Tên kho, cơ sở, đồ cần gửi…")}
-                className={`h-11 w-full rounded-[6px] border border-ds-line bg-white pl-10 pr-3 text-[15px] font-normal text-ds-ink placeholder:text-ds-muted dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 ${focusRing}`} />
-            </span>
-          </label>
+        <div className="pricing-toolbar">
+          <button
+            type="button"
+            className={`pricing-filter-toggle${filterOpen ? " is-open" : ""}${activeFilterCount > 0 ? " has-active" : ""}`}
+            aria-expanded={filterOpen}
+            aria-controls={filterPanelId}
+            onClick={toggleFilterPanel}
+          >
+            <Funnel size={17} aria-hidden="true" />
+            <span>{isVi ? "Bộ lọc" : "Filters"}</span>
+            {activeFilterCount > 0 && (
+              <span className="pricing-filter-badge" aria-label={isVi ? `${activeFilterCount} điều kiện đang áp dụng` : `${activeFilterCount} active filters`}>
+                {activeFilterCount}
+              </span>
+            )}
+          </button>
         </div>
 
-        {loading && <p className="mt-6" role="status">{tx("Đang tải danh sách kho…")}</p>}
-        {error && (
-          <div className="mt-6 rounded-[6px] border border-ds-hairline bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900" role="alert">
-            {tx(error)} <button type="button" onClick={retry} className={`ml-2 font-semibold text-ds-primary-active underline ${focusRing}`}>{tx("Thử lại")}</button>
+        {filterOpen && (
+          <section
+            id={filterPanelId}
+            aria-label={isVi ? "Bảng bộ lọc kho" : "Storage filter panel"}
+            className="pricing-filter-drawer"
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                e.preventDefault();
+                setDraftFilters(appliedFilters);
+                setFilterValidationError("");
+                setFilterOpen(false);
+              }
+            }}
+          >
+            <form onSubmit={handleApplyFilters} className="pricing-filter-form" noValidate>
+              <div className="pricing-modes" role="group" aria-label={tx("Loại bảo quản")}>
+                {[
+                  ["all", "Tất cả", "All"],
+                  ["standard", "Kho thường", "Standard storage"],
+                  ["frozen", "Kho đông lạnh", "Frozen storage"],
+                ].map(([value, vi, en]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    className={value === "frozen" ? "pricing-frozen-mode" : undefined}
+                    aria-pressed={storageMode === value}
+                    onClick={() => commitFilters(appliedFilters, value)}
+                  >
+                    <span>{isVi ? vi : en}</span>
+                    {value === "frozen" && <Snowflake className="pricing-mode-icon" size={20} aria-hidden="true" />}
+                    {value === "frozen" && storageMode === value && (
+                      <span className="pricing-snow" aria-hidden="true">
+                        {[0, 1, 2, 3].map((i) => (
+                          <Snowflake key={i} className={`pricing-snowflake pricing-snowflake-${i}`} size={11} />
+                        ))}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+              <div className="pricing-filter-grid">
+                <div className="pricing-filter-field">
+                  <label htmlFor={`${fieldPrefix}-address`}>{isVi ? "Địa chỉ kho" : "Storage address"}</label>
+                  <input id={`${fieldPrefix}-address`} type="search" value={addressQuery}
+                    placeholder={isVi ? "Tìm theo thành phố, tên đường…" : "Search by city or street…"}
+                    onChange={e => {
+                      setAddressQuery(e.target.value);
+                      setDraftFilters(prev => ({ ...prev, facilityId: "all" }));
+                      setFilterValidationError("");
+                    }} />
+                  <select
+                    id={`${fieldPrefix}-facility`} aria-label={isVi ? "Chọn địa chỉ kho" : "Select storage address"}
+                    value={draftFilters.facilityId}
+                    onChange={(e) => setDraftFilters((prev) => ({ ...prev, facilityId: e.target.value }))}
+                  >
+                    <option value="all">{addressQuery.trim() ? (isVi ? "Chọn địa chỉ phù hợp" : "Select matching address") : (isVi ? "Tất cả địa chỉ" : "All addresses")}</option>
+                    {matchingFacilities.map((f) => (
+                      <option key={f.id} value={String(f.id)}>
+                        {facilityAddressLabel(f)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="pricing-filter-field">
+                  <label htmlFor={`${fieldPrefix}-start-date`}>
+                    {isVi ? "Ngày bắt đầu thuê" : "Rental start date"}
+                  </label>
+                  <input
+                    id={`${fieldPrefix}-start-date`}
+                    type="date"
+                    min={minDateIso}
+                    value={draftFilters.startDate}
+                    onChange={(e) => {
+                      setFilterValidationError("");
+                      setDraftFilters((prev) => ({ ...prev, startDate: e.target.value }));
+                    }}
+                  />
+                </div>
+
+                <div className="pricing-filter-field">
+                  <label htmlFor={`${fieldPrefix}-duration`}>
+                    {isVi ? "Thời hạn thuê" : "Rental term"}
+                  </label>
+                  <select
+                    id={`${fieldPrefix}-duration`}
+                    value={draftFilters.durationMonths}
+                    onChange={(e) => setDraftFilters((prev) => ({ ...prev, durationMonths: e.target.value }))}
+                  >
+                    <option value="">{isVi ? "Chưa chọn thời hạn" : "Any term"}</option>
+                    {PRICING_DURATION_OPTIONS.map((opt) => (
+                      <option key={opt.months} value={String(opt.months)}>
+                        {isVi ? opt.vi : opt.en}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="pricing-filter-check-wrap">
+                  <label htmlFor={`${fieldPrefix}-only-free`} className="pricing-available-filter">
+                    <input
+                      id={`${fieldPrefix}-only-free`}
+                      type="checkbox"
+                      checked={draftFilters.onlyAvailable}
+                      onChange={(e) => setDraftFilters((prev) => ({ ...prev, onlyAvailable: e.target.checked }))}
+                    />
+                    <span>{tx("Chỉ hiện kho còn trống")}</span>
+                  </label>
+                </div>
+              </div>
+
+              {filterValidationError && (
+                <p role="alert" className="pricing-filter-error">
+                  {filterValidationError}
+                </p>
+              )}
+
+              <div className="pricing-filter-actions">
+                <button type="button" className="pricing-btn-secondary" onClick={handleResetDraftFilters}>
+                  {isVi ? "Đặt lại" : "Reset"}
+                </button>
+                <button type="submit" className="pricing-primary pricing-btn-apply">
+                  {isVi ? "Áp dụng" : "Apply"}
+                </button>
+              </div>
+            </form>
+          </section>
+        )}
+
+        {appliedTags.length > 0 && (
+          <div className="pricing-active-tags" aria-label={isVi ? "Điều kiện đang áp dụng" : "Active filters"}>
+            {appliedTags.map((tag) => (
+              <span key={tag.key} className="pricing-filter-tag">
+                <span>{tag.label}</span>
+                <button
+                  type="button"
+                  onClick={() => tag.key === "mode" ? commitFilters(appliedFilters, "all") : handleRemoveAppliedTag(tag.removePatch)}
+                  aria-label={isVi ? `Xóa bộ lọc ${tag.label}` : `Remove filter ${tag.label}`}
+                >
+                  <X size={14} aria-hidden="true" />
+                </button>
+              </span>
+            ))}
           </div>
         )}
 
-        {!loading && !error && (
+        {hasPartialPeriod && !loading && !error && !availabilityError && (
+          <p className="pricing-period-hint" role="note">
+            {isVi
+              ? "Chọn đủ cả ngày bắt đầu và thời hạn thuê trong Bộ lọc để kiểm tra chỗ trống chính xác cho toàn bộ khoảng thuê."
+              : "Select both start date and rental term in Filters to verify availability across your full rental period."}
+          </p>
+        )}
+
+        {roleNotice && !detailState && (
+          <div role="alert" className="pricing-inline-alert">
+            {roleNotice}
+          </div>
+        )}
+
+        {loading && (
+          <p role="status" className="pricing-status-line">
+            {tx("Đang tải danh sách kho…")}
+          </p>
+        )}
+
+        {!loading && error && (
+          <div role="alert" className="pricing-error-box">
+            <p>{tx(error)}</p>
+            <button type="button" onClick={retry} className="pricing-btn-secondary">
+              {tx("Thử lại")}
+            </button>
+          </div>
+        )}
+
+        {!loading && !error && availabilityError && (
+          <div role="alert" className="pricing-error-box">
+            <p>{tx(availabilityError)}</p>
+            <button type="button" onClick={retryAvailability} className="pricing-btn-secondary">
+              {tx("Thử lại")}
+            </button>
+          </div>
+        )}
+
+        {!loading && !error && !availabilityError && (
           <>
-            <p className="mb-4 mt-8 text-[16px] text-ds-muted dark:text-zinc-400" aria-live="polite">
-              <strong className="text-ds-ink dark:text-zinc-100">{list.length} {tx("lựa chọn")}</strong> {tx("· còn trống trước, giá thấp đến cao")}
-            </p>
-            <ul className="m-0 grid list-none gap-4 p-0 sm:grid-cols-2 lg:grid-cols-3">
-              {list.map((o) => {
-                const free = o.count > 0;
-                return (
-                  <li key={o.key} className={`flex flex-col rounded-[6px] border border-ds-hairline bg-white p-3.5 transition hover:-translate-y-[5px] hover:border-ds-primary dark:border-zinc-800 dark:bg-zinc-900 ${free ? "" : "opacity-70"}`}>
-                    <div className="relative">
-                      <UnitTypeVisual area={o.type.areaM2} />
-                      <span className={`absolute right-2.5 top-2.5 rounded-[4px] px-2 py-1 text-[12px] font-bold ${free ? "bg-ds-primary-soft text-ds-primary-active" : "border border-ds-line bg-white text-[#44546F]"}`}>
-                        {free ? (lang === "en" ? `${o.count} available` : `Còn ${o.count} ô`) : tx(o.fromRate == null ? "Chưa có giá" : "Hết chỗ")}
-                      </span>
-                    </div>
-                    <h2 className="mb-1 mt-4 text-[21px] font-medium leading-snug">{tx(TYPE_INFO[o.type.code]?.vi || o.type.name)} · {num(o.type.areaM2)} m²</h2>
-                    <p className="m-0 text-[14px] text-ds-muted dark:text-zinc-400">{o.facilities.length === 1 ? o.facility.name : `${o.facilities.length} ${lang === "en" ? "locations" : "cơ sở"}`} · {typeDims(o.type)}</p>
-                    <p className="mb-0 mt-2.5 flex-1 text-[16px] leading-relaxed text-[#44546F] dark:text-zinc-300">{tx(TYPE_INFO[o.type.code]?.fits || o.type.description)}</p>
-                    <p className="mb-0 mt-3 text-[14px]">
-                      {free ? <>{tx("Từ")} <strong className="font-display text-[20px] text-ds-primary-active dark:text-[#85B8FF]">{localizedMoney(o.fromRate)}</strong>{tx("/tháng")}</> : <span className="text-ds-muted">{tx(o.fromRate == null ? "Chưa có giá" : "Tạm hết chỗ")}</span>}
-                    </p>
-                    <div className="mt-3.5 flex gap-2">
-                      <button type="button" onClick={() => setDetailTypeId(o.type.id)}
-                        className={`flex h-12 flex-1 items-center justify-center rounded-[6px] border border-ds-primary text-[16px] font-medium text-ds-primary-active hover:bg-ds-primary-soft dark:text-[#85B8FF] ${focusRing}`}>
-                        {tx("Xem chi tiết")}
-                      </button>
-                      {free ? (
-                        <Link to={`/customer/booking?step=details&facilityId=${o.facility.id}&unitTypeId=${o.type.id}`}
-                          className={`flex h-12 flex-1 items-center justify-center rounded-[6px] bg-ds-primary text-[16px] font-medium text-white hover:bg-ds-primary-hover ${focusRing}`}>
-                          {tx("Đặt kho này")}
-                        </Link>
-                      ) : (
-                        <span className="flex h-12 flex-1 items-center justify-center rounded-[6px] bg-ds-list text-[16px] font-medium text-[#44546F] dark:bg-zinc-800 dark:text-zinc-400">{tx("Hết chỗ")}</span>
-                      )}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-            {!list.length && <p className="mt-4 text-[15px]">{tx("Không có kho phù hợp bộ lọc. Hãy bỏ bớt điều kiện lọc.")}</p>}
+            {availabilityLoading && (
+              <p role="status" className="pricing-status-line">
+                {isVi ? "Đang kiểm tra tình trạng kho theo bộ lọc…" : "Checking availability for selected filters…"}
+              </p>
+            )}
+
+            {cards.length > 0 ? (
+              <ul className={`pricing-grid${availabilityLoading ? " is-refreshing" : ""}`}>
+                {cards.map((offer) => {
+                  const bookable = offer.count > 0 && offer.fromRate != null;
+                  const showFromPrefix = appliedFilters.facilityId === "all";
+                  return (
+                    <li key={offer.key} className="pricing-card">
+                      <div className="pricing-card-image">
+                        {isFrozen(offer.type) && <span className="pricing-cold-label"><Snowflake size={15} aria-hidden="true" />{isVi ? "Kho đông lạnh" : "Frozen storage"}</span>}
+                        <PricingPhoto type={offer.type} />
+                      </div>
+                      <div className="pricing-card-copy">
+                        <div className="pricing-card-head">
+                          <h2>
+                            {sizeHeadingName(offer.type, lang)} <span>· {num(offer.type.areaM2)} m²</span>
+                          </h2>
+                          <span className={`pricing-stock-pill ${bookable ? "is-free" : "is-full"}`}>
+                            {availabilityBadgeText(offer.count, offer.fromRate, completePeriod, lang)}
+                          </span>
+                        </div>
+
+                        <p className="pricing-fit">{tx(TYPE_INFO[offer.type.code]?.fits || offer.type.description)}</p>
+
+                        <p className="pricing-rate">
+                          {offer.fromRate != null ? (
+                            <>
+                              {showFromPrefix && <span>{tx("Từ")}</span>}
+                              <strong>{localizedMoney(offer.fromRate)}</strong>
+                              <span>{tx("/tháng")}</span>
+                            </>
+                          ) : (
+                            <span>{tx("Chưa có giá")}</span>
+                          )}
+                        </p>
+
+                        <div className="pricing-card-footer">
+                          <button
+                            type="button"
+                            disabled={!bookable || availabilityLoading}
+                            onClick={() => handleCardBookClick(offer)}
+                            className="pricing-primary pricing-book-btn"
+                          >
+                            {bookable ? (isVi ? "Đặt kho ngay" : "Book now") : (isVi ? "Tạm hết chỗ" : "Unavailable")}
+                            {bookable && <ArrowRight size={17} aria-hidden="true" />}
+                          </button>
+
+                          <button
+                            type="button"
+                            className="pricing-detail-link"
+                            onClick={() => {
+                              setRoleNotice("");
+                              setDetailState({ typeId: offer.type.id, focusLocations: false });
+                            }}
+                          >
+                            {isVi ? "Xem chi tiết" : "More details"}
+                            <ArrowUpRight size={16} aria-hidden="true" />
+                          </button>
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <div className="pricing-empty" role="status">
+                <p>
+                  {appliedFilters.facilityId !== "all" && !selectedSingleFacility
+                    ? (isVi
+                      ? "Cơ sở bạn chọn không tồn tại hoặc không còn hoạt động."
+                      : "The selected facility does not exist or is no longer active.")
+                    : (isVi
+                      ? "Không tìm thấy ô kho phù hợp với bộ lọc hiện tại."
+                      : "No storage units match your current filters.")}
+                </p>
+                {activeFilterCount > 0 && (
+                  <button type="button" onClick={handleClearAllAppliedFilters} className="pricing-btn-secondary">
+                    {isVi ? "Xóa bộ lọc" : "Clear filters"}
+                  </button>
+                )}
+              </div>
+            )}
+
+            {cards.length > 0 && (
+              <p className="pricing-cost-note">
+                {isVi
+                  ? "Giá hiển thị là giá thuê theo tháng (chưa phải tổng thanh toán). Tiền cọc, phí và tổng cần thanh toán được tính chính xác ở bước Kiểm tra & thanh toán."
+                  : "Displayed rates are monthly rent only, not the total due. Deposit, fees and payment total are calculated at Review & payment."}
+              </p>
+            )}
           </>
         )}
       </main>
-      {detailTypeId != null && (
-        <StorageDetailModal typeOffers={offers.filter((o) => String(o.type.id) === String(detailTypeId))} onClose={closeDetail} />
+
+      {detailState != null && detailOffers.length > 0 && (
+        <StorageDetailDialog
+          typeOffers={detailOffers}
+          appliedFilters={appliedFilters}
+          focusLocations={detailState.focusLocations}
+          roleNotice={roleNotice}
+          onBookFacility={startBookingSelection}
+          onClose={closeDetail}
+        />
       )}
+
       <Footer />
     </div>
   );

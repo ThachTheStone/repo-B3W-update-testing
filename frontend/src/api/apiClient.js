@@ -64,11 +64,19 @@ apiClient.interceptors.response.use(
         sessionStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
         localStorage.removeItem(STORAGE_KEYS.ACCESS_TOKEN);
         localStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
+        const isAuthModalOpen = ["login", "register"].includes(
+          new URLSearchParams(window.location.search).get("auth") || ""
+        );
         if (
           !window.location.pathname.includes("/login") &&
-          !window.location.pathname.includes("/register")
+          !window.location.pathname.includes("/register") &&
+          !isAuthModalOpen
         ) {
-          window.location.href = "/login?sessionExpired=true";
+          const currentPath = `${window.location.pathname}${window.location.search}`;
+          const nextParam = currentPath && currentPath.startsWith("/") && !currentPath.startsWith("//")
+            ? `&next=${encodeURIComponent(currentPath)}`
+            : "";
+          window.location.href = `/login?sessionExpired=true${nextParam}`;
         }
       } else if (status === 403) {
         console.warn("Bạn không có quyền thực hiện thao tác này (403 Forbidden).");

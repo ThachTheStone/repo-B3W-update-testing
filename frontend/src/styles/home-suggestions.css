@@ -1,0 +1,18 @@
+.gobox-suggestions { padding: 24px clamp(24px,4vw,64px) clamp(40px,5vw,80px); background: #f1f0ea; }
+.gobox-suggestions-panel { display: grid; grid-template-columns: minmax(200px,.65fr) minmax(0,1.35fr); gap: clamp(24px,4vw,64px); padding: clamp(24px,3vw,48px); background: #fdfcf7; border: 1px solid #d6d2c9; box-shadow: 0 8px 24px #28282806; }
+.gobox-suggestions h2 { margin: 0 0 16px; font-size: clamp(32px,4vw,48px); line-height: 1.15; }
+.gobox-suggestions p { color: #655e54; line-height: 1.6; }
+.gobox-suggestions-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 20px; }
+.gobox-suggestions label { display: grid; gap: 8px; font-size: 15px; color: #282828; }
+.gobox-suggestions-message { grid-column: 1 / -1; }
+html body .gobox-suggestions :is(input,textarea) { width: 100%; min-width: 0; border: 1px solid #d6d2c9; border-radius: 0; padding: 12px 14px; background: #f1f0ea; color: #282828; font-size: 16px; }
+.gobox-suggestions textarea { resize: vertical; min-height: 120px; }
+.gobox-suggestions-actions { display: flex; justify-content: space-between; align-items: center; gap: 24px; margin-top: 20px; }
+.gobox-suggestions-actions p { margin: 0; font-size: 13px; }
+.gobox-suggestions a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+html body .gobox-suggestions button { display: flex; align-items: center; justify-content: center; gap: 24px; flex-shrink: 0; min-height: 46px; padding: 12px 24px; border: 1px solid #282828; background: #282828; color: #fff; font-size: 16px; cursor: pointer; }
+html body .gobox-suggestions button:hover { background: #4e493f; }
+.gobox-suggestions :is(input,textarea,button,a):focus-visible { outline: 2px solid #9b442c; outline-offset: 3px; }
+.gobox-suggestions [role="status"] { margin-top: 16px; font-size: 14px; }
+@media(max-width:800px) { .gobox-suggestions-panel { grid-template-columns: 1fr; gap: 24px; } }
+@media(max-width:500px) { .gobox-suggestions { padding: 36px 16px; } .gobox-suggestions-fields { grid-template-columns: 1fr; } .gobox-suggestions-actions { align-items: stretch; flex-direction: column; gap: 16px; } }

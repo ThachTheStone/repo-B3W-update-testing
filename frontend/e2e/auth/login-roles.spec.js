@@ -24,8 +24,9 @@ test.describe("Đăng nhập theo vai trò", () => {
   test("chưa đăng nhập mà mở trang của app thì bị chuyển sang đăng nhập", async ({ page }) => {
     await page.goto(appUrl("/customer/dashboard"));
 
-    await expect(page.getByRole("dialog").getByRole("button", { name: "Đăng nhập", exact: true })).toBeVisible();
-    await expect(page).not.toHaveURL(appUrl("/customer/dashboard"));
+    await expect(page).toHaveURL(/\/login(\?|$)/);
+    await expect(page.getByRole("textbox", { name: "Email" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Đăng nhập", exact: true })).toBeVisible();
   });
 
   test("khách hàng không vào được dashboard của quản trị viên", async ({ page }) => {

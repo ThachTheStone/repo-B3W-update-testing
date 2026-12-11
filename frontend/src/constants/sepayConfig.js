@@ -84,6 +84,8 @@ export function buildBookingQrOrder({
   promoCode,
   reservation,
   checkout,
+  ownerUserId,
+  selection,
 }) {
   const d = draft?.date ? new Date(draft.date) : null;
   const stamp = d
@@ -109,6 +111,8 @@ export function buildBookingQrOrder({
 
   return {
     isLiveOrder,
+    ...(ownerUserId != null ? { ownerUserId: String(ownerUserId) } : {}),
+    ...(selection ? { selection } : {}),
     reservationId: reservation?.reservationId || null,
     paymentId: checkout?.paymentId || null,
     invoiceId: checkout?.invoiceId || reservation?.invoiceId || null,

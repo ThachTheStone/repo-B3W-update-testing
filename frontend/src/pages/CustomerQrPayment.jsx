@@ -1,200 +1,520 @@
-import { useSignalR } from "../context/SignalRContext";
-import { subscribePaymentRefresh } from "../domain/usecases/paymentRealtime.js";
-import { useCustomerText } from "../hooks/useCustomerText";
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import QRCode from "qrcode";
+import { AlertTriangle, CheckCircle2, Clock, Copy, Check, RefreshCw, XCircle } from "lucide-react";
+import { useSignalR } from "../context/SignalRContext";
+import { useAuth } from "../context/AuthContext";
+import { subscribePaymentRefresh } from "../domain/usecases/paymentRealtime.js";
+import {
+  PENDING_BOOKING_STORAGE_KEY,
+  buildBookingSelectionPath,
+  classifyPaymentOutcome,
+  clearBookingSessionData,
+  readScopedStorage,
+} from "../domain/usecases/pricingBookingFlow";
+import { apiErrorText } from "../domain/usecases/apiErrorText";
+import { useCustomerText } from "../hooks/useCustomerText";
 import Header from "../components/Header";
+import BookingStepper from "../components/BookingStepper";
+import BookingBackdrop from "../components/BookingBackdrop";
 import paymentApi from "../services/api/paymentApi";
+import reservationApi from "../services/api/reservationApi";
 import { SEPAY_ORDER_STORAGE_KEY } from "../constants/sepayConfig";
+import "../styles/booking.css";
 
-// QR payment page opened from the tx("Thuê ô kho") flow when the customer picks
-// tx("Thanh toán QR, MoMo Banking"). The booking summary arrives in router state.
 const HOLD_SECONDS = 15 * 60;
 
-// Payment-confirmed popup, styled like the sign-in popup (components/auth/AuthModal.jsx).
-// D13/D16: check-in has no QR, so the popup tells the customer to bring the email and an ID card.
-function PaidDialog({ code, lang, tx, onClose }) {
-  const dialogRef = useRef(null);
-  const closeRef = useRef(onClose);
-  useEffect(() => { closeRef.current = onClose; }, [onClose]);
-  const L = (vi, en) => (lang === "en" ? en : vi);
-  useEffect(() => {
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    dialogRef.current?.querySelector("a, button")?.focus();
-    const onKey = (e) => {
-      if (e.key === "Escape") { e.preventDefault(); closeRef.current(); return; }
-      if (e.key !== "Tab" || !dialogRef.current) return;
-      const items = [...dialogRef.current.querySelectorAll("a, button")];
-      const first = items[0], last = items[items.length - 1];
-      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-    };
-    document.addEventListener("keydown", onKey);
-    return () => { document.removeEventListener("keydown", onKey); document.body.style.overflow = previousOverflow; };
-  }, []);
-  return createPortal(
-    <div className="fixed inset-0 z-[80] flex items-start justify-center overflow-y-auto bg-[rgba(9,30,66,0.54)] px-4 py-6 sm:items-center sm:py-10"
-      onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }} data-lenis-prevent>
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="paid-dialog-title"
-        className="relative w-full max-w-[460px] rounded-[6px] border border-ds-hairline bg-white p-6 text-center text-ds-ink shadow-[0_8px_16px_rgba(9,30,66,0.15)] sm:p-8 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100">
-        <button type="button" onClick={onClose} aria-label={L("Đóng", "Close")}
-          className="absolute right-3 top-3 flex h-10 w-10 items-center justify-center rounded-[6px] text-ds-muted transition hover:bg-ds-sunken hover:text-ds-ink dark:text-zinc-400 dark:hover:bg-zinc-800">
-          <span className="material-symbols-outlined text-[22px]" aria-hidden="true">close</span>
-        </button>
-        <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#DCFFF1] text-[#216E4E] dark:bg-[#164B35] dark:text-[#7EE2B8]">
-          <span className="material-symbols-outlined text-[32px]" aria-hidden="true">check_circle</span>
-        </span>
-        <h2 id="paid-dialog-title" className="mt-4 font-display text-[24px] font-semibold">{tx("Đã ghi nhận thanh toán")}</h2>
-        <p className="mt-2 text-[15px] text-ds-muted dark:text-zinc-400">
-          {L("Đã xác nhận thanh toán cho đơn", "Payment confirmed for booking")} <strong className="text-ds-ink dark:text-zinc-100">{code}</strong>. {L("Hợp đồng đã có trong Kho của tôi, chờ nhân viên làm thủ tục nhận kho.", "Your agreement is in My Units, awaiting staff check-in.")}
-        </p>
-        <div className="mt-5 flex items-start gap-3 rounded-[6px] border-l-4 border-ds-primary bg-ds-sunken px-4 py-3 text-left dark:bg-zinc-800">
-          <span className="material-symbols-outlined text-[22px] text-ds-primary" aria-hidden="true">badge</span>
-          <div className="text-[14px]">
-            <p className="font-semibold">{L("Khi đến nhận kho", "When you come to collect your unit")}</p>
-            <p className="mt-1 text-ds-muted dark:text-zinc-400">{L(
-              "Mang theo email xác nhận đặt kho và CCCD. Nhân viên sẽ kiểm tra CCCD và bàn giao ô kho cho bạn.",
-              "Bring your booking confirmation email and your ID card. Staff will check your ID and hand over the unit."
-            )}</p>
-          </div>
-        </div>
-        <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-          <Link to="/customer/my-units" className="inline-flex h-12 flex-1 items-center justify-center rounded-[6px] border border-ds-primary bg-ds-primary px-4 text-[16px] font-semibold text-white transition hover:bg-ds-primary-hover">{tx("Kho của tôi")}</Link>
-          <Link to="/customer/dashboard" className="inline-flex h-12 flex-1 items-center justify-center rounded-[6px] border border-ds-line bg-white px-4 text-[16px] font-semibold text-ds-ink transition hover:bg-ds-sunken dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:hover:bg-zinc-800">{tx("Về trang chủ")}</Link>
-        </div>
-      </div>
-    </div>,
-    document.body
-  );
+function readInitialOrder(stateOrder, userId) {
+  const matchesOwner = (ord) => !ord?.ownerUserId || !userId || String(ord.ownerUserId) === String(userId);
+  if (stateOrder?.isLiveOrder && matchesOwner(stateOrder)) return stateOrder;
+  try {
+    const raw = sessionStorage.getItem(SEPAY_ORDER_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed?.isLiveOrder && matchesOwner(parsed)) return parsed;
+    }
+  } catch { /* ignore */ }
+  const pending = readScopedStorage(PENDING_BOOKING_STORAGE_KEY, userId);
+  if (pending?.order?.isLiveOrder) return pending.order;
+  return null;
 }
 
 export default function CustomerQrPayment() {
   const { tx, lang, money: localizedMoney } = useCustomerText();
+  const isEn = lang === "en";
+  const { user } = useAuth();
   const { state } = useLocation();
-  const navigate = useNavigate();
   const { subscribe } = useSignalR();
-  const [order] = useState(() => {
-    if (state?.order?.isLiveOrder) return state.order;
-    try { return JSON.parse(sessionStorage.getItem(SEPAY_ORDER_STORAGE_KEY) || "null"); } catch { return null; }
-  });
+
+  const [order, setOrder] = useState(() => readInitialOrder(state?.order, user?.id));
   const [qrSrc, setQrSrc] = useState("");
-  const [left, setLeft] = useState(() => order?.expiresAt ? Math.max(0, Math.floor((order.expiresAt - Date.now()) / 1000)) : HOLD_SECONDS);
+  const [left, setLeft] = useState(() =>
+    order?.expiresAt ? Math.max(0, Math.floor((order.expiresAt - Date.now()) / 1000)) : HOLD_SECONDS
+  );
   const [copied, setCopied] = useState(false);
-  const [paid, setPaid] = useState(false);
+  const [outcome, setOutcome] = useState("pending"); // pending | succeeded | reconciliation | failed | cancelled | expired
   const [checking, setChecking] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [retryingCheckout, setRetryingCheckout] = useState(false);
   const [statusError, setStatusError] = useState("");
-  const acceptStatus = (result) => {
-    const status = String(result?.paymentStatus || result?.status || "").toLowerCase();
-    if (["succeeded", "paid"].includes(status)) { setPaid(true); return true; }
-    return false;
-  };
-  useEffect(() => {
-    if (!order?.paymentId || paid) return;
-    let active = true;
-    const check = () => paymentApi.getPaymentStatus(order.paymentId).then(result => { if (active) acceptStatus(result); }).catch(() => {});
-    const unsubscribe = subscribePaymentRefresh(subscribe, order, check);
-    check(); const timer = setInterval(check, 5000);
-    return () => { active = false; unsubscribe(); clearInterval(timer); };
-  }, [order, paid, subscribe]);
-  const confirmPayment = async () => {
-    if (checking || !order?.paymentId) return;
-    setChecking(true); setStatusError("");
-    try {
-      if (import.meta.env.DEV && order.invoiceId) await paymentApi.simulateDevSePay(order.invoiceId);
-      const result = await paymentApi.getPaymentStatus(order.paymentId);
-      if (!acceptStatus(result)) setStatusError(lang === "en" ? "Waiting for payment confirmation." : "Đang chờ xác nhận thanh toán từ hệ thống.");
-    } catch (err) { setStatusError(err.message || "Không xác nhận được thanh toán."); }
-    finally { setChecking(false); }
+  const cancelLockRef = useRef(false);
+
+  const applyBackendStatus = (result) => {
+    const nextOutcome = classifyPaymentOutcome(result, left);
+    setOutcome(nextOutcome);
+    if (nextOutcome === "succeeded" || nextOutcome === "cancelled" || nextOutcome === "expired") {
+      clearBookingSessionData();
+    }
+    return nextOutcome;
   };
 
+  // Poll + SignalR refresh strictly against backend authoritative status
+  useEffect(() => {
+    if (!order?.paymentId || ["succeeded", "cancelled", "expired", "failed", "reconciliation"].includes(outcome)) {
+      return undefined;
+    }
+    let active = true;
+    const check = () =>
+      paymentApi
+        .getPaymentStatus(order.paymentId)
+        .then((result) => {
+          if (active && result) applyBackendStatus(result);
+        })
+        .catch(() => { /* transient network failure; next poll retries */ });
+
+    const unsubscribe = subscribePaymentRefresh(subscribe, order, check);
+    check();
+    const timer = setInterval(check, 5000);
+    return () => {
+      active = false;
+      unsubscribe();
+      clearInterval(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [order?.paymentId, outcome, subscribe]);
+
+  // Scroll to top when payment outcome transitions (e.g. pending -> succeeded/failed/cancelled) so Step 3 & status banner are visible.
+  useEffect(() => {
+    window.__goboxLenis?.scrollTo(0, { immediate: true });
+    window.scrollTo({ top: 0 });
+  }, [outcome]);
+
+  // Countdown timer for reservation hold
+  useEffect(() => {
+    if (!order || outcome !== "pending") return undefined;
+    if (left <= 0) {
+      setOutcome("expired");
+      clearBookingSessionData();
+      return undefined;
+    }
+    const timer = setTimeout(() => setLeft((s) => Math.max(0, s - 1)), 1000);
+    return () => clearTimeout(timer);
+  }, [order, outcome, left]);
+
+  // Render QR image cleanly without color filters
   useEffect(() => {
     if (!order) return undefined;
     let active = true;
-    if (order.qrImageUrl) { setQrSrc(order.qrImageUrl); return undefined; }
+    if (order.qrImageUrl) {
+      setQrSrc(order.qrImageUrl);
+      return undefined;
+    }
     const payload = order.transferContent || order.code;
     QRCode.toDataURL(payload, { width: 270, margin: 1, errorCorrectionLevel: "M" })
-      .then((url) => { if (active) setQrSrc(url); })
-      .catch(() => { if (active) setQrSrc(""); });
+      .then((url) => {
+        if (active) setQrSrc(url);
+      })
+      .catch(() => {
+        if (active) setQrSrc("");
+      });
     return () => { active = false; };
   }, [order]);
 
-  useEffect(() => {
-    if (!order || paid || left <= 0) return undefined;
-    const t = setTimeout(() => setLeft((s) => s - 1), 1000);
-    return () => clearTimeout(t);
-  }, [order, paid, left]);
-
-  const copyCode = async () => {
-    try { await navigator.clipboard.writeText(order.code); setCopied(true); setTimeout(() => setCopied(false), 1500); }
-    catch { /* clipboard blocked: the code stays visible to copy by hand */ }
+  const confirmPayment = async () => {
+    if (checking || !order?.paymentId) return;
+    setChecking(true);
+    setStatusError("");
+    try {
+      if (import.meta.env.DEV && order.invoiceId) {
+        await paymentApi.simulateDevSePay(order.invoiceId);
+      }
+      const result = await paymentApi.getPaymentStatus(order.paymentId);
+      const next = applyBackendStatus(result);
+      if (next === "pending") {
+        setStatusError(
+          isEn
+            ? "Waiting for bank transfer confirmation from backend."
+            : "Đang chờ hệ thống ghi nhận chuyển khoản. Vui lòng thử kiểm tra lại sau giây lát."
+        );
+      }
+    } catch (err) {
+      setStatusError(
+        apiErrorText(
+          err,
+          lang,
+          err?.message || (isEn ? "Could not check payment status." : "Không kiểm tra được trạng thái thanh toán.")
+        )
+      );
+    } finally {
+      setChecking(false);
+    }
   };
 
-  const card = "mx-auto mt-5 max-w-[490px] rounded-[24px] border border-[#dfe7f5] bg-white p-6 text-center shadow-[0_12px_32px_rgba(15,23,42,0.06)]";
-  const primary = "inline-flex items-center justify-center gap-2 rounded-[12px] bg-ds-primary px-6 py-3 text-[14px] font-bold text-white transition hover:bg-ds-primary-hover";
-  const secondary = "inline-flex items-center justify-center gap-2 rounded-[12px] border border-[#dfe7f5] bg-white px-6 py-3 text-[14px] font-bold text-[#0b1c30] transition hover:bg-[#f8faff]";
+  const handleRetryCheckout = async () => {
+    if (retryingCheckout || !order?.reservationId) return;
+    setRetryingCheckout(true);
+    setStatusError("");
+    try {
+      const checkout = await paymentApi.createCheckout({
+        reservationId: order.reservationId,
+        paymentMethod: "bank_transfer",
+      });
+      const updated = {
+        ...order,
+        paymentId: checkout.paymentId,
+        invoiceId: checkout.invoiceId || order.invoiceId,
+        invoiceNo: checkout.invoiceNo || order.invoiceNo,
+        amount: checkout.amount ?? order.amount,
+        transferContent: checkout.vietQr?.transferContent || order.transferContent,
+        qrImageUrl: checkout.vietQr?.qrImageUrl || order.qrImageUrl,
+        expiresAt: checkout.expiresInSeconds ? Date.now() + checkout.expiresInSeconds * 1000 : order.expiresAt,
+      };
+      setOrder(updated);
+      setOutcome("pending");
+      if (updated.expiresAt) {
+        setLeft(Math.max(0, Math.floor((updated.expiresAt - Date.now()) / 1000)));
+      }
+      try {
+        sessionStorage.setItem(SEPAY_ORDER_STORAGE_KEY, JSON.stringify(updated));
+      } catch { /* ignore */ }
+    } catch (err) {
+      setStatusError(
+        apiErrorText(
+          err,
+          lang,
+          err?.message || (isEn ? "Could not re-initialize QR checkout." : "Không khởi tạo lại được mã QR thanh toán.")
+        )
+      );
+    } finally {
+      setRetryingCheckout(false);
+    }
+  };
+
+  const handleCancelReservation = async () => {
+    if (cancelLockRef.current || cancelling || !order?.reservationId) return;
+    cancelLockRef.current = true;
+    setCancelling(true);
+    setStatusError("");
+    try {
+      await reservationApi.cancelReservation(order.reservationId, "Customer cancelled on QR payment screen");
+      clearBookingSessionData();
+      setOutcome("cancelled");
+    } catch (err) {
+      setStatusError(
+        apiErrorText(
+          err,
+          lang,
+          err?.message || (isEn ? "Could not cancel reservation." : "Không hủy được đơn giữ chỗ.")
+        )
+      );
+    } finally {
+      cancelLockRef.current = false;
+      setCancelling(false);
+    }
+  };
+
+  const copyContent = async () => {
+    const value = order?.transferContent || order?.code || "";
+    if (!value) return;
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch { /* clipboard blocked */ }
+  };
+
+  const rebookPath = order?.selection
+    ? buildBookingSelectionPath({ ...order.selection, step: "details" }) || "/storage"
+    : "/storage";
+
+  const backToReviewPath = order?.selection
+    ? buildBookingSelectionPath({ ...order.selection, step: "quote" }) || "/storage"
+    : "/storage";
+
+  const stepperStep = outcome === "succeeded" ? 3 : 2;
 
   let body;
+
   if (!order) {
-    body = <div className={card}>
-      <h1 className="text-[19px] font-black text-[#0b1c30]">{tx("Chưa có đơn cần thanh toán")}</h1>
-      <p className="mt-2 text-[14px] text-[#58657a]">{tx("Vui lòng chọn ô kho và phương thức thanh toán QR trước.")}</p>
-      <Link to="/customer/booking" className={`${primary} mt-5`}>{tx("Thuê ô kho")}</Link>
-    </div>;
-  } else if (left <= 0 && !paid) {
-    body = <div className={card}>
-      <span className="material-symbols-outlined text-[56px] text-[#d92d20]" aria-hidden="true">timer_off</span>
-      <h1 className="mt-2 text-[20px] font-black text-[#b42318]">{tx("Hết thời gian giữ chỗ")}</h1>
-      <p className="mt-2 text-[14px] text-[#58657a]">{tx("Mã QR của đơn")} {order.code} {tx("đã hết hạn. Vui lòng đặt lại.")}</p>
-      <Link to="/customer/booking" className={`${primary} mt-5`}>{tx("Đặt lại")}</Link>
-    </div>;
+    body = (
+      <section className="qr-card">
+        <h1>{isEn ? "No active payment found" : "Chưa có giao dịch cần thanh toán"}</h1>
+        <p className="qr-muted">
+          {isEn
+            ? "Please select a storage unit from Pricing to begin your booking."
+            : "Vui lòng chọn kho từ Bảng giá để bắt đầu đặt chỗ và thanh toán."}
+        </p>
+        <div className="qr-actions">
+          <Link to="/storage" className="qr-primary-btn">
+            {isEn ? "Go to Pricing" : "Chọn kho tại Bảng giá"}
+          </Link>
+        </div>
+      </section>
+    );
+  } else if (outcome === "succeeded") {
+    body = (
+      <section className="qr-card qr-card-success" role="status">
+        <span className="qr-status-icon is-success" aria-hidden="true">
+          <CheckCircle2 size={36} />
+        </span>
+        <h1>{isEn ? "Payment confirmed" : "Đã ghi nhận thanh toán"}</h1>
+        <p className="qr-muted">
+          {isEn ? "Payment is confirmed for reservation " : "Đã xác nhận thanh toán cho đơn "}
+          <strong>{order.code}</strong>.{" "}
+          {isEn
+            ? "Your contract is now in My Units awaiting handover."
+            : "Hợp đồng đã xuất hiện trong Kho của tôi và đang chờ bàn giao tại cơ sở."}
+        </p>
+
+        <div className="qr-handover-notice">
+          <strong>{isEn ? "Next step: Facility handover & PIN activation" : "Bước tiếp theo: Nhận bàn giao kho & kích hoạt PIN"}</strong>
+          <p>
+            {isEn
+              ? "Payment confirms your booking, not unit handover. Bring your confirmation email and ID card to the facility so staff can hand over the unit and activate your PIN."
+              : "Thanh toán thành công chưa đồng nghĩa đã nhận bàn giao kho. Vui lòng mang theo email xác nhận và CCCD đến cơ sở để nhân viên bàn giao ô kho và kích hoạt mã PIN."}
+          </p>
+        </div>
+
+        <div className="qr-actions">
+          <Link to="/customer/my-units" className="qr-primary-btn">
+            {tx("Kho của tôi")}
+          </Link>
+          <Link to="/customer/dashboard" className="qr-secondary-btn">
+            {tx("Về trang chủ")}
+          </Link>
+        </div>
+      </section>
+    );
+  } else if (outcome === "reconciliation") {
+    body = (
+      <section className="qr-card" role="alert">
+        <span className="qr-status-icon is-warn" aria-hidden="true">
+          <AlertTriangle size={34} />
+        </span>
+        <h1>{isEn ? "Payment requires reconciliation" : "Giao dịch cần đối soát thêm"}</h1>
+        <p className="qr-muted">
+          {isEn
+            ? `Payment for booking ${order.code} was received after hold expiry or requires manual verification. Please contact GoBox support with your booking code.`
+            : `Khoản chuyển cho đơn ${order.code} cần nhân viên đối soát bổ sung (ví dụ chuyển sau khi hết hạn giữ chỗ). Vui lòng liên hệ hỗ trợ GoBox kèm mã đơn.`}
+        </p>
+        <div className="qr-actions">
+          <Link to="/customer/support" className="qr-primary-btn">
+            {isEn ? "Contact support" : "Liên hệ hỗ trợ"}
+          </Link>
+          <Link to="/customer/billing" className="qr-secondary-btn">
+            {isEn ? "View billing" : "Xem hóa đơn"}
+          </Link>
+        </div>
+      </section>
+    );
+  } else if (outcome === "cancelled") {
+    body = (
+      <section className="qr-card" role="status">
+        <span className="qr-status-icon is-muted" aria-hidden="true">
+          <XCircle size={34} />
+        </span>
+        <h1>{isEn ? "Reservation cancelled" : "Đơn giữ chỗ đã được hủy"}</h1>
+        <p className="qr-muted">
+          {isEn
+            ? `Reservation ${order.code} has been cancelled and the held unit has been released.`
+            : `Đơn giữ chỗ ${order.code} đã được hủy và ô kho đã được giải phóng.`}
+        </p>
+        <div className="qr-actions">
+          <Link to={rebookPath} className="qr-primary-btn">
+            {isEn ? "Book this unit again" : "Đặt lại kho này"}
+          </Link>
+          <Link to="/storage" className="qr-secondary-btn">
+            {isEn ? "Choose another unit" : "Chọn kho khác"}
+          </Link>
+        </div>
+      </section>
+    );
+  } else if (outcome === "expired") {
+    body = (
+      <section className="qr-card" role="alert">
+        <span className="qr-status-icon is-error" aria-hidden="true">
+          <Clock size={34} />
+        </span>
+        <h1>{tx("Hết thời gian giữ chỗ")}</h1>
+        <p className="qr-muted">
+          {isEn
+            ? `The payment window for booking ${order.code} has expired. Please return to re-check availability and latest pricing.`
+            : `Mã QR của đơn ${order.code} đã hết hạn giữ chỗ. Vui lòng quay lại để kiểm tra lại chỗ trống và báo giá mới nhất.`}
+        </p>
+        <div className="qr-actions">
+          <Link to={rebookPath} className="qr-primary-btn">
+            {isEn ? "Re-check & book again" : "Kiểm tra & đặt lại"}
+          </Link>
+          <Link to="/storage" className="qr-secondary-btn">
+            {isEn ? "Back to Pricing" : "Về Bảng giá"}
+          </Link>
+        </div>
+      </section>
+    );
+  } else if (outcome === "failed") {
+    body = (
+      <section className="qr-card" role="alert">
+        <span className="qr-status-icon is-error" aria-hidden="true">
+          <XCircle size={34} />
+        </span>
+        <h1>{isEn ? "Payment failed" : "Thanh toán không thành công"}</h1>
+        <p className="qr-muted">
+          {isEn
+            ? `The payment attempt for ${order.code} did not succeed. You can retry generating a QR code while your hold is still active.`
+            : `Giao dịch thanh toán cho đơn ${order.code} không thành công. Bạn có thể thử tạo lại mã QR nếu thời hạn giữ chỗ vẫn còn hiệu lực.`}
+        </p>
+        {statusError && <p role="alert" className="qr-error-text">{statusError}</p>}
+        <div className="qr-actions">
+          <button type="button" disabled={retryingCheckout} onClick={handleRetryCheckout} className="qr-primary-btn">
+            <RefreshCw size={16} aria-hidden="true" />
+            {retryingCheckout ? (isEn ? "Retrying…" : "Đang thử lại…") : (isEn ? "Retry QR payment" : "Thử lại thanh toán QR")}
+          </button>
+          <Link to="/storage" className="qr-secondary-btn">
+            {isEn ? "Back to Pricing" : "Về Bảng giá"}
+          </Link>
+        </div>
+      </section>
+    );
   } else {
     const mm = String(Math.floor(left / 60)).padStart(2, "0");
     const ss = String(left % 60).padStart(2, "0");
+    const transferRef = order.transferContent || order.code;
     const rows = [
-      [tx("Kho"), order.facility], [tx("Kích thước"), order.size], [tx("Thời gian thuê"), order.duration], [tx("Ngày gửi"), order.date],
+      [tx("Cơ sở"), order.facility],
+      [tx("Loại kho"), order.size],
+      [tx("Thời gian thuê"), order.duration],
+      [tx("Ngày bắt đầu"), order.date],
     ].filter(([, v]) => v);
-    body = <>
-      {paid && <PaidDialog code={order.code} lang={lang} tx={tx} onClose={() => navigate("/customer/my-units")} />}
-      <div className="mx-auto max-w-[490px] overflow-hidden rounded-[20px] border border-[#fedf89] bg-[#fffcf5] p-4 shadow-sm">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-[14px] font-bold text-[#b54708]"><span className="material-symbols-outlined animate-pulse text-[20px] text-[#f79009]" aria-hidden="true">timer</span>{tx("Hạn thanh toán:")}</div>
-          <div className="font-mono text-[20px] font-black tracking-wider text-[#b54708]" aria-live="off">{mm}:{ss}</div>
-        </div>
-        <div className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-[#fef0c7]"><div className="h-full bg-gradient-to-r from-[#f79009] to-[#d92d20] transition-all duration-1000" style={{ width: `${(left / HOLD_SECONDS) * 100}%` }} /></div>
-      </div>
-      <div className={card}>
-        <h1 className="text-[19px] font-black text-[#0b1c30]">{lang === "en" ? "SePay QR payment" : "Thanh toán QR SePay"}</h1>
-        <div className="mt-1 text-[13px] text-[#58657a]">{tx("Mã số:")} <span className="font-bold text-[#0b1c30]">{order.code}</span></div>
-        <div className="mt-4 flex flex-col items-center">
-          <div className="flex h-[290px] w-[290px] items-center justify-center overflow-hidden rounded-[18px] border-2 border-[#dfe7f5] bg-white p-2.5 shadow-sm">
-            {qrSrc ? <img src={qrSrc} alt={`${lang === "en" ? "Payment QR code for booking" : "Mã QR thanh toán đơn"} ${order.code}`} className="h-full w-full object-contain" />
-              : <span className="text-xs text-[#8996a9]">{tx("Đang tạo mã QR…")}</span>}
+
+    body = (
+      <div className="qr-layout">
+        <div className="qr-timer-bar">
+          <div className="qr-timer-row">
+            <span>
+              <Clock size={17} aria-hidden="true" />
+              {tx("Hạn thanh toán:")}
+            </span>
+            <strong className="qr-timer-digits" aria-live="off">
+              {mm}:{ss}
+            </strong>
           </div>
-          <div className="mt-2 flex items-center gap-1.5 text-[11px] text-[#8996a9]"><span className="material-symbols-outlined text-[14px] text-emerald-600" aria-hidden="true">verified</span>{tx("Phương thức thanh toán")}</div>
-          <div className="mt-3 text-[14px] font-bold text-[#0b1c30]">{tx("Thanh toán QR, MoMo Banking")}</div>
-          <div className="text-[26px] font-black text-zinc-900">{localizedMoney(order.amount)}</div>
-          <div className="mt-4 w-full space-y-2.5 rounded-[16px] border border-[#e8effd] bg-[#f8faff] p-4 text-left text-[12px]">
-            <div className="flex items-center justify-between">
-              <span className="text-[#64748b]">{tx("Nội dung chuyển khoản:")}</span>
-              <span className="flex items-center gap-2"><span className="font-mono text-[13px] font-bold text-[#0b1c30]">{order.code}</span>
-                <button type="button" onClick={copyCode} className="rounded-md border border-[#dfe7f5] bg-white px-2 py-0.5 text-[11px] font-semibold hover:bg-[#edf3ff]">{copied ? tx("Đã chép") : tx("Sao chép")}</button></span>
+          <div className="qr-timer-track">
+            <div className="qr-timer-fill" style={{ width: `${Math.min(100, (left / HOLD_SECONDS) * 100)}%` }} />
+          </div>
+        </div>
+
+        <section className="qr-card">
+          <h1>{isEn ? "SePay QR payment" : "Thanh toán QR SePay"}</h1>
+          <p className="qr-code-line">
+            {tx("Mã đặt chỗ:")} <strong>{order.code}</strong>
+          </p>
+
+          <div className="qr-box">
+            {qrSrc ? (
+              <img
+                src={qrSrc}
+                alt={`${isEn ? "Payment QR code for booking" : "Mã QR thanh toán đơn"} ${order.code}`}
+                className="qr-image"
+              />
+            ) : (
+              <span className="qr-muted">{tx("Đang tạo mã QR…")}</span>
+            )}
+          </div>
+
+          <div className="qr-amount">{localizedMoney(order.amount)}</div>
+
+          <dl className="qr-summary-list">
+            <div>
+              <dt>{tx("Nội dung chuyển khoản")}</dt>
+              <dd className="qr-copy-cell">
+                <code>{transferRef}</code>
+                <button type="button" onClick={copyContent} className="qr-copy-btn">
+                  {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+                  {copied ? tx("Đã chép") : tx("Sao chép")}
+                </button>
+              </dd>
             </div>
-            {rows.map(([k, v]) => <div key={k} className="flex items-center justify-between border-t border-[#edf2fc] pt-2"><span className="text-[#64748b]">{k}:</span><span className="font-bold text-[#0b1c30]">{tx(v)}</span></div>)}
+            {order.bankName && (
+              <div>
+                <dt>{isEn ? "Bank" : "Ngân hàng"}</dt>
+                <dd>{order.bankName}</dd>
+              </div>
+            )}
+            {order.accountNo && (
+              <div>
+                <dt>{isEn ? "Account number" : "Số tài khoản"}</dt>
+                <dd><code>{order.accountNo}</code></dd>
+              </div>
+            )}
+            {rows.map(([k, v]) => (
+              <div key={k}>
+                <dt>{k}</dt>
+                <dd>{tx(v)}</dd>
+              </div>
+            ))}
+          </dl>
+
+          <p className="qr-instruction">
+            {tx("Mở ứng dụng ngân hàng hoặc MoMo, quét mã QR và giữ nguyên nội dung chuyển khoản để hệ thống đối soát tự động.")}
+          </p>
+
+          {import.meta.env.DEV && (
+            <p className="qr-dev-note">
+              {isEn
+                ? "Local dev mode: clicking the button below simulates SePay confirmation (no real bank transfer)."
+                : "Chế độ dev local: nút bên dưới giả lập xác nhận SePay, không phát sinh giao dịch ngân hàng thật."}
+            </p>
+          )}
+
+          {statusError && (
+            <p role="alert" className="qr-error-text">
+              {statusError}
+            </p>
+          )}
+
+          <div className="qr-actions">
+            <button type="button" disabled={checking} onClick={confirmPayment} className="qr-primary-btn">
+              {checking ? (isEn ? "Checking…" : "Đang kiểm tra…") : tx("Tôi đã chuyển khoản")}
+            </button>
+            <div className="qr-sub-actions">
+              <Link to={backToReviewPath} className="qr-secondary-btn">
+                {isEn ? "Back to review" : "Quay lại kiểm tra"}
+              </Link>
+              <button
+                type="button"
+                disabled={cancelling || !order.reservationId}
+                onClick={handleCancelReservation}
+                className="qr-danger-btn"
+              >
+                {cancelling ? (isEn ? "Cancelling…" : "Đang hủy…") : (isEn ? "Cancel hold" : "Hủy giữ chỗ")}
+              </button>
+            </div>
           </div>
-          <p className="mt-4 text-[12px] text-[#58657a]">{tx("Mở ứng dụng ngân hàng hoặc MoMo, quét mã QR và giữ nguyên nội dung chuyển khoản.")}</p>
-          {import.meta.env.DEV && <p className="mt-3 text-sm">{lang === "en" ? "Local test: this button simulates SePay confirmation; no bank transfer is made." : "Test local: nút bên dưới giả lập xác nhận SePay, không chuyển tiền ngân hàng."}</p>}
-          {statusError && <p role="alert" className="mt-3 text-red-600">{statusError}</p>}
-          <div className="mt-5 flex w-full gap-3">
-            <button type="button" onClick={() => navigate("/customer/booking")} className={`${secondary} flex-1`}>{tx("Hủy thanh toán")}</button>
-            <button type="button" disabled={checking} onClick={confirmPayment} className={`${primary} flex-1`}>{tx("Tôi đã chuyển khoản")}</button>
-          </div>
-        </div>
+        </section>
       </div>
-    </>;
+    );
   }
 
-  return <div className="min-h-screen bg-white"><Header /><main className="px-4 py-10">{body}</main></div>;
+  return (
+    <div className="booking-page booking-page-qr">
+      <BookingBackdrop variant="qr" />
+      <Header active="rent" />
+      <BookingStepper currentStep={stepperStep} lang={lang} />
+      <main className="booking-main qr-page-main">
+        <div key={outcome === "succeeded" ? "complete" : outcome} className="booking-step-stage">
+          {body}
+        </div>
+      </main>
+    </div>
+  );
 }
