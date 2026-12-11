@@ -17,6 +17,7 @@
 |---|---|---|
 | 1.0 | 01/12/2026 | First version. Based on the teacher's topic description (5 actors, Flows 1–7) and the current source code. |
 | 1.1 | 02/12/2026 | Checked against the code. Fixed broken references and baseline; aligned state models, entity count and liquidation default with the code; added missing gaps (password reset, facility price permissions, locked-account sessions, promotion condition limit, unit transitions). |
+| 1.2 | 12/12/2026 | Rewrote Flows 4–7 (sections 4.4–4.7) with ideas from the public QueenKho project of another team, rewritten for GoBox and checked against the code on `dev` (`68f501d`). Each requirement has a Code column (exists / partial / proposed). Requirement IDs of Flows 4–5 changed; references updated. |
 
 ---
 
@@ -286,7 +287,7 @@ Each flow lists the requirements (FR), the main scenario, alternatives and the b
 | FR-2-03 | The customer shall see a check-in QR code for the reservation. |
 | FR-2-04 | Staff shall look up the reservation by scanning the QR code, or by reservation code, phone number or customer name. Only reservations of the staff's facility are visible. |
 | FR-2-05 | Staff shall verify the customer's identity against the identity document (CCCD) and record the verification method and result. |
-| FR-2-06 | If no specific unit was assigned yet, staff or the manager shall assign an available unit of the reserved type (see FR-5-05). |
+| FR-2-06 | If no specific unit was assigned yet, staff or the manager shall assign an available unit of the reserved type (see FR-5-07). |
 | FR-2-07 | Staff shall perform a check-in inspection with the customer (lock, door, lighting, cleanliness, damage) and attach photos. |
 | FR-2-08 | Staff shall create the handover record: unit, lock/card/key handed over, condition, photos, time, staff, and customer confirmation. |
 | FR-2-09 | On handover the system shall set the agreement to `active`, the reservation to `checked_in`/`converted`, the unit to `occupied`, and issue the customer's access credentials (6-digit PIN and gate QR) (BR-RSV-04). |
@@ -304,7 +305,7 @@ Each flow lists the requirements (FR), the main scenario, alternatives and the b
 **Alternatives / exceptions**
 - 2a. Reservation not paid, cancelled, expired or of another facility → staff cannot continue; system shows the reason.
 - 3a. Identity does not match → handover refused; event recorded.
-- 4a. Assigned unit is damaged or dirty → staff sets it to `maintenance`/`cleaning`, and the manager reassigns an equivalent unit (FR-5-05).
+- 4a. Assigned unit is damaged or dirty → staff sets it to `maintenance`/`cleaning`, and the manager reassigns an equivalent unit (FR-5-07).
 - 1a. Customer comes on another day → staff can serve them if a staffed slot is free; otherwise the customer reschedules.
 
 **Postcondition:** agreement `active`, unit `occupied`, handover record stored, credentials active.
@@ -351,52 +352,64 @@ Each flow lists the requirements (FR), the main scenario, alternatives and the b
 
 ### 4.4 Flow 4 — Business Rules, Fee Management and Revenue Monitoring (Must have)
 
-**Goal:** the Business Operations Manager sets company-wide rules and fees and monitors business results.
+**Goal:** the Business Operations Manager (BOM) sets company-wide rules, prices and fees, and monitors business results of all facilities.
 **Actor:** Business Operations Manager (primary).
+**Preconditions:** the user has the BOM role. The BOM sees business data of all facilities.
 
-| ID | Requirement |
-|---|---|
-| FR-4-01 | The BOM shall create, edit and activate/deactivate facilities (name, address, opening hours, contact, photos, status). Deactivated facilities do not accept new reservations; existing agreements continue. |
-| FR-4-02 | The BOM shall create and edit rental policies as **versioned** records with an effective date. Policy types: deposit, renewal, cancellation, unit return (move-out), overdue handling, transfer. |
-| FR-4-03 | A new policy version applies only to reservations/agreements created after its effective date. Existing agreements keep the version they were signed with. |
-| FR-4-04 | The policy values shall at least include: deposit amount (as months of rent), reservation hold time, minimum/maximum rental period, renewal period limits, cancellation refund percentages by notice time, move-out notice days, grace days before overdue, days before access suspension, days before liquidation, maximum transfers per agreement. |
-| FR-4-05 | The BOM shall set price ranges per unit type (minimum and maximum monthly rent). Facility Managers can only set facility prices inside these ranges (BR-FIN-03). |
-| FR-4-06 | The BOM shall manage the fee catalog: booking fee, late fee, damage fee, lost key fee, cleaning fee, maintenance fee and others, each calculated as flat, percentage or per day. |
-| FR-4-07 | The BOM shall create discount promotions (percentage or fixed amount, validity dates, usage limit, per-customer limit, up to 3 conditions such as minimum months) and fee-waiver rules (BR-FIN-04). |
-| FR-4-08 | The BOM shall see a system-wide dashboard: revenue, occupancy rate, number of active/overdue agreements and new reservations, per facility and in total, for a chosen period. |
-| FR-4-09 | The BOM shall view reports filtered by facility, unit type, period and rental status, and export them to CSV and Excel. |
-| FR-4-10 | Every change to policies, prices, fees and promotions shall be recorded in the audit log with old value, new value, user and time. |
+**How to read sections 4.4–4.7.** These sections were rewritten on 12/12/2026. Ideas for the rules came from the public QueenKho project of another team for the same assignment (`Duyhoang1004/QueenKho_Self-Storage-Facility-Rental-and-Management-System`, `docs/business-rules.md` and `docs/kich-ban-demo-7-flow.md`). Each rule was rewritten for GoBox and checked against GoBox code. No text was copied. The **Code** column shows what exists on `dev` (commit `68f501d`):
+
+- ✅ **Exists:** an API endpoint or service method for the requirement exists. This does not mean that the behaviour was tested end to end.
+- ◐ **Partial:** part of the requirement exists; the gap is written in the row.
+- ○ **Proposed:** no code was found. The team must accept or reject the rule before work starts.
+
+| ID | Requirement | Code |
+|---|---|---|
+| FR-4-01 | The BOM shall create and edit facilities (name, address, opening hours, contact, photos) and activate or deactivate them. A deactivated facility does not accept new reservations. Existing agreements continue. | ✅ `api/admin/facilities`, `facilities/{id}/status` |
+| FR-4-02 | The BOM shall manage the unit type catalog for all facilities. A unit type name is unique. Area, volume and price values are greater than 0. | ◐ `storage-categories` endpoints exist. Uniqueness and value checks not verified |
+| FR-4-03 | The BOM shall set a price range (minimum and maximum monthly rent) per unit type. The system shall reject a facility rate outside the range (BR-FIN-03). | ◐ The check exists (`BusinessOperationsService.cs:72`). No BOM screen or endpoint to edit ranges was found |
+| FR-4-04 | A price change shall apply only to new reservations and to the next renewal. Reservations and agreements that exist keep the amounts already invoiced. | ✅ Reservations store price snapshots (`MonthlyRateSnapshot`, `DepositSnapshot`, `BookingFeeSnapshot`) |
+| FR-4-05 | Rental policies shall be **versioned** per facility. Exactly one version is active per facility. A change publishes a new version and never overwrites an old one. The BOM can make an older version active again. An agreement keeps the version that was active when it was signed. The BOM can see the version history. | ◐ Policy versions are read by the lifecycle job (`StorageLifecycleService.cs`, `LoadOverduePolicyAsync`). No BOM endpoint to create or activate versions was found |
+| FR-4-06 | Each policy value shall have an allowed range that the system checks on save (for example: deposit 1–3 months of rent, late fee per day 0–50 % of daily rent, grace days, days before access suspension, days before liquidation). | ○ Ranges to be confirmed by the team |
+| FR-4-07 | Cancellation rules before check-in (notice times and refund percentages) shall be one fixed rule for the whole system. The BOM and FM do not change them per facility. | ○ The rule values are still open (see PR #111 review) |
+| FR-4-08 | The BOM shall manage the fee catalog: booking fee, late fee, damage fee, lost key fee, cleaning fee and others. Each fee is flat, percentage or per day. | ✅ `pricing/fees` |
+| FR-4-09 | The BOM shall create vouchers: code 3–30 characters; fixed amount or percentage of rent with a maximum amount; minimum rental months; facility and unit type it applies to (empty = all); validity dates; total uses and uses per customer. A voucher that does not apply to the selected unit type is rejected with a clear message. | ◐ `promotions` endpoints exist. Unit type restriction and limits not verified |
+| FR-4-10 | Revenue shall be counted on the date the money was received, from successful payments only. Reports show four separate figures: rental revenue (rent, plus deposit kept as a fee), fee income (late fee, damage fee), refunded amount, and deposit currently held. A deposit is not revenue until it is kept. A fee deducted from a deposit counts as fee income, but not as new cash received. | ○ Calculation of `/admin/revenue` not verified against this rule |
+| FR-4-11 | The BOM shall see a dashboard and reports per facility, unit type and period: revenue, occupancy, active and overdue agreements, new reservations. Each report can be exported to CSV. | ◐ `dashboard/overview` and pages `/admin/revenue`, `/admin/capacity`, `/admin/facility-report` exist. Export not verified |
+| FR-4-12 | The BOM shall waive the late fee of an overdue agreement in any facility. A reason of 5–400 characters is required. A late fee can be waived once per overdue period. Liquidation still charges the full amount. | ○ Only the FM action `waived` exists (Flow 6) |
+| FR-4-13 | Every change to facilities, policies, prices, fees and vouchers shall be written to the audit log with old value, new value, user and time. | ◐ Audit log exists (`api/admin/audit-logs`). Coverage of each change not verified |
 
 **Report contents (minimum)**
 
 | Report | Dimensions | Measures |
 |---|---|---|
-| Revenue | facility, unit type, month, invoice line type | invoiced, collected, refunded, outstanding |
-| Occupancy | facility, unit type, date | total units, occupied, reserved, available, occupancy % |
-| Rental status | facility, status | number of agreements per status, average period |
-| Overdue | facility, age bucket | number of cases, amount overdue, late fees, waived |
+| Revenue | facility, unit type, month | rental revenue, fee income, refunded, deposit held |
+| Occupancy | facility, unit type, date | total units, occupied, available, maintenance, occupancy % |
+| Rental status | facility, status | number of agreements per status |
+| Overdue | facility | number of cases, amount overdue, late fees, waived |
 
 ---
 
 ### 4.5 Flow 5 — Facility Storage and Staff Management (Must have)
 
-**Goal:** the Facility Manager runs one facility: units, assignments, contracts and staff.
+**Goal:** the Facility Manager (FM) runs one facility: units, unit assignment, agreements, staff, shifts and tasks.
 **Actors:** Facility Manager (primary), Facility Staff.
+**Preconditions:** the FM is assigned to the facility (FR-8-03). All data is limited to the FM's facilities.
 
-| ID | Requirement |
-|---|---|
-| FR-5-01 | The FM shall create, edit and remove units of their facility: code, unit type, dimensions, area, floor/zone, position on the 2D map, monthly price (inside the BOM range) and status. A unit with an active allocation cannot be removed. |
-| FR-5-02 | The FM shall edit the facility's 2D map layout (drag and drop units). |
-| FR-5-03 | The FM shall set facility prices per unit type (monthly rate, deposit, booking fee, valid from), within the price ranges (BR-FIN-03). |
-| FR-5-04 | The FM shall see current customers and agreements of the facility with filters by status, period end and payment status, and open the agreement detail (invoices, payments, handovers, tickets). |
-| FR-5-05 | The FM shall assign or reassign a suitable unit to a reservation or agreement, based on unit type, period and availability. The system shall only offer units free for the whole period. |
-| FR-5-06 | The FM shall monitor the handover, move-out, renewal and overdue processes of the facility in one list with due dates. |
-| FR-5-07 | The FM shall create shifts (date, start, end, duty role) and assign staff to shifts, including saving a weekly roster in one action. A staff member cannot be in two overlapping shifts. |
-| FR-5-08 | The FM shall assign tasks to staff: handover, inspection, ticket handling, maintenance, cleaning, with due time. |
-| FR-5-09 | Staff shall see their shifts and check in/out of each shift. |
-| FR-5-10 | Staff shall see a **daily work list** for a chosen day (default today): customers to receive units, customers returning units, open tickets and assigned tasks, at their facility. |
-| FR-5-11 | The FM shall see a facility dashboard: available, reserved, occupied and out-of-service units; revenue; occupancy rate; overdue cases; today's check-ins and move-outs. |
-| FR-5-12 | The FM shall see the facility's staff list and activate/deactivate staff accounts of the facility. |
+| ID | Requirement | Code |
+|---|---|---|
+| FR-5-01 | The FM shall see a facility dashboard with real figures only: units by status and occupancy rate, reservations waiting for a unit, today's tasks (open, in progress, overdue), agreements that end in 7 days or less, overdue agreements, refunds waiting, revenue of the month. Each figure opens the matching screen. | ◐ `facilities/{id}/dashboard`. Links and each figure not verified |
+| FR-5-02 | The FM shall create and edit units of the facility: code, unit type, floor or zone, position on the 2D map and status. A unit with an active agreement cannot be removed. | ✅ `units` endpoints |
+| FR-5-03 | The FM shall change a unit status by hand only between `available` and `maintenance`. `occupied` and `reserved` are set by the system. A change to `maintenance` requires a reason of 10–500 characters. | ◐ Status change exists (staff `UpdateUnitStatusAsync`). Allowed transitions and reason length not verified |
+| FR-5-04 | The FM shall edit the 2D map of the facility per floor. The map shows for each unit when it becomes free and when the next reservation starts. | ◐ `map-layout` exists. "Free from" and "next reservation" labels not verified |
+| FR-5-05 | The FM shall set facility rates per unit type (monthly rate, deposit, booking fee, valid from) inside the BOM price range (FR-4-03). | ◐ The FM can only view rates. `PUT facilities/{id}/pricing/rates` allows BOM and Admin only (`ManagerController.cs:622`) |
+| FR-5-06 | The FM shall list the facility's agreements with filters (status, end date, payment status) and sort them by end date. The FM opens the agreement detail (invoices, payments, handovers, tickets). | ✅ `facilities/{id}/agreements`, `agreements/{id}` |
+| FR-5-07 | The FM shall assign or reassign a unit to a reservation or agreement. The system offers only units that are free for the whole period. | ✅ `assign-unit`, `reassign-unit` |
+| FR-5-08 | The FM shall see one list of upcoming check-ins, move-outs, renewals and overdue cases with due dates, and assign the inspection for a move-out. | ✅ `expiring-cases`, `check-ins`, `assign-inspection` |
+| FR-5-09 | The FM shall create shifts, assign staff and save a weekly roster in one action. A staff member cannot be in two overlapping shifts. | ✅ `shifts`, `shift-assignments/batch-save`. Overlap check not verified |
+| FR-5-10 | The FM shall create tasks for staff (check-in, check-out, inspection, maintenance, support, other) with a due time. Urgent support tasks are always shown first. The FM of the same facility can take a task back from a staff member while it is in progress; the task becomes open again. | ◐ `staff-tasks` exists. Urgent order and "take back" not found |
+| FR-5-11 | The FM shall create staff accounts for their own facility only. The system assigns the facility; the FM cannot choose another facility, change roles or create an FM. The FM sets the first password (6 characters or more). | ◐ `staffs` endpoints exist. Restrictions not verified |
+| FR-5-12 | The staff list shall show name, phone, email, status, number of tasks in progress and number of tasks done this month. The FM can activate or deactivate a staff account. | ◐ List and `staffs/{id}/status` exist. Task counts not verified |
+| FR-5-13 | Staff shall see their shifts, check in and out of each shift, and see a daily work list (check-ins, move-outs, tickets, tasks) for a chosen day. | ◐ Shifts and check-in/out exist. Daily list is not filtered by day (see PRD design 5.5) |
 
 ---
 
@@ -405,18 +418,19 @@ Each flow lists the requirements (FR), the main scenario, alternatives and the b
 **Goal:** keep agreements paid and handle the ones that are not.
 **Actors:** Storage Customer, Facility Manager, Facility Staff, System (scheduled jobs).
 
-| ID | Requirement |
-|---|---|
-| FR-6-01 | The system shall mark an agreement `expiring_soon` a configurable number of days before its end date and remind the customer. |
-| FR-6-02 | The customer shall renew an active agreement for 1–12 months. The system calculates the amount with the current facility price and promotions, creates a renewal invoice and holds it for 15 minutes (BR-REN-01). |
-| FR-6-03 | When the renewal invoice is paid, the system extends the agreement end date by the renewed months. |
-| FR-6-04 | When an invoice is unpaid after its due date, the system shall open a delinquency case in `grace` status and set the agreement to `overdue`. |
-| FR-6-05 | The system shall add late fees per day overdue according to the overdue fee rule (BR-REN-02). |
-| FR-6-06 | From 00:00 of the day after the due date the system shall suspend the customer's access credentials until the debt is paid (BR-REN-03). |
-| FR-6-07 | The FM shall see all delinquency cases of the facility and record actions: reminder sent, customer contacted, payment plan, late fee waived, credential suspended, note. |
-| FR-6-08 | Staff shall lock the unit (overlock) for overdue agreements and record it. |
-| FR-6-09 | When the customer pays the full debt, the case becomes `cured` and credentials are restored automatically. |
-| FR-6-10 | When the debt passes the liquidation threshold, the FM may start termination: record sealing of the unit, notices to the customer, and disposal of goods according to the policy (BR-REN-04). |
+| ID | Requirement | Code |
+|---|---|---|
+| FR-6-01 | Seven days before the end date, the system shall set the agreement to `expiring_soon` and remind the customer in the app and by email. The FM is also reminded if the customer has not renewed. Each reminder is sent once. | ✅ T-7 step in `StorageLifecycleService.cs`. FM reminder not verified |
+| FR-6-02 | The customer shall renew an agreement for 1–12 months. The amount uses the current listed price of the facility and any valid voucher. The system creates a renewal invoice and holds it for 15 minutes (BR-REN-01). | ✅ `RenewAgreementAsync`, `RenewalHoldMinutes` |
+| FR-6-03 | When the renewal invoice is paid, the new period continues from the old end date. If the old end date has passed, the new period starts today. | ◐ End date extension exists. "Starts today" rule not verified |
+| FR-6-04 | Priority renewal ends at the end of (end date − 3 days). After that, the customer can renew only if no other customer has reserved the same unit. Otherwise the system rejects the renewal with a clear message. | ○ |
+| FR-6-05 | When an invoice is unpaid after its due date, the system shall mark it overdue, open a delinquency case in `grace` status and set the agreement to `overdue`. | ✅ Lifecycle job step 1 |
+| FR-6-06 | The system shall add a late fee per day overdue, using the active late fee rule (BR-REN-02). | ✅ `late_fee` rules in the lifecycle job |
+| FR-6-07 | When the grace period ends, the system shall suspend the customer's access credentials until the debt is paid (BR-REN-03). The system does not issue a new PIN for an overdue agreement. | ✅ Step 2b of the lifecycle job. PIN block not verified |
+| FR-6-08 | The FM shall see the delinquency cases of the facility and record actions: reminder sent, customer contacted, payment plan, late fee waived, credential suspended, note. A late fee waiver needs a reason and is allowed once per overdue period. | ◐ `delinquency-cases/{id}/actions`. Once-per-period rule not found |
+| FR-6-09 | Staff shall lock the unit of an overdue agreement and record it. | ✅ `LockAgreementAccessAsync` |
+| FR-6-10 | When the customer pays the full debt, the case becomes `cured` and access is restored. | ◐ Status `cured` exists. Automatic restore not verified |
+| FR-6-11 | When the debt passes the liquidation limit, the FM may liquidate the agreement: seal the unit, notify the customer and handle the goods by the policy (BR-REN-04). | ✅ `agreements/{id}/liquidate` |
 
 ---
 
@@ -425,17 +439,19 @@ Each flow lists the requirements (FR), the main scenario, alternatives and the b
 **Goal:** resolve problems with units, locks, access codes, payments and stored items.
 **Actors:** Storage Customer, Facility Staff, Facility Manager.
 
-| ID | Requirement |
-|---|---|
-| FR-7-01 | The customer shall create a support ticket for one of their agreements, with category (unit, access, payment, stored item, maintenance, other), priority, description and photo attachments. |
-| FR-7-02 | Staff and the FM shall also create tickets for on-site problems (lost key, broken lock, damaged unit, security incident). |
-| FR-7-03 | The FM shall assign a ticket to a staff member; staff may also take an open ticket of their facility. |
-| FR-7-04 | Ticket participants shall exchange messages inside the ticket; the customer is notified of each reply. |
-| FR-7-05 | Staff shall update the ticket status (assigned, in progress, waiting for customer, waiting for maintenance, severe – need relocation, resolved). |
-| FR-7-06 | If the unit needs repair, staff shall create a maintenance work order and set the unit to `maintenance`. |
-| FR-7-07 | If the unit cannot be used (severe issue not caused by the customer), the FM shall move the customer to an equivalent unit at no cost. |
-| FR-7-08 | If the problem was caused by the customer (damage, lost key, extra cleaning), staff shall propose a charge with evidence; the FM approves, adjusts or rejects it. Approved charges are added to the customer's invoice or deducted from the deposit at move-out. |
-| FR-7-09 | The customer shall confirm the resolution and rate the service (1–5 stars); the ticket is then closed. |
+| ID | Requirement | Code |
+|---|---|---|
+| FR-7-01 | The customer shall create a support ticket for one of their own agreements that is active, overdue or waiting for move-out. General questions go to the hotline. The description has 10–1000 characters; photos can be attached. | ◐ `CreateTicketAsync` exists. Agreement status check and length limits not verified |
+| FR-7-02 | Ticket categories: lock or access problem, security, facility damage, cleaning, goods damage, goods loss, payment, other. Lock, security, goods damage and goods loss are **urgent**. An urgent ticket creates an urgent support task that is shown first to staff. | ○ Categories and urgent task to be confirmed |
+| FR-7-03 | Staff and the FM shall create tickets for problems found on site (lost key, broken lock, damaged unit, security incident, problem at check-in). | ✅ `facilities/{id}/tickets`, `CreateCheckInIncidentTicketAsync` |
+| FR-7-04 | The FM shall assign a ticket to a staff member. Staff may also take an open ticket of their facility. | ✅ `tickets/{id}/assign-staff`, `AssignTicketToMeAsync` |
+| FR-7-05 | Ticket participants shall exchange messages in the ticket. The customer is notified of each reply. | ✅ Message endpoints. Notification not verified |
+| FR-7-06 | Only the staff member who holds the ticket can resolve it. A resolution note (up to 1000 characters) is required. The task and the ticket are closed in one transaction and logged. | ◐ `ResolveTicketAsync` exists. Holder check and required note not verified |
+| FR-7-07 | For a lock or access ticket, staff shall issue a new 6-digit PIN that is not in use. This is not allowed for an overdue agreement (FR-6-07). | ○ |
+| FR-7-08 | If the unit needs repair, staff shall create a maintenance order and set the unit to `maintenance`. | ✅ `CreateMaintenanceOrderAsync` |
+| FR-7-09 | If the unit cannot be used and the customer did not cause it, the FM shall move the customer to an equivalent unit at no cost. | ◐ `reassign-unit` exists. "No cost" rule not verified |
+| FR-7-10 | If the customer caused the problem (damage, lost key, extra cleaning), staff shall propose a charge with evidence. The FM approves, changes or rejects it. An approved charge is added to an invoice or deducted from the deposit at move-out. | ✅ `ProposeTicketChargeAsync`, `charge-proposals/{id}/decide` |
+| FR-7-11 | When a ticket is resolved, the customer confirms it ("Fixed") and rates the service (1–5 stars); the ticket is closed. If the customer answers "Not fixed", a reason is required and the ticket opens again with a new task. If the customer does not answer in 3 days, the system closes the ticket. | ◐ `ConfirmAndRateTicketAsync` exists. Reopen and auto-close not found |
 
 ---
 
@@ -454,7 +470,7 @@ Each flow lists the requirements (FR), the main scenario, alternatives and the b
 
 ## 5. Business rules
 
-Values in **bold** are the current defaults. Rules marked "policy" must be editable by the Business Operations Manager (FR-4-02); the others are fixed rules of the system.
+Values in **bold** are the current defaults. Rules marked "policy" must be editable by the Business Operations Manager (FR-4-05); the others are fixed rules of the system.
 
 | ID | Rule | Default value | Type |
 |---|---|---|---|
@@ -713,7 +729,7 @@ Status of the current code (branch `main`, commit `c3bab26`, checked 02/12/2026)
 | Flow 2 | Check-in & handover | 🟡 | QR lookup, CCCD verification, inspection and handover exist. **Appointment booking with staffed slots (FR-2-01, FR-2-02) is missing**; the `Appointment` entity is unused. |
 | Flow 3 | Rented unit management | 🟡 | Credentials, PIN, items, move-out, refund exist. **BR-TRF-03 violated**: a transfer can release the old unit before the real move-out (BR-07). Stored items are not confirmed by staff (BR-04). **Unit status transitions (FR-3-16) are not enforced** as in [section 6.1](#61-storage-unit): the code guard allows e.g. `occupied → available` without inspection. |
 | Flow 4 | Rules, fees, revenue | 🟡 | Fee catalog, price ranges, promotions and an admin dashboard with one CSV export (built in the frontend) exist. **Rental policies are not editable** (`PolicyVersion` is only seeded); late fee is locked at 150 % (other values are rejected); no export by unit type/status, no Excel. No check found for the "at most 3 conditions" limit on promotions (BR-FIN-04). |
-| Flow 5 | Facility units & staff | 🟡 | Units, 2D map, agreements, shifts, tasks, dashboard exist. **The FM cannot set facility prices (FR-5-03)**: changing rates and fees (`PUT pricing/rates`, `PUT pricing/fees`) is allowed for System Administrator only; the FM can only view them. Staff daily list is not filtered by day (FR-5-10). |
+| Flow 5 | Facility units & staff | 🟡 | Units, 2D map, agreements, shifts, tasks, dashboard exist. **The FM cannot set facility prices (FR-5-05)**: changing rates and fees (`PUT pricing/rates`, `PUT pricing/fees`) is allowed for System Administrator only; the FM can only view them. Staff daily list is not filtered by day (FR-5-13). |
 | Flow 6 | Renewal & overdue | ✅ | Renewal, delinquency cases, suspension, liquidation exist (default threshold 30 days overdue → `defaulted`). Needs seeded test data for overdue cases. |
 | Flow 7 | Support & issues | ✅ | Tickets, messages, assignment, charge proposals, rating exist. No compensation flow for customers' damaged goods (BR-06). |
 | Admin | Accounts, roles, logs | 🟡 | Users, roles, facility assignment, audit logs, login history exist. **Locked accounts keep working sessions (FR-8-06)**: JWT validation does not check user status, so a locked user's existing token stays valid until it expires (up to 8 hours). |

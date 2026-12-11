@@ -84,15 +84,15 @@ Each flow gives: goal, actors, preconditions, main steps, exceptions, rules with
 
 ### 5.0 Bảng PRD tiếng Việt
 
-Bảng tóm tắt cho nhóm đọc nhanh. Chi tiết và mã quy tắc ở mục 5.1–5.5 (tiếng Anh).
+Bảng tóm tắt cho nhóm đọc nhanh. Chi tiết và mã quy tắc của Flow 1–3 ở mục 5.1–5.3 (tiếng Anh); Flow 4–7 ở `docs/SRS.md` mục 4.4–4.7.
 
 | Flow | Mục tiêu | Ai dùng | Các bước chính | Quy tắc chính | Tình trạng code (`origin/dev`) | Cần team chốt |
 |---|---|---|---|---|---|---|
 | **1. Đặt kho** | Khách tìm loại kho phù hợp, giữ chỗ và thanh toán để xác nhận đơn | Khách thuê (chính), SePay, hệ thống | Xem danh mục, lọc theo cơ sở/loại/kích thước/giá → chọn **cơ sở + loại kho** (không chọn ô) → chọn ngày nhận kho, số tháng, **loại hàng gửi** (ít nhất 1 trong 8 loại), voucher → xem báo giá → xác nhận → hệ thống **gán một ô**, giữ 15 phút, hiện VietQR → khách chuyển khoản → **webhook SePay** xác nhận (demo: **nút giả lập**) → đơn đã xác nhận, tạo hợp đồng, **gửi email xác nhận** cho khách | Giữ ô 15 phút; thuê 1–12 tháng; một ô không có hai đơn trùng ngày; cọc 1 tháng; 1 voucher/đơn; webhook gửi lặp không ghi trùng tiền; tiền về muộn/sai → hệ thống đánh dấu, FM tự xử lý với khách | Có: giữ ô có khóa, báo giá, voucher, VietQR, webhook SePay, hết hạn giữ ô, đánh dấu tiền về muộn. Cần sửa: FE đang cho chọn ô cụ thể; nhánh tự gán ô từng lỗi 500 (E-68, chưa kiểm tra đã sửa). Thiếu: nút giả lập thanh toán, chọn loại hàng lúc đặt (#36) | Q1: hoàn tiền khi khách hủy / không đến |
 | **2. Nhận kho và bàn giao** | Khách nhận ô kho tại cơ sở vào ngày bắt đầu thuê | Staff (chính), FM, khách thuê | Thanh toán xong → hệ thống **gửi email xác nhận**: xác nhận thanh toán, mã đơn, địa chỉ và giờ mở cửa, mã ô, loại, tầng/khu, **ảnh ô**, ngày nhận, **mã PIN** (chưa dùng được). Khách **không cần xác nhận** → FM **có thể đổi ô** (đổi thì gửi email mới) → hệ thống sinh việc nhận kho, FM giao cho Staff → Staff **thấy danh sách khách được giao, kèm loại hàng khách khai** để chuẩn bị, chăm sóc → đúng ngày, trong giờ mở cửa, khách tới, đưa email → Staff mở khách trong danh sách (hoặc tìm theo mã đơn/SĐT/tên) → **kiểm tra CCCD** → dẫn khách tới ô, bấm **Bàn giao** → hệ thống: hợp đồng "đang hiệu lực", ô **"đã thuê"**, **kích hoạt PIN** | **Không đặt khung giờ**, **không dùng QR** (cả QR nhận kho và QR cổng); **chưa chụp ảnh ô** (làm sau); mở cửa 07:00–21:00; **BR-RSV-04 đổi**: PIN gửi trong email nhưng chỉ có hiệu lực sau khi Staff bàn giao; Staff/FM chỉ thao tác ở cơ sở được giao; ô hỏng/bẩn → Staff báo, **FM gán lại**, gửi lại thông tin cho khách | Có: tìm theo mã đơn/SĐT/tên, xác minh CCCD, bàn giao, cấp PIN, dịch vụ gửi email, trường ảnh ô. Cần sửa: tạo PIN lúc thanh toán và gửi email, kích hoạt khi bàn giao; bỏ QR nhận kho; danh sách khách được giao cho Staff; chỉ FM đổi ô (hiện Staff gán được) | Chụp ảnh ô lúc bàn giao: để sau (D15) |
 | **3. Quản lý ô đang thuê** | Khách dùng và quản lý ô đang thuê cho tới khi trả kho | Khách thuê (chính), Staff, FM | **Dùng:** xem hợp đồng, PIN, đổi PIN, mở cửa bằng app bằng PIN (ghi nhật ký), xem và trả hóa đơn, **kê khai đồ gửi** (từng món, sau khi nhận kho). **Chuyển kho:** khách yêu cầu → FM duyệt → trả chênh lệch nếu có → Staff bàn giao ô mới, nhận lại ô cũ. **Trả kho:** khách hẹn ngày, xem ước tính hoàn cọc → Staff nghiệm thu, chụp ảnh, ghi phí hư hỏng (trừ thẳng vào cọc, D17) → tính quyết toán → FM kiểm tra và duyệt hoàn tiền → ghi nhận chi trả → hợp đồng hoàn tất, ô chuyển "đang dọn" rồi "trống" | PIN 6 số, sai 5 lần khóa 15 phút; không còn QR cổng; nợ quá hạn → khóa truy cập; tối đa 2 lần chuyển kho; chuyển khác cơ sở phí dọn 50.000 đ; **ô cũ chỉ nhả sau khi bàn giao trả**; hạ cấp hoàn bằng voucher; hoàn cọc = cọc − tiền thuê chưa trả − phí hư hỏng; trả kho sớm không hoàn tiền thuê | Có: PIN, danh sách đồ, trả kho, nghiệm thu, phụ phí, hoàn tiền. Lỗi: chuyển kho nhả ô cũ trước khi trả thật (#25); chuyển trạng thái ô không được kiểm soát. Lỗi: kiểm tra hàng cấm chặn nhầm và bỏ lọt (#35) | Q2: khi chuyển kho thì giá, cọc, PIN đổi lúc nào |
-| **4. Quy tắc, phí và doanh thu** | BOM đặt quy tắc, phí cho toàn công ty và theo dõi kết quả kinh doanh | **BOM** (vai trò riêng) | Quản lý cơ sở kho → chính sách thuê **có phiên bản** và ngày hiệu lực → khung giá theo loại kho → biểu phí → khuyến mãi → xem tổng quan và báo cáo (doanh thu, lấp đầy, trạng thái thuê, quá hạn), lọc theo cơ sở/loại/kỳ/trạng thái, xuất CSV và Excel → mọi thay đổi ghi audit log | Giá của cơ sở phải nằm trong khung giá BOM; khuyến mãi tối đa 3 điều kiện, giảm ≤ 100%; chính sách mới chỉ áp cho đơn/hợp đồng tạo sau ngày hiệu lực; phí trễ 150% giá ngày mỗi ngày | Có (đang nằm ở Admin/Manager): cơ sở, biểu phí, khung giá, khuyến mãi, dashboard, 1 kiểu xuất CSV. Thiếu: vai trò và cổng BOM (#26), sửa chính sách thuê (#27), xuất theo loại/trạng thái và Excel, kiểm tra giới hạn 3 điều kiện; phí trễ bị khóa 150% | Q3: BOM có được sửa phí trễ không |
-| **5. Quản lý cơ sở và nhân viên** | FM vận hành một cơ sở: ô kho, gán ô, hợp đồng, nhân viên | **FM** (chính), Staff | Xem dashboard cơ sở → quản lý ô và sơ đồ 2D → đặt giá theo loại kho trong khung BOM → **đổi ô** hệ thống đã gán khi cần → giao việc nhận kho cho Staff → xem khách và hợp đồng, đổi ô cho hợp đồng → theo dõi nhận kho, trả kho, gia hạn, quá hạn → tạo ca, xếp Staff, giao việc → Staff xem ca, chấm công ca, xem việc theo ngày → quản lý tài khoản Staff của cơ sở | Giá ngoài khung → từ chối; Staff không trùng ca; không xóa ô đang có hợp đồng; FM chỉ thao tác cơ sở được giao | Có: ô kho, sơ đồ 2D, hợp đồng, ca trực, giao việc, dashboard, danh sách nhân viên. Thiếu: FM chưa đặt được giá (chỉ Admin), việc của Staff chưa lọc theo ngày, chỉ FM đổi ô | Q5: có giữ nhật ký ra vào ở cổng Staff không |
+| **4. Quy tắc, phí và doanh thu** | Xem `docs/SRS.md` mục 4.4 (viết lại 12/12) | BOM | — | — | Cột Code trong SRS | — |
+| **5. Quản lý cơ sở và nhân viên** | Xem `docs/SRS.md` mục 4.5 (viết lại 12/12) | FM, Staff | — | — | Cột Code trong SRS | — |
 
 **Vai trò:** Khách thuê · Staff (nhân viên cơ sở) · FM (quản lý cơ sở) · BOM (quản lý vận hành, toàn hệ thống) · Admin (người dùng, vai trò, gán cơ sở, lịch sử đăng nhập, audit log).
 **Thuật ngữ:** cơ sở kho · loại kho · ô kho · nhận kho (check-in) · trả kho (move-out) · ra vào kho · chấm công ca.
@@ -238,79 +238,9 @@ Bảng tóm tắt cho nhóm đọc nhanh. Chi tiết và mã quy tắc ở mục
 
 **Changes to SRS v1.2:** FR-3-02 and BR-ACC-02 (gate QR removed); FR-3-09 timing of price, deposit and PIN change (Q2).
 
-### 5.4 Flow 4 — Business Rules, Fee Management and Revenue Monitoring
+### 5.4–5.5 Flows 4 and 5 — moved to the SRS
 
-**Goal:** the BOM sets company-wide rules and fees and monitors business results.
-**Actor:** Business Operations Manager (primary, separate role, D2).
-**Preconditions:** BOM account; the BOM sees business data of all facilities.
-
-**Main steps**
-1. BOM manages facilities: create, edit, activate / deactivate (name, address, opening hours, contact, photos). A deactivated facility takes no new reservations; existing agreements continue.
-2. BOM creates and edits rental policies as versioned records with an effective date (deposit, renewal, cancellation, move-out, overdue, transfer). A new version applies only to reservations and agreements created after its effective date.
-3. BOM sets the price range (minimum and maximum monthly rent) per unit type.
-4. BOM manages the fee catalog (booking, late, damage, lost key, cleaning, maintenance; flat, percentage or per day).
-5. BOM creates promotions (percentage or fixed, dates, usage limits, up to 3 conditions).
-7. BOM views the system dashboard and reports (revenue, occupancy, rental status, overdue) filtered by facility, unit type, period and status, and exports CSV and Excel.
-8. System records every change to policies, prices, fees and promotions in the audit log (old value, new value, user, time).
-
-**Exceptions**
-- Price range where minimum > maximum, or existing facility prices outside a new range → rejected with the reason.
-- Promotion with more than 3 conditions or percentage > 100 % → rejected.
-- A user without the BOM role opens a BOM page → access denied.
-
-**Rules**
-| Rule | Default |
-|---|---|
-| BR-FIN-03 facility rent inside the BOM range | fixed |
-| BR-FIN-04 promotion limits | fixed |
-| BR-REN-02 late fee | 150 % of daily rent per day (editable: Q3) |
-| Policy versioning (FR-4-03) | fixed |
-
-**Screens:** `/bom` (overview), `/bom/reports`, `/bom/facilities`, `/bom/policies`, `/bom/price-ranges`, `/bom/fees`, `/bom/promotions`.
-
-**Code status**
-- Done (today under Admin / Manager): facilities, fee catalog, price ranges, promotions, admin dashboard with one CSV export (built in the frontend).
-- Missing: BOM role and portal (D2, issue #26); editable rental policies (`PolicyVersion` is only seeded; issue #27); export by unit type / status and Excel; check of the 3-condition limit on promotions; late fee locked at 150 %.
-
-**Changes to SRS v1.2:** FR-4 actor is the separate BOM role (already in v1.2); FR-8 Admin scope reduced to users, roles, facility assignment, login history and audit log.
-
-### 5.5 Flow 5 — Facility Storage and Staff Management
-
-**Goal:** the Facility Manager runs one facility: units, unit assignment, agreements and staff.
-**Actors:** Facility Manager (primary), Facility Staff.
-**Preconditions:** FM assigned to the facility by the Admin.
-
-**Main steps**
-1. FM sees the facility dashboard: units by status, revenue, occupancy, overdue cases, today's check-ins and move-outs.
-2. FM manages units: create, edit, remove (code, type, size, floor / zone, position on the 2D map, status). A unit with an active allocation cannot be removed. FM edits the 2D map.
-3. FM sets facility prices per unit type (monthly rate, deposit, booking fee, valid from) inside the BOM price range.
-4. FM can change the unit of a paid reservation (D7). System offers only units free for the whole period.
-5. FM sees customers and agreements with filters (status, period end, payment status) and opens the agreement detail (invoices, payments, handovers, tickets). FM can reassign a unit for an agreement.
-6. FM monitors check-in, move-out, renewal and overdue processes in one list with due dates.
-7. FM creates shifts (date, start, end, duty role), assigns staff (weekly roster in one action), and assigns tasks (check-in, inspection, ticket, maintenance, cleaning) with due time.
-8. Staff sees their shifts and checks in / out of each shift, and sees a daily work list for a chosen day.
-9. FM sees the staff list of the facility and activates / deactivates staff accounts.
-
-**Exceptions**
-- Price outside the BOM range → rejected (BR-FIN-03).
-- Staff in two overlapping shifts → rejected.
-- Remove a unit with an active allocation → rejected.
-- FM acts on another facility → access denied (BR-OPS-03).
-
-**Rules**
-| Rule | Default |
-|---|---|
-| BR-FIN-03 | fixed |
-| BR-OPS-03 | fixed |
-| BR-RSV-03 (unit change keeps no overlap) | fixed |
-
-**Screens:** `/manager-dashboard`, `/manager-units` (2D map), `/manager-pricing`, `/manager-agreements`, `/manager-agreements/:id`, `/manager-expiring-contracts`, `/manager-shifts`, `/manager-users`; Staff `/staff-shifts`, `/staff-dashboard`.
-
-**Code status**
-- Done: units, 2D map, agreements, shifts, tasks, dashboard, staff list.
-- Missing: FM cannot set facility prices (`PUT pricing/rates` and `PUT pricing/fees` allowed for System Administrator only); staff daily list not filtered by day (FR-5-10); unit change by FM only (D7).
-
-**Changes to SRS v1.2:** FR-5-05 becomes "change the unit assigned by the system"; FR-5-08 check-in task assigned to staff.
+**Update 12/12/2026:** the old design for Flows 4 and 5 was removed. Flows 4–7 are now written in `docs/SRS.md` sections 4.4–4.7. They use ideas from the public QueenKho project of another team, rewritten for GoBox and checked against the code. Each requirement there shows what exists in the code. This document keeps only Flows 1–3.
 
 ## 6. Constraints
 
@@ -324,7 +254,7 @@ Bảng tóm tắt cho nhóm đọc nhanh. Chi tiết và mã quy tắc ở mục
 |---|---|---|
 | Q1 | Refund when the customer cancels or does not come (BR-RSV-05) | SRS says "to be set by BOM" |
 | Q2 | When price, deposit and PIN change during a unit transfer | ROADMAP BR-07 |
-| Q3 | Late fee is locked at 150 %; must the BOM be able to change it? | SRS line 715 |
+| Q3 | Late fee is locked at 150 %; must the BOM be able to change it? | SRS section 11, Flow 4 row; SRS FR-4-06 |
 | ~~Q4~~ | ~~By when must the FM confirm the unit?~~ | Closed: the FM does not need to confirm (D7) |
 | Q5 | Does the facility gate access log stay in the staff portal? (S1 has it, S2 does not) | Sitemap difference |
 | ~~Q7~~ | ~~Gate QR: keep or remove?~~ | Closed: removed (D16) |
