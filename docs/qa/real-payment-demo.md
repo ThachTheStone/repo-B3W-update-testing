@@ -30,12 +30,18 @@ Quyết định này thay đổi D4 trong [docs/srs/brainstorm/2026-12-06-demo-p
 
 Đơn đầu tiên gồm: tiền thuê tháng đầu + tiền cọc + phí đặt chỗ. Với seed local hiện tại (`database/Local_Storage_Model_V2_Seed.sql`), kho thường nhỏ (`STD-S`) là 100.000 + 100.000 + 50.000 = **250.000 đ**.
 
-Nếu chuyển 5.000–10.000 đ cho đơn 250.000 đ, đơn chỉ được ghi nhận thanh toán một phần và **không được xác nhận**. Vì vậy cần một mức giá demo có tổng lần đầu bằng đúng số tiền định chuyển. Ví dụ, để tổng là 10.000 đ: thuê 4.000 + cọc 4.000 + phí 2.000.
+Nếu chuyển 5.000 đ cho đơn 250.000 đ, đơn chỉ được ghi nhận thanh toán một phần và **không được xác nhận**.
+
+**Đã chốt (12/12): số tiền demo là 5.000 đ.** Tổng lần đầu phải đúng 5.000 đ. Đề xuất: thuê 2.000 + cọc 2.000 + phí đặt chỗ 1.000. Khi không nhập cọc, hệ thống lấy cọc bằng tiền thuê tháng (`BusinessOperationsService.cs`, `UpsertRateAsync`).
+
+Điều kiện để tổng đúng 5.000 đ (theo `CustomerCatalogService.cs`, phần tính báo giá):
+- Thời hạn 1 tháng, không dùng mã khuyến mại.
+- Không có quy tắc phí loại `tax`/`vat_tax` đang hoạt động cho cơ sở đó (DB local 12/12: không có). Nếu có, thuế cộng thêm vào tiền thuê và phí đặt chỗ, tổng sẽ khác 5.000 đ.
+- `price_ranges` của loại kho phải cho phép 2.000 đ/tháng. DB local hiện có mức tối thiểu từ 100.000 đ trở lên cho mọi loại kho.
 
 **Chưa chốt (nhóm quyết định):**
 - Đổi giá của một loại kho có sẵn, hay thêm một loại kho riêng cho demo.
 - Đổi giá trên DB nào: local hay staging. Không đổi giá trên production.
-- `price_ranges` (min/max giá) cũng phải cho phép mức giá này.
 
 Sau khi đổi giá, mở trang báo giá và kiểm tra nút "Thanh toán …" hiện đúng số tiền định chuyển trước khi quét QR.
 
