@@ -6,7 +6,7 @@ Test chạy trên app thật: Vite dev server + API .NET + SQL Server đã seed.
 |---|---|
 | `auth/login-roles.spec.js` | 5 vai trò đăng nhập và vào đúng dashboard; sai mật khẩu; chưa đăng nhập; khách vào trang admin |
 | `booking/flow1-booking-payment.spec.js` | Flow 1 ở Thu Duc: đặt kho thường nhỏ, thanh toán bằng nút giả lập SePay, kiểm tra reservation `confirmed`; 3 case chặn ở bước khai hàng |
-| `booking/flow1-cau-giay.spec.js` | Flow 1 ở Cầu Giấy (HN-CG): thẻ cơ sở khớp API, giá và số ô của 6 loại kho, đặt + thanh toán và kiểm tra ô được gán thuộc HN-CG, báo giá kho đông lạnh, hàng cấm, "Lấy hàng tận nhà" (`test.fail` cho tới khi sửa #91) |
+| `booking/flow1-cau-giay.spec.js` | Flow 1 ở Cầu Giấy (HN-CG): thẻ cơ sở khớp API, giá và số ô của 6 loại kho, đặt + thanh toán và kiểm tra ô được gán thuộc HN-CG, báo giá kho đông lạnh, hàng cấm, "Lấy hàng tận nhà" (chọn dịch vụ này thì khóa thanh toán và hiện nút yêu cầu tư vấn, #91) |
 
 Fixture dùng chung ở `fixtures/`: `customerPage` (khách đã đăng nhập), `bookingPage` (page object `BookingPage` cho `/customer/booking`, file `fixtures/booking.js`), `createdReservations` (tự hủy đơn đã tạo sau test). Danh sách cơ sở seed ở `FACILITIES`.
 
@@ -40,7 +40,7 @@ Biến môi trường (không bắt buộc):
 ## Dữ liệu
 
 - Seed local chỉ có 2 ô mỗi loại ở mỗi cơ sở. Test thanh toán tự **hủy reservation đã tạo** sau khi chạy (fixture `createdReservations`), nên chạy lại nhiều lần không làm hết ô. Nếu test dừng giữa chừng và ô "Kho Nhỏ" ở Thu Duc hoặc Cầu Giấy hết chỗ, chạy lại `Local_Storage_Model_V2_Seed.sql`.
-- Seed chưa có FM/Staff cho Cầu Giấy (#92), nên chưa có test Flow 2 cho đơn ở Cầu Giấy.
+- Seed đã có FM/Staff cho Cầu Giấy (`manager.hn`, `staff.hn`, `staff.hn2`; #92, PR #100), nhưng chưa có spec Flow 2 cho đơn ở Cầu Giấy.
 - Test chỉ dùng tài khoản giả `@example.test`. Không trỏ test vào staging hay production.
 
 ## Chưa có trong CI
