@@ -53,6 +53,22 @@ if (configArgs.Length > 0)
     builder.Configuration.AddCommandLine(configArgs);
 }
 
+// #66: local demo needs a receiving account, otherwise the QR payment page has no bank QR.
+// Development only, and only when no account is configured: a real account in appsettings,
+// user secrets or environment variables always wins. 0000000000 is a placeholder number, not an
+// account anyone owns (not verified with the bank): use "Giả lập SePay (Dev)" and never pay by scanning it.
+if (builder.Environment.IsDevelopment() &&
+    string.IsNullOrWhiteSpace(builder.Configuration["PaymentSettings:VietQr:AccountNo"]))
+{
+    builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+    {
+        ["PaymentSettings:VietQr:BankCode"] = "MBBank",
+        ["PaymentSettings:VietQr:AccountNo"] = "0000000000",
+        ["PaymentSettings:VietQr:AccountName"] = "SELF STORAGE DEMO",
+    });
+    Console.WriteLine("PaymentSettings:VietQr:AccountNo is empty: using the demo account 0000000000 (Development only).");
+}
+
 builder.Logging.ClearProviders();
 builder.Logging.AddConsole();
 builder.Logging.AddDebug();

@@ -40,16 +40,27 @@ public class CustomerRentalServiceTests
     private CustomerRentalService CreateService(
         SelfStorageDbContext dbContext,
         IMemoryCache? cache = null,
-        RentalSettings? rentalSettings = null)
+        RentalSettings? rentalSettings = null,
+        PaymentSettings? paymentSettings = null)
     {
         var memoryCache = cache ?? new MemoryCache(new MemoryCacheOptions());
         var settingsOptions = Options.Create(rentalSettings ?? new RentalSettings());
+        var paymentOptions = Options.Create(paymentSettings ?? new PaymentSettings
+        {
+            VietQr = new VietQrConfig
+            {
+                BankCode = "MBBank",
+                AccountNo = "0000000000",
+                AccountName = "SELF STORAGE TEST"
+            }
+        });
         return new CustomerRentalService(
             dbContext,
             memoryCache,
             CreateJwtSettings(),
             NullLogger<CustomerRentalService>.Instance,
-            settingsOptions);
+            settingsOptions,
+            paymentOptions);
     }
 
     [Fact]

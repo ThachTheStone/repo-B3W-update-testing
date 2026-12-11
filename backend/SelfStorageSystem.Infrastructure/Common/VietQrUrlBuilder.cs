@@ -6,13 +6,27 @@ namespace SelfStorageSystem.Infrastructure.Common;
 
 public static class VietQrUrlBuilder
 {
-    public static string Build(VietQrConfig config, decimal amount, string? content)
+    public static string Build(VietQrConfig? config, decimal amount, string? content)
     {
+        if (config == null)
+        {
+            return string.Empty;
+        }
+
+        var accountNo = config.AccountNo?.Trim();
+        if (string.IsNullOrWhiteSpace(accountNo) ||
+            accountNo.StartsWith("__SET_", StringComparison.OrdinalIgnoreCase) ||
+            accountNo.Contains("CHANGE_ME", StringComparison.OrdinalIgnoreCase))
+        {
+            return string.Empty;
+        }
+
         var baseUrl = string.IsNullOrWhiteSpace(config.BaseUrl) ? SePayConstants.DefaultBaseUrl : config.BaseUrl.TrimEnd('/');
-        var bank = string.IsNullOrWhiteSpace(config.BankCode) ? SePayConstants.DefaultBankCode : config.BankCode;
-        var template = string.IsNullOrWhiteSpace(config.Template) ? SePayConstants.DefaultTemplate : config.Template;
-        // SePay / vietqr.app format: https://vietqr.app/img?bank=MBBank&acc=0817495759&template=qronly&showinfo=false&holder=VO%20THAI%20HOANG%20KHOI
-        var url = $"{baseUrl}?bank={Uri.EscapeDataString(bank)}&acc={Uri.EscapeDataString(config.AccountNo ?? string.Empty)}&template={Uri.EscapeDataString(template)}&showinfo={(config.ShowInfo ? "true" : "false")}&holder={Uri.EscapeDataString(config.AccountName ?? string.Empty)}";
+        var bank = string.IsNullOrWhiteSpace(config.BankCode) ? SePayConstants.DefaultBankCode : config.BankCode.Trim();
+        var template = string.IsNullOrWhiteSpace(config.Template) ? SePayConstants.DefaultTemplate : config.Template.Trim();
+        var accountName = config.AccountName?.Trim() ?? string.Empty;
+
+        var url = $"{baseUrl}?bank={Uri.EscapeDataString(bank)}&acc={Uri.EscapeDataString(accountNo)}&template={Uri.EscapeDataString(template)}&showinfo={(config.ShowInfo ? "true" : "false")}&holder={Uri.EscapeDataString(accountName)}";
         if (amount > 0)
         {
             url += $"&amount={((long)amount).ToString(CultureInfo.InvariantCulture)}";

@@ -1,6 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import QRCode from "qrcode";
 import { AlertTriangle, CheckCircle2, Clock, Copy, Check, RefreshCw, XCircle } from "lucide-react";
 import { useSignalR } from "../context/SignalRContext";
 import { useAuth } from "../context/AuthContext";
@@ -19,7 +18,7 @@ import BookingStepper from "../components/BookingStepper";
 import BookingBackdrop from "../components/BookingBackdrop";
 import paymentApi from "../services/api/paymentApi";
 import reservationApi from "../services/api/reservationApi";
-import { SEPAY_ORDER_STORAGE_KEY } from "../constants/sepayConfig";
+import { SEPAY_ORDER_STORAGE_KEY, resolveOrderQrCandidates } from "../constants/sepayConfig";
 import "../styles/booking.css";
 
 const HOLD_SECONDS = 15 * 60;
@@ -47,13 +46,18 @@ export default function CustomerQrPayment() {
   const { subscribe } = useSignalR();
 
   const [order, setOrder] = useState(() => readInitialOrder(state?.order, user?.id));
-  const [qrSrc, setQrSrc] = useState("");
+  // #66: show the bank (VietQR/SePay) image built from the receiving account, never a QR of the memo text alone.
+  const qrCandidates = useMemo(() => resolveOrderQrCandidates(order), [order]);
+  const [qrAttempt, setQrAttempt] = useState({ list: null, index: 0, failed: false });
+  const attempt = qrAttempt.list === qrCandidates ? qrAttempt : { list: qrCandidates, index: 0, failed: false };
+  const qrSrc = !attempt.failed && attempt.index < qrCandidates.length ? qrCandidates[attempt.index] : "";
   const [left, setLeft] = useState(() =>
     order?.expiresAt ? Math.max(0, Math.floor((order.expiresAt - Date.now()) / 1000)) : HOLD_SECONDS
   );
   const [copied, setCopied] = useState(false);
   const [outcome, setOutcome] = useState("pending"); // pending | succeeded | reconciliation | failed | cancelled | expired
   const [checking, setChecking] = useState(false);
+  const [simulating, setSimulating] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [retryingCheckout, setRetryingCheckout] = useState(false);
   const [statusError, setStatusError] = useState("");
@@ -111,33 +115,16 @@ export default function CustomerQrPayment() {
     return () => clearTimeout(timer);
   }, [order, outcome, left]);
 
-  // Render QR image cleanly without color filters
-  useEffect(() => {
-    if (!order) return undefined;
-    let active = true;
-    if (order.qrImageUrl) {
-      setQrSrc(order.qrImageUrl);
-      return undefined;
-    }
-    const payload = order.transferContent || order.code;
-    QRCode.toDataURL(payload, { width: 270, margin: 1, errorCorrectionLevel: "M" })
-      .then((url) => {
-        if (active) setQrSrc(url);
-      })
-      .catch(() => {
-        if (active) setQrSrc("");
-      });
-    return () => { active = false; };
-  }, [order]);
+  const handleQrError = () => {
+    setQrAttempt(attempt.index + 1 < qrCandidates.length ? { ...attempt, index: attempt.index + 1 } : { ...attempt, failed: true });
+  };
+  const retryQrImage = () => setQrAttempt({ list: qrCandidates, index: 0, failed: false });
 
   const confirmPayment = async () => {
-    if (checking || !order?.paymentId) return;
+    if (checking || simulating || !order?.paymentId) return;
     setChecking(true);
     setStatusError("");
     try {
-      if (import.meta.env.DEV && order.invoiceId) {
-        await paymentApi.simulateDevSePay(order.invoiceId);
-      }
       const result = await paymentApi.getPaymentStatus(order.paymentId);
       const next = applyBackendStatus(result);
       if (next === "pending") {
@@ -157,6 +144,21 @@ export default function CustomerQrPayment() {
       );
     } finally {
       setChecking(false);
+    }
+  };
+
+  // Development only: simulate the SePay webhook, kept apart from the customer's status check.
+  const simulateDevPayment = async () => {
+    if (!import.meta.env.DEV || checking || simulating || !order?.paymentId || !order?.invoiceId) return;
+    setSimulating(true);
+    setStatusError("");
+    try {
+      await paymentApi.simulateDevSePay(order.invoiceId);
+      applyBackendStatus(await paymentApi.getPaymentStatus(order.paymentId));
+    } catch (err) {
+      setStatusError(apiErrorText(err, lang, err?.message || (isEn ? "Could not simulate the SePay payment." : "Không thể giả lập thanh toán SePay.")));
+    } finally {
+      setSimulating(false);
     }
   };
 
@@ -422,12 +424,29 @@ export default function CustomerQrPayment() {
           <div className="qr-box">
             {qrSrc ? (
               <img
+                key={qrSrc}
                 src={qrSrc}
+                onError={handleQrError}
                 alt={`${isEn ? "Payment QR code for booking" : "Mã QR thanh toán đơn"} ${order.code}`}
                 className="qr-image"
               />
             ) : (
-              <span className="qr-muted">{tx("Đang tạo mã QR…")}</span>
+              <div role="alert" className="qr-error-text">
+                <p>
+                  {qrCandidates.length === 0
+                    ? (isEn
+                      ? "Bank QR is unavailable because the receiving bank account is not configured."
+                      : "Không thể hiển thị mã QR do hệ thống chưa cấu hình tài khoản ngân hàng nhận tiền.")
+                    : (isEn
+                      ? "Could not load the bank QR image. Please try again or transfer manually."
+                      : "Không tải được ảnh mã QR chuyển khoản. Vui lòng thử lại hoặc chuyển khoản thủ công.")}
+                </p>
+                {qrCandidates.length > 0 && (
+                  <button type="button" onClick={retryQrImage} className="qr-secondary-btn">
+                    {isEn ? "Retry QR" : "Tải lại QR"}
+                  </button>
+                )}
+              </div>
             )}
           </div>
 
@@ -456,6 +475,12 @@ export default function CustomerQrPayment() {
                 <dd><code>{order.accountNo}</code></dd>
               </div>
             )}
+            {order.accountName && (
+              <div>
+                <dt>{isEn ? "Account holder" : "Chủ tài khoản"}</dt>
+                <dd>{order.accountName}</dd>
+              </div>
+            )}
             {rows.map(([k, v]) => (
               <div key={k}>
                 <dt>{k}</dt>
@@ -468,14 +493,6 @@ export default function CustomerQrPayment() {
             {tx("Mở ứng dụng ngân hàng hoặc MoMo, quét mã QR và giữ nguyên nội dung chuyển khoản để hệ thống đối soát tự động.")}
           </p>
 
-          {import.meta.env.DEV && (
-            <p className="qr-dev-note">
-              {isEn
-                ? "Local dev mode: clicking the button below simulates SePay confirmation (no real bank transfer)."
-                : "Chế độ dev local: nút bên dưới giả lập xác nhận SePay, không phát sinh giao dịch ngân hàng thật."}
-            </p>
-          )}
-
           {statusError && (
             <p role="alert" className="qr-error-text">
               {statusError}
@@ -483,7 +500,7 @@ export default function CustomerQrPayment() {
           )}
 
           <div className="qr-actions">
-            <button type="button" disabled={checking} onClick={confirmPayment} className="qr-primary-btn">
+            <button type="button" disabled={checking || simulating} onClick={confirmPayment} className="qr-primary-btn">
               {checking ? (isEn ? "Checking…" : "Đang kiểm tra…") : tx("Tôi đã chuyển khoản")}
             </button>
             <div className="qr-sub-actions">
@@ -500,6 +517,19 @@ export default function CustomerQrPayment() {
               </button>
             </div>
           </div>
+
+          {import.meta.env.DEV && order.invoiceId && (
+            <div className="qr-dev-note">
+              <p>
+                {isEn
+                  ? "Local test only: simulate the SePay webhook without a real bank transfer."
+                  : "Chỉ dùng test local: giả lập webhook SePay, không chuyển tiền ngân hàng."}
+              </p>
+              <button type="button" disabled={checking || simulating} onClick={simulateDevPayment} className="qr-secondary-btn">
+                {simulating ? (isEn ? "Simulating…" : "Đang giả lập…") : (isEn ? "Simulate SePay (Dev)" : "Giả lập SePay (Dev)")}
+              </button>
+            </div>
+          )}
         </section>
       </div>
     );
