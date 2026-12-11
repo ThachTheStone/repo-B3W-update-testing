@@ -42,7 +42,7 @@ Sau khi chạy, giá ở bước 2 bên dưới vẫn giữ nguyên (seed chỉ 
 1. Login `customer.one@example.test` / `1`: vào trang khách hàng.
 2. Xem cơ sở Thu Duc Self Storage, chọn A-101 nếu còn trống. Giá seed ban đầu 900.000đ/tháng; đối chiếu giá API/giao diện nếu dữ liệu đã được chỉnh.
 3. Chọn ngày hợp lệ, thời hạn một tháng, không voucher; kiểm tra tiền thuê, cọc, phí, thuế và tổng.
-4. Tạo reservation; ghi ID, invoice ID và trạng thái. Kiểm tra giới hạn giữ chỗ (tối đa 15 phút). Dừng ở thanh toán nếu chưa có sandbox; ghi BLOCKED, không ghi PASS cho luồng thuê hoàn chỉnh.
+4. Tạo reservation; ghi ID, invoice ID và trạng thái. Kiểm tra giới hạn giữ chỗ (tối đa 15 phút). Thanh toán: trên local dùng nút "Giả lập SePay (Dev)"; buổi demo với giảng viên phải chuyển khoản thật 5.000–10.000 đ, làm theo [qa/real-payment-demo.md](qa/real-payment-demo.md). Chưa có webhook công khai thì ghi BLOCKED, không ghi PASS cho luồng thuê hoàn chỉnh.
 5. Login khách 2: không được xem/sửa dữ liệu riêng của khách 1, kể cả gọi API bằng ID của khách 1.
 6. Login staff và manager Thu Đức: kiểm tra danh sách/phạm vi cơ sở. Manager Cầu Giấy không được thao tác dữ liệu Thu Đức.
 7. Login admin: kiểm tra dashboard tải được. Dashboard hiện tại không có thống kê lượt ra/vào theo giờ.
