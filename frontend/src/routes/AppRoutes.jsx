@@ -101,12 +101,12 @@ function GuestAuth() {
 }
 
 // Every page that shows the GoBox top menu shares one header: it stays in place while only the page below changes.
-// (Help centre, sign-in and the manager/admin console draw their own chrome.)
+// (Help centre, sign-in, the staff portal and the manager/admin console draw their own chrome.)
 const SHELL_PATHS = [
   "/home", "/locations", "/contact", "/customer/support", "/customer/storage-detail", "/customer/legacy-booking", "/account/profile",
   "/customer/dashboard", "/customer/returns", "/storage", "/customer/booking", "/customer/qr-payment", "/customer/my-units", "/customer/access-control", "/customer/storage-pass", "/customer/storage-management",
   "/customer/billing", "/customer/checkout", "/customer/payment", "/customer/reservations",
-  "/staff",
+  // Staff portal (/staff/dashboard, /staff/shifts) uses the same sidebar + topbar as the manager console instead.
 ];
 const usesSharedHeader = (pathname) => SHELL_PATHS.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 

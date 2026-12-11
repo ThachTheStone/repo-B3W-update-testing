@@ -1,13 +1,23 @@
 import { getUnitStatistics } from "../domain/usecases/unitStatistics";
 import { useEffect, useMemo, useRef, useState } from "react";
 
-import { Link } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 
-import Header from "../components/Header";
+import AdminSidebar from "../components/AdminSidebar";
 
-import Footer from "../components/Footer";
+import AdminTopbar from "../components/AdminTopbar";
 
-import PageBackground from "../components/PageBackground";
+import "../styles/admin.css";
+
+import "../styles/admin-reference.css";
+
+import "../styles/admin-tasks.css";
+
+import StaffWeeklyTimetable from "../components/StaffWeeklyTimetable";
+
+import staffShiftService from "../api/staffShiftService";
+
+import { SHIFT_KIND_INFO, classifyShift, dayKey, formatShiftTime, shiftStatus, utcDayKey } from "../domain/usecases/staffWeekTimetable";
 
 import StaffReservationLookup from "../components/StaffReservationLookup";
 
@@ -20,7 +30,6 @@ import StaffTaskStatus from "../components/StaffTaskStatus";
 
 import StaffAssignedTicketModal from "../components/StaffAssignedTicketModal";
 
-import StaffShiftSchedule from "../components/StaffShiftSchedule";
 
 
 import { hasCapability, CAPABILITIES } from "../constants/roles";
@@ -86,9 +95,9 @@ function getTaskTypeLabel(type, isVi) {
 
 
 
-export default function StaffDashboard({ initialTab = "checkin" }) {
+export default function StaffDashboard({ initialTab = "overview" }) {
 
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
 
   const { t, translateStatus, lang } = useLanguage();
 
@@ -112,7 +121,32 @@ export default function StaffDashboard({ initialTab = "checkin" }) {
 
   const [myFacilityInfo, setMyFacilityInfo] = useState(null);
 
-  const [activeTab, setActiveTab] = useState(initialTab === "overdue" ? "checkin" : initialTab); // 'checkin' | 'moveout' | 'units' | 'shifts' | 'issues'
+  // Mục đang mở lấy từ URL (?tab=...) để menu trái dùng link như trang Quản lý.
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const STAFF_TABS = ["overview", "checkin", "moveout", "issues", "shifts", "units", "access"];
+  const tabParam = searchParams.get("tab");
+  const baseTab = initialTab === "overdue" ? "checkin" : initialTab;
+  const activeTab = STAFF_TABS.includes(tabParam) ? tabParam : baseTab;
+  const tabPath = (tab) => (tab === "overview" ? "/staff/dashboard" : tab === "shifts" ? "/staff/shifts" : `/staff/dashboard?tab=${tab}`);
+  const setActiveTab = (tab) => navigate(tabPath(tab));
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem("staff_sidebar_collapsed") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const toggleSidebarCollapsed = () =>
+    setSidebarCollapsed((prev) => {
+      try {
+        localStorage.setItem("staff_sidebar_collapsed", prev ? "0" : "1");
+      } catch {
+        // Bỏ qua nếu trình duyệt chặn localStorage.
+      }
+      return !prev;
+    }); // 'overview' | 'checkin' | 'moveout' | 'units' | 'shifts' | 'issues' | 'access'
 
 
 
@@ -145,6 +179,29 @@ export default function StaffDashboard({ initialTab = "checkin" }) {
 
 
   const requestId = useRef(0);
+
+  // Lịch làm việc của nhân viên (dùng cho trang Lịch làm việc, lời chào và menu trái)
+  const [myShifts, setMyShifts] = useState([]);
+  const [shiftsLoading, setShiftsLoading] = useState(true);
+  const [shiftsError, setShiftsError] = useState("");
+
+  const loadMyShifts = async () => {
+    setShiftsLoading(true);
+    setShiftsError("");
+    try {
+      const data = await staffShiftService.getMyShifts(selectedFacilityId ? { facilityId: selectedFacilityId } : {});
+      setMyShifts(Array.isArray(data) ? data : []);
+    } catch (err) {
+      setShiftsError(err?.message || (lang === "en" ? "Unable to load the work schedule." : "Không thể tải lịch làm việc."));
+    } finally {
+      setShiftsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadMyShifts();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedFacilityId]);
 
 
 
@@ -274,6 +331,8 @@ export default function StaffDashboard({ initialTab = "checkin" }) {
     if (t === "ticket" || t === "task" || t === "notification" || t === "unit" || t === "reservation_confirmed") {
       loadDashboardData(selectedFacilityId);
     }
+    // #100: FM assigning a shift sends TaskAssigned; refresh the work schedule as the old StaffShiftSchedule did.
+    if (t === "task") loadMyShifts();
   }, [recentEvent, selectedFacilityId]);
 
 
@@ -621,320 +680,204 @@ export default function StaffDashboard({ initialTab = "checkin" }) {
 
 
 
+  // ---- Bố cục mới (menu trái kiểu FAP) ----
+  const L = (vi, en) => (lang === "en" ? en : vi);
+
+  const selectTab = (tab) => {
+    setActiveTab(tab);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const staffFirstName = useMemo(() => {
+    const full = (user?.fullName || user?.name || "").trim();
+    if (!full) return "";
+    const parts = full.split(/\s+/);
+    // "Le Hoang Staff" -> "Le Hoang"; bỏ chữ "Staff" nếu là tài khoản demo.
+    return parts.filter((p) => p.toLowerCase() !== "staff").join(" ") || full;
+  }, [user]);
+
+  const todayKeyStr = dayKey(new Date());
+
+  const shiftSummaryText = useMemo(() => {
+    if (shiftsLoading) return L("Đang tải lịch làm việc...", "Loading your schedule...");
+    const sorted = [...myShifts].sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt));
+    const kindName = (s) => {
+      const info = SHIFT_KIND_INFO[classifyShift(s)];
+      return L(info.vi, info.en);
+    };
+    const range = (s) => `${formatShiftTime(s.startsAt)} – ${formatShiftTime(s.endsAt)}`;
+    const dateLabel = (s) => {
+      const d = new Date(s.startsAt);
+      return `${String(d.getUTCDate()).padStart(2, "0")}/${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+    };
+    const today = sorted.filter((s) => utcDayKey(s.startsAt) === todayKeyStr);
+    if (today.length > 0) {
+      const s = today[0];
+      const status = shiftStatus(s);
+      if (status === "current") return L(`Bạn đang trong ${kindName(s).toLowerCase()} (${range(s)}).`, `You are on the ${kindName(s).toLowerCase()} (${range(s)}).`);
+      return L(`Hôm nay bạn có ${kindName(s).toLowerCase()}, ${range(s)}.`, `Today you have the ${kindName(s).toLowerCase()}, ${range(s)}.`);
+    }
+    const next = sorted.find((s) => shiftStatus(s) === "upcoming");
+    if (next) return L(`Hôm nay bạn không có ca trực. Ca tiếp theo: ${kindName(next)} ngày ${dateLabel(next)}, ${range(next)}.`, `No shift today. Next: ${kindName(next)} on ${dateLabel(next)}, ${range(next)}.`);
+    const last = [...sorted].reverse().find((s) => shiftStatus(s) === "past");
+    if (last) return L(`Hôm nay bạn không có ca trực. Ca gần nhất: ${kindName(last)} ngày ${dateLabel(last)}, ${range(last)}.`, `No shift today. Last: ${kindName(last)} on ${dateLabel(last)}, ${range(last)}.`);
+    return L("Hôm nay bạn không có ca trực.", "You have no shift today.");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [myShifts, shiftsLoading, lang, todayKeyStr]);
+
+
+  const kpiCards = [
+    { id: "checkin", tab: "checkin", label: L("Chờ bàn giao", "Awaiting handover"), value: confirmedReservations, color: "text-[#0065ff]", sub: L("đơn được Quản lý giao", "assigned by your manager") },
+    { id: "moveout", tab: "moveout", label: L("Nghiệm thu trả kho", "Move-out inspections"), value: pendingMoveOutsCount, color: "text-[#b65c02]", sub: L("ô chờ kiểm tra", "units to inspect") },
+    { id: "tasks", tab: "issues", label: L("Nhiệm vụ trong ca", "Shift tasks"), value: pendingTasks, color: "text-[#172b4d]", sub: L(`cần làm / ${totalTasks} nhiệm vụ`, `to do / ${totalTasks} tasks`) },
+    { id: "units", tab: "units", label: L("Tỷ lệ lấp đầy", "Occupancy rate"), value: `${occupancyRate}%`, color: "text-[#172b4d]", sub: L(`${vacantUnits} / ${totalUnits} ô còn trống`, `${vacantUnits} / ${totalUnits} units available`) },
+  ];
+
+  const pageTitles = {
+    checkin: L("Nhận kho & Bàn giao", "Check-in & Handover"),
+    moveout: L("Trả kho & Nghiệm thu", "Move-out inspection"),
+    issues: L("Nhiệm vụ & Sự cố", "Tasks & Issues"),
+    units: L("Ô kho & Mặt bằng", "Units & Floorplan"),
+    access: L("Nhật ký ra vào", "Access log"),
+  };
+
+  const staffNav = [
+    {
+      id: "work",
+      label: L("Công việc", "Work"),
+      items: [
+        { id: "overview", label: L("Tổng quan", "Overview"), icon: "dashboard", to: tabPath("overview") },
+        { id: "checkin", label: L("Nhận kho & Bàn giao", "Check-in & Handover"), icon: "how_to_reg", to: tabPath("checkin"), badge: confirmedReservations },
+        { id: "moveout", label: L("Trả kho & Nghiệm thu", "Move-out inspection"), icon: "assignment_return", to: tabPath("moveout"), badge: pendingMoveOutsCount },
+        { id: "issues", label: L("Nhiệm vụ & Sự cố", "Tasks & Issues"), icon: "task_alt", to: tabPath("issues"), badge: pendingTasks },
+      ],
+    },
+    {
+      id: "shifts",
+      label: L("Ca làm việc", "Shifts"),
+      items: [{ id: "shifts", label: L("Lịch làm việc", "Work schedule"), icon: "calendar_month", to: tabPath("shifts") }],
+    },
+    {
+      id: "facility",
+      label: L("Cơ sở", "Facility"),
+      items: [
+        { id: "units", label: L("Ô kho & Mặt bằng", "Units & Floorplan"), icon: "grid_view", to: tabPath("units") },
+        { id: "access", label: L("Nhật ký ra vào", "Access log"), icon: "history", to: tabPath("access") },
+      ],
+    },
+  ];
+
+  const staffProfile = {
+    name: user?.fullName || user?.name || "",
+    email: user?.email || "",
+    avatarUrl: user?.avatarUrl,
+    role: L("Nhân viên vận hành", "Operations Staff"),
+  };
+
+  const topbarTitle = activeTab === "overview" ? L("Tổng quan", "Overview") : activeTab === "shifts" ? L("Lịch làm việc", "Work schedule") : pageTitles[activeTab];
+
+  const checkInModule = (
+    <StaffReservationLookup
+      key={selectedFacilityId}
+      reservations={reservations}
+      facilityId={selectedFacilityId ? Number(selectedFacilityId) : null}
+      onCheckInComplete={() => selectedFacilityId && loadDashboardData(selectedFacilityId)}
+    />
+  );
+
   return (
+    <div className="admin-shell relative flex min-h-screen bg-white dark:bg-zinc-950 text-[#0b1c30] dark:text-zinc-100">
+      {/* Cùng khung giao diện với trang Quản lý: menu tối bên trái + thanh trên cùng */}
+      <AdminSidebar
+        navGroups={staffNav}
+        activeId={activeTab}
+        isOpen={mobileSidebarOpen}
+        onClose={() => setMobileSidebarOpen(false)}
+        homePath="/staff/dashboard"
+        collapsible
+        collapsed={sidebarCollapsed}
+        onToggleCollapse={toggleSidebarCollapsed}
+      />
 
-    <div className="relative min-h-screen bg-white dark:bg-zinc-950 dark:text-zinc-100 text-slate-900 font-sans flex flex-col antialiased">
+      <div className="flex min-w-0 flex-1 flex-col w-full">
+        <AdminTopbar
+          profile={staffProfile}
+          pageTitle={topbarTitle}
+          logout={logout}
+          onToggleMobileSidebar={() => setMobileSidebarOpen((prev) => !prev)}
+        />
 
-      <PageBackground />
-
-
-
-      {/* Shared Portal Header without Customer Links */}
-
-      <Header active="ops" hideCustomerNav={true} />
-
-
-
-      {/* Main Operations Container */}
-
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6 flex-1 w-full">
-
-
-
-        {/* 4 Interactive Operational KPI Cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-
-          {/* KPI 1: Check-in Queue -> Tab checkin */}
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab("checkin");
-              window.scrollTo({ top: 0, behavior: "smooth" });
-            }}
-            className="group text-left bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs hover:border-zinc-900 dark:border-zinc-100 hover:shadow-md transition-all flex items-center justify-between cursor-pointer focus:outline-hidden focus:ring-2 focus:ring-zinc-900/20 dark:ring-zinc-100/20"
-            title={t("staff.checkin_handover", "Check-in & Bàn giao")}
-          >
-            <div>
-              <div className="flex items-center gap-1.5">
-                <p className="text-[11px] font-bold text-slate-500 uppercase group-hover:text-zinc-900 dark:text-zinc-100 transition-colors">
-                  {t("staff.checkin_handover", "Check-in & Bàn giao")}
-                </p>
-                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-blue-50 text-zinc-900 dark:text-zinc-100 border border-blue-200 group-hover:bg-zinc-900 text-white group-hover:text-white transition-colors">
-                  {t("staff_lookup.search_action", "Tra cứu")}
-                </span>
-              </div>
-              <div className="flex items-baseline gap-1.5 mt-0.5">
-                <span className="text-2xl font-extrabold text-slate-900 group-hover:text-zinc-900 dark:text-zinc-100 transition-colors">
-                  {loadingMetrics ? "..." : String(confirmedReservations).padStart(2, "0")}
-                </span>
-                <span className="text-xs font-semibold text-blue-600">{t("status.pending", "Chờ nhận")}</span>
-              </div>
-            </div>
-            <div className="w-9 h-9 rounded-xl bg-blue-50 group-hover:bg-zinc-900 text-white text-zinc-900 dark:text-zinc-100 group-hover:text-white flex items-center justify-center transition-colors">
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
-              </svg>
-            </div>
-          </button>
-
-          {/* KPI 2: Shift Tasks -> Tab issues */}
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab("issues");
-              window.scrollTo({ top: 0, behavior: "smooth" });
-            }}
-            className="group text-left bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs hover:border-zinc-900 dark:border-zinc-100 hover:shadow-md transition-all flex items-center justify-between cursor-pointer focus:outline-hidden focus:ring-2 focus:ring-zinc-900/20 dark:ring-zinc-100/20"
-            title={t("staff.tasks", "Nhiệm vụ trong ca")}
-          >
-            <div>
-              <p className="text-[11px] font-bold text-slate-500 uppercase group-hover:text-zinc-900 dark:text-zinc-100 transition-colors">
-                {t("staff.tasks", "Nhiệm vụ trong ca")}
-              </p>
-              <div className="flex items-baseline gap-1 mt-0.5">
-                <span className="text-2xl font-extrabold text-slate-900 group-hover:text-zinc-900 dark:text-zinc-100 transition-colors">
-                  {loadingMetrics ? "..." : String(pendingTasks).padStart(2, "0")}
-                </span>
-                <span className="text-xs font-semibold text-slate-500">
-                  {t("staff.todo_tickets", "cần làm")} / {totalTasks} {t("staff.tasks", "nhiệm vụ")}
-                </span>
-              </div>
-            </div>
-            <div className="w-9 h-9 rounded-xl bg-amber-50 group-hover:bg-zinc-900 text-amber-600 group-hover:text-white flex items-center justify-center transition-colors">
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
-              </svg>
-            </div>
-          </button>
-
-          {/* KPI 3: Move-out Inspection -> Tab moveout */}
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab("moveout");
-              window.scrollTo({ top: 0, behavior: "smooth" });
-            }}
-            className="group text-left bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs hover:border-zinc-900 dark:border-zinc-100 hover:shadow-md transition-all flex items-center justify-between cursor-pointer focus:outline-hidden focus:ring-2 focus:ring-zinc-900/20 dark:ring-zinc-100/20"
-            title={t("staff.moveout_tab", "Nghiệm thu trả kho")}
-          >
-            <div>
-              <p className="text-[11px] font-bold text-slate-500 uppercase group-hover:text-zinc-900 dark:text-zinc-100 transition-colors">
-                {t("staff.moveout_tab", "Nghiệm thu trả kho")}
-              </p>
-              <div className="flex items-baseline gap-1.5 mt-0.5">
-                <span className="text-2xl font-extrabold text-blue-600 group-hover:text-zinc-900 dark:text-zinc-100 transition-colors">
-                  {loadingMetrics ? "..." : String(pendingMoveOutsCount).padStart(2, "0")}
-                </span>
-                <span className="text-xs font-semibold text-slate-500">
-                  {t("staff.pending_inspection", "chờ kiểm tra")}
-                </span>
-              </div>
-            </div>
-            <div className="w-9 h-9 rounded-xl bg-blue-50 group-hover:bg-zinc-900 text-blue-600 group-hover:text-white flex items-center justify-center transition-colors">
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-              </svg>
-            </div>
-          </button>
-
-          {/* KPI 4: Occupancy -> Tab units */}
-          <button
-            type="button"
-            onClick={() => {
-              setActiveTab("units");
-              window.scrollTo({ top: 0, behavior: "smooth" });
-            }}
-            className="group text-left bg-white p-3.5 rounded-xl border border-slate-200 shadow-xs hover:border-zinc-900 dark:border-zinc-100 hover:shadow-md transition-all flex items-center justify-between cursor-pointer focus:outline-hidden focus:ring-2 focus:ring-zinc-900/20 dark:ring-zinc-100/20"
-            title={t("manager.occupancy_rate", "Tỷ lệ lấp đầy")}
-          >
-            <div>
-              <p className="text-[11px] font-bold text-slate-500 uppercase group-hover:text-zinc-900 dark:text-zinc-100 transition-colors">
-                {t("manager.occupancy_rate", "Tỷ lệ lấp đầy")}
-              </p>
-              <div className="flex items-baseline gap-1.5 mt-0.5">
-                <span className="text-2xl font-extrabold text-slate-900 group-hover:text-zinc-900 dark:text-zinc-100 transition-colors">
-                  {loadingMetrics ? "..." : `${occupancyRate}%`}
-                </span>
-                <span className="text-xs font-semibold text-emerald-600">
-                  {vacantUnits} {t("status.available", "trống")}
-                </span>
-              </div>
-            </div>
-            <div className="w-9 h-9 rounded-xl bg-emerald-50 group-hover:bg-zinc-900 text-emerald-600 group-hover:text-white flex items-center justify-center transition-colors">
-              <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth="2" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
-              </svg>
-            </div>
-          </button>
-
+        <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 px-4 py-2.5 lg:px-8">
+          <span className="text-xs font-semibold text-slate-500 dark:text-zinc-400">{L("Cơ sở:", "Facility:")}</span>
+          <div className="inline-flex items-center gap-2 rounded-md border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800 px-2.5 py-1 text-xs font-semibold text-slate-800 dark:text-zinc-100">
+            <span>
+              {staffFacility?.facilityCode || "—"} — {staffFacility?.facilityName || L("Chưa xác định cơ sở", "Facility not set")}
+            </span>
+            <span className="rounded bg-slate-200/80 dark:bg-zinc-700 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 dark:text-zinc-300">
+              {L("Đã phân công", "Assigned")}
+            </span>
+          </div>
         </div>
 
-        {/* Center Grid: balanced workspace columns */}
-
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-
-
-
-          {/* Left Column: Main Navigation Tabs & Operational Modules */}
-
-          <div className="lg:col-span-6 space-y-5">
-
-
-
-            {/* Main Tabs Container */}
-
-            <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-4">
-
-              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-
-                <button
-
-                  type="button"
-
-                  onClick={() => setActiveTab("checkin")}
-
-                  className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all ${
-
-                    activeTab === "checkin"
-
-                      ? "bg-zinc-900 text-white text-white shadow-xs"
-
-                      : "text-slate-600 hover:bg-slate-100"
-
-                  }`}
-
-                >
-
-                  {t("staff.checkin_tab", "Check-in")}
-
-                </button>
-
-
-
-                <button
-
-                  type="button"
-
-                  onClick={() => setActiveTab("moveout")}
-
-                  className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all ${
-
-                    activeTab === "moveout"
-
-                      ? "bg-zinc-900 text-white text-white shadow-xs"
-
-                      : "text-slate-600 hover:bg-slate-100"
-
-                  }`}
-
-                >
-
-                  {t("staff.moveout_tab", "Trả kho")}
-
-                </button>
-
-
-
-                <button
-
-                  type="button"
-
-                  onClick={() => setActiveTab("units")}
-
-                  className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all ${
-
-                    activeTab === "units"
-
-                      ? "bg-zinc-900 text-white text-white shadow-xs"
-
-                      : "text-slate-600 hover:bg-slate-100"
-
-                  }`}
-
-                >
-
-                  {t("staff.units_tab", "Ô kho")}
-
-                </button>
-
-
-
-                <button
-
-                  type="button"
-
-                  onClick={() => setActiveTab("issues")}
-
-                  className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all ${
-
-                    activeTab === "issues"
-
-                      ? "bg-zinc-900 text-white text-white shadow-xs"
-
-                      : "text-slate-600 hover:bg-slate-100"
-
-                  }`}
-
-                >
-
-                  {t("staff.issues_tab", "Sự cố")} ({openIssuesCount})
-                </button>
-
+        <main id="admin-content" className="admin-content min-w-0 flex-1 w-full space-y-6 px-4 py-6 lg:px-8 lg:py-8">
+          {activeTab === "overview" && (
+            <>
+              <section className="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h1 className="m-0 text-[26px] font-semibold text-[#0b1c30] dark:text-zinc-100">
+                    {L("Chào", "Hello")} {staffFirstName}
+                  </h1>
+                  <p className="mt-1.5 text-[15px] text-slate-500">{shiftSummaryText}</p>
+                </div>
                 <button
                   type="button"
-                  onClick={() => setActiveTab("access")}
-                  className={`px-3.5 py-2 rounded-lg text-xs font-bold transition-all ${
-                    activeTab === "access"
-                      ? "bg-zinc-900 text-white shadow-xs"
-                      : "text-slate-600 hover:bg-slate-100"
-                  }`}
+                  onClick={() => selectTab("shifts")}
+                  className="h-10 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800 hover:bg-slate-50"
                 >
-                  {t("staff.access_logs_tab", "Nhật ký ra vào")}
+                  {L("Xem lịch làm việc", "View work schedule")}
                 </button>
-              </div>
+              </section>
 
+              <section aria-label={L("Số liệu hôm nay", "Today's numbers")} className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                {kpiCards.map((card) => (
+                  <button
+                    key={card.id}
+                    type="button"
+                    onClick={() => selectTab(card.tab)}
+                    className="flex flex-col gap-1.5 rounded-xl border border-[#dce4ee] bg-white px-5 py-4 text-left transition hover:border-[#0065ff]"
+                  >
+                    <span className="text-[13px] font-semibold text-slate-500">{card.label}</span>
+                    <strong className={`text-3xl ${card.color}`}>{loadingMetrics ? "..." : card.value}</strong>
+                    <span className="text-[13px] text-slate-500">{card.sub}</span>
+                  </button>
+                ))}
+              </section>
 
+              <section className="rounded-xl border border-[#dce4ee] bg-white p-5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h2 className="m-0 text-[17px] font-semibold">{L("Nhận kho chờ bàn giao", "Check-ins awaiting handover")}</h2>
+                  <span className="text-[13px] text-slate-500">
+                    {confirmedReservations} {L("đơn được giao cho bạn", "assigned to you")}
+                  </span>
+                </div>
+                {checkInModule}
+              </section>
+            </>
+          )}
 
-              {/* Dynamic Module Based on Active Tab */}
-
-              <div className="pt-2 border-t border-slate-100">
-
-                {activeTab === "checkin" && (
-
-                  <StaffReservationLookup
-                    key={selectedFacilityId}
-                    reservations={reservations}
-                    facilityId={selectedFacilityId ? Number(selectedFacilityId) : null}
-                    onCheckInComplete={() => selectedFacilityId && loadDashboardData(selectedFacilityId)}
-                  />
-
-                )}
-
-
-
-                {activeTab === "moveout" && (
-
-                  <StaffMoveOutTab facilityId={selectedFacilityId} />
-
-                )}
-
-
-
-                {activeTab === "units" && (
-
-                  <StaffFacilityUnits initialFacilityId={selectedFacilityId} />
-
-                )}
-
-
-
-                {activeTab === "access" && (
-                  <StaffAccessEventsPanel facilityId={selectedFacilityId} />
-                )}
-
-
-
-                {activeTab === "issues" && (
+          {activeTab !== "overview" && (
+            <section className="rounded-xl border border-[#dce4ee] bg-white p-5 space-y-4">
+              {activeTab !== "shifts" && (
+                <h1 className="m-0 text-lg font-semibold text-[#0b1c30] dark:text-zinc-100">{pageTitles[activeTab]}</h1>
+              )}
+              {activeTab === "checkin" && checkInModule}
+              {activeTab === "moveout" && <StaffMoveOutTab facilityId={selectedFacilityId} />}
+              {activeTab === "units" && <StaffFacilityUnits initialFacilityId={selectedFacilityId} />}
+              {activeTab === "access" && <StaffAccessEventsPanel facilityId={selectedFacilityId} />}
+              {activeTab === "shifts" && (
+                <StaffWeeklyTimetable shifts={myShifts} loading={shiftsLoading} error={shiftsError} onReload={loadMyShifts} />
+              )}
+              {activeTab === "issues" && (
 
                   <div className="space-y-4">
 
@@ -942,7 +885,7 @@ export default function StaffDashboard({ initialTab = "checkin" }) {
 
                       <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
 
-                        {t("staff.tasks", "Nhiệm vụ")}
+                        {L("Nhiệm vụ", "Tasks")}
 
                       </h3>
 
@@ -1049,19 +992,19 @@ export default function StaffDashboard({ initialTab = "checkin" }) {
 
                                   {isDone ? (
 
-                                    <span className="font-semibold text-emerald-700">✓ Đã khắc phục xong</span>
+                                    <span className="font-semibold text-emerald-700">✓ {L("Đã khắc phục xong", "Resolved")}</span>
 
                                   ) : isSevere ? (
 
-                                    <span className="font-semibold text-rose-600">⚠ Hư hỏng nặng - Đổi kho</span>
+                                    <span className="font-semibold text-rose-600">⚠ {L("Hư hỏng nặng - Đổi kho", "Severe damage - unit swap")}</span>
 
                                   ) : isInProgress ? (
 
-                                    <span className="font-semibold text-blue-700">Đang kiểm tra / Xử lý</span>
+                                    <span className="font-semibold text-blue-700">{L("Đang kiểm tra / Xử lý", "Checking / In progress")}</span>
 
                                   ) : (
 
-                                    <span className="font-semibold text-amber-700">Chưa bắt đầu</span>
+                                    <span className="font-semibold text-amber-700">{L("Chưa bắt đầu", "Not started")}</span>
 
                                   )}
 
@@ -1105,7 +1048,7 @@ export default function StaffDashboard({ initialTab = "checkin" }) {
                                     className="inline-flex items-center gap-1.5 rounded-lg bg-amber-50 border border-amber-300 px-3 py-1.5 text-xs font-bold text-amber-800 hover:bg-amber-100 transition cursor-pointer"
                                   >
                                     <span className="material-symbols-outlined text-[15px]">receipt_long</span>
-                                    <span>Xử lý Ticket & Đề xuất phụ phí</span>
+                                    <span>{L("Xử lý Ticket & Đề xuất phụ phí", "Handle ticket & propose fee")}</span>
                                   </button>
                                 </div>
                               )}
@@ -1123,7 +1066,7 @@ export default function StaffDashboard({ initialTab = "checkin" }) {
                     {myAssignedTickets.length > 0 && (
                       <div className="pt-3 border-t border-slate-200 space-y-2.5">
                         <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider">
-                          {t("staff.assigned_tickets", "Ticket hỗ trợ & sự cố")} ({myAssignedTickets.length})
+                          {L("Ticket hỗ trợ & sự cố", "Support & incident tickets")} ({myAssignedTickets.length})
                         </h4>
                         {myAssignedTickets.map((tk) => (
                           <div
@@ -1135,8 +1078,8 @@ export default function StaffDashboard({ initialTab = "checkin" }) {
                                 #{tk.ticketNo} • {tk.subject}
                               </div>
                               <div className="text-[11px] text-slate-500">
-                                {tk.unitCode ? `Ô kho ${tk.unitCode} • ` : ""}
-                                {tk.customerName || "Khách hàng"} • Trạng thái: {tk.status}
+                                {tk.unitCode ? `${L("Ô kho", "Unit")} ${tk.unitCode} • ` : ""}
+                                {tk.customerName || L("Khách hàng", "Customer")} • {L("Trạng thái", "Status")}: {tk.status}
                               </div>
                             </div>
                             <button
@@ -1145,7 +1088,7 @@ export default function StaffDashboard({ initialTab = "checkin" }) {
                               className="inline-flex items-center gap-1.5 rounded-lg bg-amber-50 border border-amber-300 px-3 py-1.5 text-xs font-bold text-amber-800 hover:bg-amber-100 transition cursor-pointer"
                             >
                               <span className="material-symbols-outlined text-[15px]">receipt_long</span>
-                              <span>Xử lý Ticket & Đề xuất phụ phí</span>
+                              <span>{L("Xử lý Ticket & Đề xuất phụ phí", "Handle ticket & propose fee")}</span>
                             </button>
                           </div>
                         ))}
@@ -1154,201 +1097,11 @@ export default function StaffDashboard({ initialTab = "checkin" }) {
 
                   </div>
 
-                )}
-
-              </div>
-
-            </div>
-
-
-
-            </div>
-
-          {/* Right Column: Smart Floorplan & Staff Duty Facility Presence */}
-
-          <div className="lg:col-span-6 space-y-5 lg:sticky lg:top-6 self-start" style={{ position: "sticky", top: "24px" }}>
-
-            {/* Smart Floorplan Card */}
-
-            <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-3">
-
-              <div className="flex items-center justify-between">
-
-                <h2 className="text-xs font-bold text-slate-900 uppercase tracking-wider">{t("manager.units", "Quản lý ô kho & Mặt bằng")}</h2>
-
-                <button
-
-                  type="button"
-
-                  onClick={() => setActiveTab("units")}
-
-                  className="text-xs font-semibold text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 px-2 py-0.5 rounded transition"
-
-                >
-
-                  {t("common.view", "Mở rộng")}
-
-                </button>
-
-              </div>
-
-
-
-              <div className="relative rounded-lg overflow-hidden border border-slate-100 bg-slate-900">
-
-                <img
-
-                  src="https://images.unsplash.com/photo-1590496793929-36417d3117de?auto=format&fit=crop&w=800&q=80"
-
-                  alt="Floorplan"
-
-                  className="w-full h-36 object-cover"
-
-                />
-
-                <div className="absolute top-2 left-2 bg-slate-900/80 backdrop-blur-xs text-white text-[10px] font-bold px-2 py-0.5 rounded">
-
-                  {staffFacility?.facilityCode || "HCM-TD"}
-
-                </div>
-
-              </div>
-
-
-
-              {/* Status Counters */}
-
-              <div className="grid grid-cols-5 gap-1.5 text-center">
-
-                <div className="bg-emerald-50 border border-emerald-100 py-1.5 rounded-lg">
-
-                  <span className="block text-xs font-bold text-slate-900">
-
-                    {loadingMetrics ? "..." : vacantUnits}
-
-                  </span>
-
-                  <span className="block text-[10px] text-emerald-700 font-medium">{t("status.available", "Trống")}</span>
-
-                </div>
-
-                <div className="bg-blue-50 border border-blue-100 py-1.5 rounded-lg">
-
-                  <span className="block text-xs font-bold text-slate-900">
-
-                    {loadingMetrics ? "..." : occupiedUnits}
-
-                  </span>
-
-                  <span className="block text-[10px] text-blue-700 font-medium">{t("status.occupied", "Đang thuê")}</span>
-
-                </div>
-
-                <div className="bg-amber-50 border border-amber-100 py-1.5 rounded-lg">
-
-                  <span className="block text-xs font-bold text-slate-900">
-
-                    {loadingMetrics ? "..." : pendingUnits}
-
-                  </span>
-
-                  <span className="block text-[10px] text-amber-700 font-medium">{t("status.reserved", "Giữ chỗ")}</span>
-
-                </div>
-
-                <div className="bg-purple-50 border border-purple-100 py-1.5 rounded-lg">
-
-                  <span className="block text-xs font-bold text-slate-900">
-
-                    {loadingMetrics ? "..." : cleaningUnits}
-
-                  </span>
-
-                  <span className="block text-[10px] text-purple-700 font-medium">{t("status.cleaning", "Vệ sinh")}</span>
-
-                </div>
-
-                <div className="bg-red-50 border border-red-100 py-1.5 rounded-lg">
-
-                  <span className="block text-xs font-bold text-slate-900">
-
-                    {loadingMetrics ? "..." : maintenanceUnits}
-
-                  </span>
-
-                  <span className="block text-[10px] text-red-700 font-medium">{t("status.maintenance", "Bảo trì")}</span>
-
-                </div>
-
-              </div>
-
-            </div>
-
-
-
-            {/* Staff Assigned Facility Presence Card */}
-
-            <div className="relative rounded-xl overflow-hidden border border-slate-200 shadow-xs h-32 bg-slate-900">
-
-              <img
-
-                src={
-
-                  staffFacility?.imageUrl ||
-
-                  staffFacility?.photoUrl ||
-
-                  "https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=1200&q=80"
-
-                }
-
-                alt={staffFacility?.facilityName || "Facility"}
-
-                className="w-full h-full object-cover opacity-75"
-
-              />
-
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/40 to-transparent flex items-end justify-between p-3.5">
-
-                <div>
-
-                  <p className="text-xs font-bold text-white">
-
-                    {staffFacility?.facilityName || "Facility Hub"}
-
-                  </p>
-
-                  <p className="text-[11px] text-slate-300">
-
-                    {staffFacility?.facilityCode || "HCM-TD"} • {totalUnits} units
-
-                  </p>
-
-                </div>
-
-                <span className="text-[10px] text-emerald-400 font-bold bg-slate-900/80 px-2 py-0.5 rounded border border-emerald-500/30">
-
-                  Online
-
-                </span>
-
-              </div>
-
-            </div>
-
-            <StaffShiftSchedule facilityId={selectedFacilityId} timetable />
-
-          </div>
-
-
-
-        </div>
-
-
-
-      </main>
-
-
+              )}
+            </section>
+          )}
+        </main>
+      </div>
 
       {/* Ticket Detail & Propose Charge Modal */}
       <StaffAssignedTicketModal
@@ -1361,12 +1114,6 @@ export default function StaffDashboard({ initialTab = "checkin" }) {
         }}
       />
 
-      {/* Shared Portal Footer */}
-
-      <Footer />
-
     </div>
-
   );
-
 }

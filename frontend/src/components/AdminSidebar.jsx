@@ -1,11 +1,17 @@
 import BrandLogo from "./BrandLogo";
 import { useLanguage } from "../context/LanguageContext";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 
 export default function AdminSidebar({
- navGroups = [], activeId, isOpen = false, onClose, isAdmin = false, homePath }) {
+ navGroups = [], activeId, isOpen = false, onClose, isAdmin = false, homePath,
+ // Tùy chọn (chỉ cổng nhân viên dùng): nút thu gọn cả menu và sổ ra / thu vào từng nhóm.
+ collapsible = false, collapsed = false, onToggleCollapse }) {
   const { t } = useLanguage();
+  const [closedGroups, setClosedGroups] = useState([]);
+  const toggleGroup = (id) =>
+    setClosedGroups((prev) => (prev.includes(id) ? prev.filter((g) => g !== id) : [...prev, id]));
+  const narrow = collapsible && collapsed && !isOpen;
   const drawerRef = useRef(null);
   useEffect(() => {
     if (!isOpen) return;
@@ -29,14 +35,28 @@ export default function AdminSidebar({
   const content = (
     <aside className="admin-task-sidebar flex h-screen w-full flex-col bg-zinc-950 text-slate-300">
       {/* Brand Header */}
-      <div className="shrink-0 px-4 py-4 border-b border-zinc-900">
-        <Link
-          to={homePath || (isAdmin ? "/admin/dashboard" : "/manager/dashboard")}
-          onClick={onClose}
-          className="block text-base font-bold text-white no-underline tracking-tight"
-        >
-          <BrandLogo inverted={!isAdmin} />
-        </Link>
+      <div className={`shrink-0 border-b border-zinc-900 ${narrow ? "flex justify-center px-2 py-4" : "flex items-center justify-between gap-2 px-4 py-4"}`}>
+        {!narrow && (
+          <Link
+            to={homePath || (isAdmin ? "/admin/dashboard" : "/manager/dashboard")}
+            onClick={onClose}
+            className="block text-base font-bold text-white no-underline tracking-tight"
+          >
+            <BrandLogo inverted={!isAdmin} />
+          </Link>
+        )}
+        {collapsible && !isOpen && (
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            aria-expanded={!collapsed}
+            aria-label={collapsed ? t("nav.expand_menu", "Mở rộng menu") : t("nav.collapse_menu", "Thu gọn menu")}
+            title={collapsed ? t("nav.expand_menu", "Mở rộng menu") : t("nav.collapse_menu", "Thu gọn menu")}
+            className="flex h-9 w-9 items-center justify-center rounded-md text-slate-300 hover:bg-zinc-900 hover:text-white"
+          >
+            <span className="material-symbols-outlined text-[22px]" aria-hidden="true">menu</span>
+          </button>
+        )}
       </div>
 
       {/* {t("admin.console", "Admin Console")} indicator - ONLY shown for system_administrator */}
@@ -48,11 +68,28 @@ export default function AdminSidebar({
 
       {/* Navigation list: flex-1 min-h-0 overflow-y-auto ensures it never overlaps footer */}
       <nav aria-label="Management Navigation" className="flex-1 min-h-0 overflow-y-auto px-3 py-3 space-y-4">
-        {navGroups.map((group) => (
+        {navGroups.map((group) => {
+          const groupOpen = !collapsible || narrow || !closedGroups.includes(group.id);
+          return (
           <div key={group.id} className="space-y-1">
-            <p className="px-2 text-[10px] font-bold uppercase tracking-wider text-zinc-500">
-              {group.label}
-            </p>
+            {narrow ? (
+              <hr className="mx-1 border-zinc-800" />
+            ) : collapsible ? (
+              <button
+                type="button"
+                onClick={() => toggleGroup(group.id)}
+                aria-expanded={groupOpen}
+                className="flex w-full items-center justify-between rounded px-2 text-[10px] font-bold uppercase tracking-wider text-zinc-500 hover:text-slate-300"
+              >
+                <span>{group.label}</span>
+                <span className={`material-symbols-outlined text-[16px] transition-transform ${groupOpen ? "" : "-rotate-90"}`} aria-hidden="true">expand_more</span>
+              </button>
+            ) : (
+              <p className="px-2 text-[10px] font-bold uppercase tracking-wider text-zinc-500">
+                {group.label}
+              </p>
+            )}
+            {groupOpen && (
             <div className="space-y-0.5">
               {group.items.map((item) => {
                 const isActive = activeId === item.id;
@@ -62,14 +99,19 @@ export default function AdminSidebar({
                     to={item.to || "#"}
                     onClick={onClose}
                     aria-current={isActive ? "page" : undefined}
-                    className={`flex items-center justify-between rounded-md px-3 py-2 text-sm transition-colors ${
+                    aria-label={narrow ? item.label : undefined}
+                    title={narrow ? item.label : undefined}
+                    className={`relative flex items-center rounded-md py-2 text-sm transition-colors ${narrow ? "justify-center px-2" : "justify-between px-3"} ${
                       isActive
                         ? "bg-zinc-800 ring-1 ring-zinc-700/60 text-white font-semibold"
                         : "text-slate-300 font-medium hover:bg-zinc-900 hover:text-white"
                     }`}
                   >
-                    <span className="admin-task-label">{item.icon && <span className="material-symbols-outlined" aria-hidden="true">{item.icon}</span>}<span>{item.label}</span></span>
-                    {item.badge != null && item.badge > 0 && (
+                    <span className="admin-task-label">{item.icon && <span className="material-symbols-outlined" aria-hidden="true">{item.icon}</span>}{!narrow && <span>{item.label}</span>}</span>
+                    {narrow && item.badge != null && item.badge > 0 && (
+                      <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-rose-500" aria-hidden="true" />
+                    )}
+                    {!narrow && item.badge != null && item.badge > 0 && (
                       <span className="ml-2 inline-flex items-center justify-center rounded-full bg-rose-500 px-2 py-0.5 text-[10px] font-extrabold text-white shadow-xs animate-pulse">
                         {item.badge}
                       </span>
@@ -78,18 +120,22 @@ export default function AdminSidebar({
                 );
               })}
             </div>
+            )}
           </div>
-        ))}
+          );
+        })}
       </nav>
       {/* User Profile link in sidebar footer */}
       <div className="shrink-0 p-3 border-t border-zinc-900">
         <Link
           to="/account/profile"
           onClick={onClose}
-          className="flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-300 hover:bg-zinc-900 hover:text-white transition"
+          aria-label={narrow ? t("nav.profile", "Hồ sơ cá nhân") : undefined}
+          title={narrow ? t("nav.profile", "Hồ sơ cá nhân") : undefined}
+          className={`flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-300 hover:bg-zinc-900 hover:text-white transition ${narrow ? "justify-center" : ""}`}
         >
           <span className="material-symbols-outlined text-[18px] text-zinc-400">manage_accounts</span>
-          <span>{t("nav.profile", "Hồ sơ cá nhân")}</span>
+          {!narrow && <span>{t("nav.profile", "Hồ sơ cá nhân")}</span>}
         </Link>
       </div>
     </aside>
@@ -98,7 +144,7 @@ export default function AdminSidebar({
   return (
     <>
       <a className="admin-skip-link" href="#admin-content">Skip to main content</a>
-      <div className="admin-desktop-sidebar hidden lg:block">{content}</div>
+      <div className="admin-desktop-sidebar hidden lg:block" style={narrow ? { width: 72 } : undefined}>{content}</div>
       {isOpen && (
         <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Navigation Menu" ref={drawerRef}>
           <div className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm" onClick={onClose} aria-hidden="true" />
