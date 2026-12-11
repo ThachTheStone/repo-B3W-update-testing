@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
@@ -666,23 +667,16 @@ public class CustomerPaymentService : ICustomerPaymentService
         var invMatch = Regex.Match(contentText, @"INV[\s\-_]*([0-9A-Za-z\-_]+)", RegexOptions.IgnoreCase);
         if (invMatch.Success)
         {
-            var matchedCode = invMatch.Groups[0].Value.Replace(" ", "");
-            var exact = await LoadInvoiceGraphAsync(i => i.InvoiceNo == matchedCode, ct);
+            var matchedCode = invMatch.Groups[0].Value.Replace(" ", "").ToUpperInvariant();
+            var exact = await LoadInvoiceGraphAsync(i => i.InvoiceNo.ToUpper() == matchedCode, ct);
             if (exact != null) return exact;
-
-            var matched = await LoadInvoiceGraphAsync(i => i.InvoiceNo.Contains(matchedCode) || matchedCode.Contains(i.InvoiceNo), ct);
-            if (matched != null) return matched;
         }
 
         var rsvMatch = Regex.Match(contentText, @"RSV[\s\-_]*([0-9A-Za-z\-_]+)", RegexOptions.IgnoreCase);
         if (rsvMatch.Success)
         {
-            var matchedRsv = rsvMatch.Groups[0].Value.Replace(" ", "");
-            var exact = await LoadInvoiceGraphAsync(i => i.Reservation != null && i.Reservation.ReservationCode == matchedRsv, ct);
-            if (exact != null) return exact;
-
-            return await LoadInvoiceGraphAsync(i => i.Reservation != null &&
-                (i.Reservation.ReservationCode.Contains(matchedRsv) || matchedRsv.Contains(i.Reservation.ReservationCode)), ct);
+            var matchedRsv = rsvMatch.Groups[0].Value.Replace(" ", "").ToUpperInvariant();
+            return await LoadInvoiceGraphAsync(i => i.Reservation != null && i.Reservation.ReservationCode.ToUpper() == matchedRsv, ct);
         }
 
         return null;
@@ -1730,12 +1724,26 @@ public class CustomerPaymentService : ICustomerPaymentService
         }
     }
 
-    private static string ResolveExternalEventId(SePayWebhookPayload payload) =>
-        payload.Id > 0
-            ? payload.Id.ToString(CultureInfo.InvariantCulture)
-            : (!string.IsNullOrWhiteSpace(payload.ReferenceCode)
-                ? payload.ReferenceCode.Trim()
-                : $"{payload.TransactionDate}:{payload.TransferAmount}:{payload.Content.GetHashCode()}");
+    private static string ResolveExternalEventId(SePayWebhookPayload payload)
+    {
+        if (payload.Id > 0)
+            return payload.Id.ToString(CultureInfo.InvariantCulture);
+
+        if (!string.IsNullOrWhiteSpace(payload.ReferenceCode))
+            return payload.ReferenceCode.Trim();
+
+        var canonical = string.Join("|",
+            payload.Gateway?.Trim() ?? string.Empty,
+            payload.AccountNumber?.Trim() ?? string.Empty,
+            payload.TransactionDate?.Trim() ?? string.Empty,
+            payload.TransferAmount.ToString(CultureInfo.InvariantCulture),
+            payload.Code?.Trim() ?? string.Empty,
+            payload.Content?.Trim() ?? string.Empty,
+            payload.Description?.Trim() ?? string.Empty);
+
+        var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(canonical)));
+        return $"SHA256:{hash}";
+    }
 
     private static SePayWebhookResultDto Unmatched() => new() { Processed = false, Action = "unmatched_ignored" };
 
