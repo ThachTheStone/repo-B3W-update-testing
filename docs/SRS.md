@@ -134,7 +134,7 @@ flowchart LR
 
 ### 2.5 Assumptions and dependencies
 - Each facility has staff on duty during opening hours (default 07:00–21:00).
-- The bank/SePay webhook is reachable from the internet in production. In local testing, payment confirmation is simulated.
+- The bank/SePay webhook is reachable from the internet in production. In local testing, payment confirmation is simulated. The lecturer demo uses a real bank transfer of 5,000–10,000 VND, confirmed by the SePay webhook (see `docs/qa/real-payment-demo.md`).
 - A customer has a valid email and a Vietnamese identity document (CCCD) to verify at check-in.
 
 ---
