@@ -795,9 +795,20 @@ public class Phase3Group1SqlServerEndToEndTests : IClassFixture<SqlServerCleanIn
             new ManagerEmergencyCancelRefundRequest { Reason = "Duplicate cancel call" });
         Assert.Equal(HttpStatusCode.Conflict, secondMgrCancel.StatusCode);
     }
+}
+
+// LiveSql: E-68 regression in its own class so IClassFixture gives it a separate temporary database.
+// Sharing the Flow 1-2 database let this test's auto-selected unit overlap the dates that test reserves (#40).
+[Trait("Category", "LiveSql")]
+public class Phase3Group1E68AutoSelectLiveSqlTests : IClassFixture<SqlServerCleanInstallFixture>
+{
+    private readonly SqlServerCleanInstallFixture _fixture;
+    private static readonly JsonSerializerOptions JsonOpts = new() { PropertyNameCaseInsensitive = true };
+
+    public Phase3Group1E68AutoSelectLiveSqlTests(SqlServerCleanInstallFixture fixture) => _fixture = fixture;
 
     [Fact]
-    public async Task LiveSqlServer_CreateReservationWithoutStorageUnitId_AutoSelectsUnitAndHandlesConcurrency()
+    public async Task LiveSqlServer_CreateReservationWithoutStorageUnitId_AutoSelectsUnit_SecondRequestNeverReturns500()
     {
         await using var factory = new SqlServerWebFactory(_fixture.ConnectionString);
         using (var seedScope = factory.Services.CreateScope())
@@ -834,7 +845,7 @@ public class Phase3Group1SqlServerEndToEndTests : IClassFixture<SqlServerCleanIn
         var autoRsv = (await autoResp.Content.ReadFromJsonAsync<ApiResponse<CreateReservationResponse>>(JsonOpts))!.Data!;
         Assert.NotNull(autoRsv.UnitId);
 
-        // Concurrent request on the same unit type: either allocates a remaining unit (201) or returns 409, never 500.
+        // Second (sequential, not concurrent) request on the same unit type and dates: either allocates a remaining unit (201) or returns 409, never 500.
         var secondResp = await c2.PostAsJsonAsync("/api/v1/reservations", new CreateReservationRequest
         {
             GoodsCategories = new() { "household" },
