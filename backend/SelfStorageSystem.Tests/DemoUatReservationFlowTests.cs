@@ -22,6 +22,91 @@ namespace SelfStorageSystem.Tests;
 /// </summary>
 public class DemoUatReservationFlowTests
 {
+
+    [Fact]
+    public async Task NewStorageModel_AutoAllocatesOnlyMatchingType_AndIgnoresClientUnit()
+    {
+        await using var db = CreateDb();
+        await SeedBookableScopeAsync(db, StorageUnitStatusConstants.Available);
+        var type = await db.UnitTypes.SingleAsync();
+        type.StorageMode = "frozen"; type.SizeCode = "small"; type.Code = "FRZ-S";
+        db.UnitTypes.Add(new UnitType { Id=2, Code="STD-S", Name="Standard", WidthM=2, LengthM=2, HeightM=2.5m, IsActive=true, StorageMode="standard", SizeCode="small" });
+        db.StorageUnits.Add(new StorageUnit { Id=102, FacilityId=1, UnitTypeId=2, UnitCode="STD-102", PhysicalStatus="available", IsListed=true });
+        await db.SaveChangesAsync();
+        var result = await CreateService(db).CreateReservationAsync(7, Request(102));
+        var allocation = await db.UnitAllocations.SingleAsync();
+        Assert.Equal(101, allocation.StorageUnitId);
+        Assert.Equal(1, (await db.Reservations.SingleAsync()).UnitTypeId);
+        Assert.NotNull(result);
+    }
+
+    [Fact]
+    public async Task RetiredType_CannotCreateNewReservation_ButOldRecordsRemainReadable()
+    {
+        await using var db = CreateDb();
+        await SeedBookableScopeAsync(db, StorageUnitStatusConstants.Available);
+        var service = CreateService(db);
+        var created = await service.CreateReservationAsync(7, Request(101));
+        var type = await db.UnitTypes.SingleAsync();
+        type.IsBookable = false;
+        await db.SaveChangesAsync();
+        Assert.NotNull(await service.GetReservationDetailAsync(7, created.ReservationId));
+        Assert.Empty(await new CustomerCatalogService(db).GetUnitTypesAsync());
+        await Assert.ThrowsAnyAsync<AppNotFoundException>(() => service.CreateReservationAsync(7, Request(101)));
+        Assert.Single(await db.Reservations.ToListAsync());
+    }
+
+    [Fact]
+    public async Task ChangedQuote_DoesNotAllocateOrCreateInvoice()
+    {
+        await using var db = CreateDb();
+        await SeedBookableScopeAsync(db, StorageUnitStatusConstants.Available);
+        var request = Request(101); request.ExpectedFirstPaymentAmount = 1;
+        await Assert.ThrowsAsync<AppConflictException>(() => CreateService(db).CreateReservationAsync(7, request));
+        Assert.Empty(await db.Reservations.ToListAsync());
+        Assert.Empty(await db.UnitAllocations.ToListAsync());
+        Assert.Empty(await db.Invoices.ToListAsync());
+    }
+
+    [Fact]
+    public async Task BookingGoods_RoundTripsToCustomerDetail_AndIdempotentRetry()
+    {
+        await using var db = CreateDb();
+        await SeedBookableScopeAsync(db, StorageUnitStatusConstants.Available);
+        var request = Request(101);
+        request.GoodsCategories = new() { "furniture", "other" };
+        request.GoodsDescription = "  Burgundy sofa and Drugstore display shelf  ";
+        request.IdempotencyKey = "goods-roundtrip";
+        var service = CreateService(db);
+        var created = await service.CreateReservationAsync(7, request);
+        db.ChangeTracker.Clear();
+        var detail = await service.GetReservationDetailAsync(7, created.ReservationId);
+        Assert.Equal(new[] { "furniture", "other" }, detail.GoodsCategories);
+        Assert.Equal("Burgundy sofa and Drugstore display shelf", detail.GoodsDescription);
+        var retry = await service.CreateReservationAsync(7, request);
+        Assert.Equal(created.ReservationId, retry.ReservationId);
+        Assert.Single(await db.Reservations.ToListAsync());
+    }
+
+    [Theory]
+    [InlineData(null, null, "Required")]
+    [InlineData("invalid", null, "InvalidCategory")]
+    [InlineData("other", "   ", "DescriptionRequired")]
+    [InlineData("other", "Ma tuý", "ProhibitedContent")]
+    [InlineData("household", "ma tuy", "ProhibitedContent")]
+    public async Task BookingGoods_Invalid_RejectsBeforeCreatingHoldOrInvoice(string? category, string? description, string code)
+    {
+        await using var db = CreateDb();
+        var request = Request(101);
+        request.GoodsCategories = category == null ? new() : new() { category };
+        request.GoodsDescription = description;
+        var error = await Assert.ThrowsAsync<AppValidationException>(() => CreateService(db).CreateReservationAsync(7, request));
+        Assert.Equal("BookingGoods." + code, error.Error.Code);
+        Assert.Empty(await db.Reservations.ToListAsync());
+        Assert.Empty(await db.Invoices.ToListAsync());
+        Assert.Empty(await db.UnitAllocations.ToListAsync());
+    }
+
     [Fact]
     public async Task CreateReservation_AvailableUnit_CreatesPendingInvoiceAndHoldsTheUnit()
     {
@@ -221,6 +306,7 @@ public class DemoUatReservationFlowTests
 
     private static CreateReservationRequest Request(long unitId) => new()
     {
+        GoodsCategories = new() { "household" },
         FacilityId = 1,
         UnitTypeId = 1,
         StorageUnitId = unitId,

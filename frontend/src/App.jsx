@@ -1,4 +1,5 @@
 import { BrowserRouter } from "react-router-dom";
+import PortalBoundary from "./components/PortalBoundary";
 import AppRoutes from "./routes/AppRoutes";
 import { AuthProvider } from "./context/AuthContext";
 import { SignalRProvider } from "./context/SignalRContext";
@@ -9,6 +10,7 @@ import GlobalShaderBackground from "./components/GlobalShaderBackground";
 function App() {
   return (
     <BrowserRouter>
+      <PortalBoundary>
       <AuthProvider>
         <SignalRProvider>
           <LanguageProvider>
@@ -19,6 +21,7 @@ function App() {
           </LanguageProvider>
         </SignalRProvider>
       </AuthProvider>
+      </PortalBoundary>
     </BrowserRouter>
   );
 }

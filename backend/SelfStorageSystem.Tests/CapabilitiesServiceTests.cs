@@ -19,7 +19,7 @@ public class CapabilitiesServiceTests
     }
 
     [Fact]
-    public async Task GetUserCapabilities_FacilityManager_ReturnsMergedCapabilities()
+    public async Task GetUserCapabilities_FacilityManager_ReturnsFacilityCapabilities()
     {
         // Arrange
         await using var db = CreateInMemoryDbContext();
@@ -52,13 +52,43 @@ public class CapabilitiesServiceTests
         Assert.NotNull(result);
         Assert.Equal(10, result.UserId);
         Assert.Contains(RoleConstants.FacilityManager, result.Roles);
-        Assert.Contains("pricing:rates_manage", result.Permissions);
-        Assert.Contains("promotions:manage", result.Permissions);
         Assert.Contains("pricing:fees_view", result.Permissions);
         Assert.Contains("facility:dashboard", result.Permissions);
         Assert.Contains("shift:view", result.Permissions);
+        Assert.DoesNotContain("pricing:rates_manage", result.Permissions);
         Assert.NotNull(result.AssignedFacilityIds);
         Assert.Contains(1L, result.AssignedFacilityIds);
+    }
+
+    [Fact]
+    public async Task GetUserCapabilities_BusinessOperationsManager_ReturnsOperationsCapabilities()
+    {
+        await using var db = CreateInMemoryDbContext();
+        var opsRole = new Role { Id = 5, Code = RoleConstants.BusinessOperationsManager, DisplayName = "Business Operations Manager" };
+        var user = new User
+        {
+            Id = 11,
+            Email = "operations@storage.local",
+            PasswordHash = "hash",
+            Status = UserStatusConstants.Active
+        };
+        db.Roles.Add(opsRole);
+        db.Users.Add(user);
+        db.UserRoles.Add(new UserRole { UserId = 11, RoleId = 5, Role = opsRole, User = user });
+        await db.SaveChangesAsync();
+
+        var service = new CapabilitiesService(db);
+
+        var result = await service.GetUserCapabilitiesAsync(11);
+
+        Assert.NotNull(result);
+        Assert.Equal(11, result.UserId);
+        Assert.Contains(RoleConstants.BusinessOperationsManager, result.Roles);
+        Assert.Contains("operations:facilities", result.Permissions);
+        Assert.Contains("operations:reports", result.Permissions);
+        Assert.Contains("pricing:rates_manage", result.Permissions);
+        Assert.Contains("promotions:manage", result.Permissions);
+        Assert.Contains("pricing:fees_manage", result.Permissions);
     }
 
     [Fact]

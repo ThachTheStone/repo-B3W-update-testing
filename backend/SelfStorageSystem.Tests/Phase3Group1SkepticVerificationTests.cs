@@ -86,7 +86,15 @@ public class Phase3Group1SkepticVerificationTests
                 opts.AccessTokenProvider = () => Task.FromResult<string?>(staffToken);
             })
             .Build();
-        staffConn.On<JsonElement>("UnitStatusChanged", payload => staffUnitChangeTcs.TrySetResult(payload));
+        // #70: a confirmed reservation also sends a refresh-only UnitStatusChanged (no physicalStatus);
+        // wait for the check-in one that carries the unit status.
+        staffConn.On<JsonElement>("UnitStatusChanged", payload =>
+        {
+            if (payload.TryGetProperty("physicalStatus", out _)) staffUnitChangeTcs.TrySetResult(payload);
+        });
+        // #70: Staff must not get the "reservation confirmed" alert; only the FM is notified.
+        var staffGotReservationConfirmed = false;
+        staffConn.On<JsonElement>("ReservationConfirmed", _ => staffGotReservationConfirmed = true);
         await staffConn.StartAsync();
 
         await staffConn.InvokeAsync("JoinFacility", 1L);
@@ -113,6 +121,7 @@ public class Phase3Group1SkepticVerificationTests
 
         var rsvResp = await client.PostAsJsonAsync("/api/v1/reservations", new CreateReservationRequest
         {
+            GoodsCategories = new() { "household" },
             FacilityId = 1,
             UnitTypeId = 1,
             StorageUnitId = 101,
@@ -143,20 +152,14 @@ public class Phase3Group1SkepticVerificationTests
         Assert.Equal(rsv.InvoiceId, completedPayment.GetProperty("invoiceId").GetInt64());
         Assert.Contains(rsv.ReservationCode, notifPayload.GetProperty("message").GetString()!);
 
-        // Check wrong-customer QR rejected + staff unit status broadcast on confirm check-in
-        using (var scope = factory.Services.CreateScope())
+        // D13/D16 (#52): the check-in QR endpoint is gone; staff unit status broadcast on confirm check-in
         {
-            var qrSvc = scope.ServiceProvider.GetRequiredService<IQrTokenService>();
-            var wrongCustQr = qrSvc.IssueToken("checkin", rsv.ReservationId, null, 999, 1);
-            var qrToken = qrSvc.IssueToken("checkin", rsv.ReservationId, null, 10, 1);
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", staffToken);
 
-            var wrongCustResp = await client.PostAsJsonAsync("/api/v1/staff/check-ins/verify-qr", new VerifyCheckInQrRequest(wrongCustQr, 1));
-            Assert.Equal(HttpStatusCode.UnprocessableEntity, wrongCustResp.StatusCode);
+            var verifyResp = await client.PostAsJsonAsync("/api/v1/staff/check-ins/verify-qr", new { qrToken = "v1.any", facilityId = 1 });
+            Assert.Equal(HttpStatusCode.NotFound, verifyResp.StatusCode);
 
-            var verifyResp = await client.PostAsJsonAsync("/api/v1/staff/check-ins/verify-qr", new VerifyCheckInQrRequest(qrToken, 1));
-            verifyResp.EnsureSuccessStatusCode();
-
+            await CheckInAssignmentTestHelper.AssignStaffAsync(factory.Services, rsv.ReservationId, "staff1@test.local");
             var confirmResp = await client.PostAsJsonAsync("/api/v1/staff/check-ins/confirm", new ConfirmCheckInRequest
             {
                 ReservationId = rsv.ReservationId,
@@ -168,6 +171,7 @@ public class Phase3Group1SkepticVerificationTests
 
         var unitChanged = await staffUnitChangeTcs.Task.WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal("occupied", unitChanged.GetProperty("physicalStatus").GetString());
+        Assert.False(staffGotReservationConfirmed);
     }
 
     // =========================================================================
@@ -317,6 +321,7 @@ public class Phase3Group1SkepticVerificationTests
         var rsvSvc = new CustomerReservationService(db, Options.Create(new ReservationSettings()), NullLogger<CustomerReservationService>.Instance);
         var created = await rsvSvc.CreateReservationAsync(1, new CreateReservationRequest
         {
+            GoodsCategories = new() { "household" },
             FacilityId = 1,
             UnitTypeId = 1,
             StorageUnitId = 10,
@@ -328,6 +333,7 @@ public class Phase3Group1SkepticVerificationTests
         // Orphan unit 11 still rejected
         await Assert.ThrowsAsync<AppConflictException>(() => rsvSvc.CreateReservationAsync(1, new CreateReservationRequest
         {
+            GoodsCategories = new() { "household" },
             FacilityId = 1,
             UnitTypeId = 1,
             StorageUnitId = 11,
@@ -405,6 +411,7 @@ public class Phase3Group1SkepticVerificationTests
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", custToken);
         var rsvResp = await client.PostAsJsonAsync("/api/v1/reservations", new CreateReservationRequest
         {
+            GoodsCategories = new() { "household" },
             FacilityId = 1,
             UnitTypeId = 1,
             StorageUnitId = 101,
@@ -638,6 +645,7 @@ public class Phase3Group1SqlServerEndToEndTests : IClassFixture<SqlServerCleanIn
 
         var raceReq = new CreateReservationRequest
         {
+            GoodsCategories = new() { "household" },
             FacilityId = 1,
             UnitTypeId = 1,
             StorageUnitId = 1,
@@ -659,6 +667,7 @@ public class Phase3Group1SqlServerEndToEndTests : IClassFixture<SqlServerCleanIn
         var idemKey = $"sql-idem-{Guid.NewGuid():N}";
         var idemReq = new CreateReservationRequest
         {
+            GoodsCategories = new() { "household" },
             FacilityId = 1,
             UnitTypeId = 1,
             StorageUnitId = 2,
@@ -723,19 +732,18 @@ public class Phase3Group1SqlServerEndToEndTests : IClassFixture<SqlServerCleanIn
         var statusResp = await c1.GetAsync($"/api/v1/payments/{fullRes.PaymentId}/status");
         statusResp.EnsureSuccessStatusCode();
         var payStatus = (await statusResp.Content.ReadFromJsonAsync<ApiResponse<PaymentStatusDto>>(JsonOpts))!.Data!;
-        Assert.False(string.IsNullOrWhiteSpace(payStatus.CheckInQrToken));
+        Assert.Null(payStatus.CheckInQrToken); // D13/D16 (#52): no check-in QR
 
         var staffClient = factory.CreateClient();
         staffClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", staffToken);
 
-        var verifyQr = await staffClient.PostAsJsonAsync("/api/v1/staff/check-ins/verify-qr",
-            new VerifyCheckInQrRequest(payStatus.CheckInQrToken!, 1));
-        verifyQr.EnsureSuccessStatusCode();
-
-        // Swap to unitId=1 (now available after cancel) -> confirm check-in
-        var assignResp = await staffClient.PostAsJsonAsync($"/api/v1/staff/reservations/{idemRsv1.ReservationId}/assign-unit",
-            new AssignReservationUnitRequest(1, "Swap back to A-101"));
+        // Issue #56 (D7/D13): FM swaps to unitId=1 (now available after cancel) and assigns the handover to Staff -> confirm check-in
+        var fmSwapClient = factory.CreateClient();
+        fmSwapClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", mgrToken);
+        var assignResp = await fmSwapClient.PostAsJsonAsync($"/api/v1/manager/reservations/{idemRsv1.ReservationId}/assign-unit",
+            new ManagerAssignReservationUnitRequest(1, "Swap back to A-101"));
         assignResp.EnsureSuccessStatusCode();
+        await CheckInAssignmentTestHelper.AssignStaffAsync(factory.Services, idemRsv1.ReservationId, "staff.hcm@example.test");
 
         var confirmResp = await staffClient.PostAsJsonAsync("/api/v1/staff/check-ins/confirm", new ConfirmCheckInRequest
         {
@@ -786,5 +794,58 @@ public class Phase3Group1SqlServerEndToEndTests : IClassFixture<SqlServerCleanIn
         var secondMgrCancel = await mgrClient.PostAsJsonAsync($"/api/v1/manager/agreements/{confirmed.AgreementId}/emergency-cancel-refund",
             new ManagerEmergencyCancelRefundRequest { Reason = "Duplicate cancel call" });
         Assert.Equal(HttpStatusCode.Conflict, secondMgrCancel.StatusCode);
+    }
+
+    [Fact]
+    public async Task LiveSqlServer_CreateReservationWithoutStorageUnitId_AutoSelectsUnitAndHandlesConcurrency()
+    {
+        await using var factory = new SqlServerWebFactory(_fixture.ConnectionString);
+        using (var seedScope = factory.Services.CreateScope())
+        {
+            var db = seedScope.ServiceProvider.GetRequiredService<SelfStorageDbContext>();
+            await DbSeeder.SeedAsync(db);
+        }
+
+        async Task<HttpClient> CreateAuthedClientAsync(string email)
+        {
+            var c = factory.CreateClient();
+            var resp = await c.PostAsJsonAsync("/api/v1/auth/login", new LoginRequest { Email = email, Password = "Pass@123" });
+            resp.EnsureSuccessStatusCode();
+            var token = (await resp.Content.ReadFromJsonAsync<ApiResponse<AuthResponse>>(JsonOpts))!.Data!.AccessToken;
+            c.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            return c;
+        }
+
+        var c1 = await CreateAuthedClientAsync("customer.one@example.test");
+        var c2 = await CreateAuthedClientAsync("customer.two@example.test");
+        var startDate = DateOnly.FromDateTime(DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(7)).DateTime).AddDays(20);
+
+        // E-68 regression: omitting StorageUnitId triggers WITH (UPDLOCK, ROWLOCK, READPAST) on SQL Server; must return 201 instead of 500.
+        var autoResp = await c1.PostAsJsonAsync("/api/v1/reservations", new CreateReservationRequest
+        {
+            GoodsCategories = new() { "household" },
+            FacilityId = 1,
+            UnitTypeId = 1,
+            StartDate = startDate,
+            DurationMonths = 1,
+            IdempotencyKey = "live-e68-auto-1"
+        });
+        Assert.Equal(HttpStatusCode.Created, autoResp.StatusCode);
+        var autoRsv = (await autoResp.Content.ReadFromJsonAsync<ApiResponse<CreateReservationResponse>>(JsonOpts))!.Data!;
+        Assert.NotNull(autoRsv.UnitId);
+
+        // Concurrent request on the same unit type: either allocates a remaining unit (201) or returns 409, never 500.
+        var secondResp = await c2.PostAsJsonAsync("/api/v1/reservations", new CreateReservationRequest
+        {
+            GoodsCategories = new() { "household" },
+            FacilityId = 1,
+            UnitTypeId = 1,
+            StartDate = startDate,
+            DurationMonths = 1,
+            IdempotencyKey = "live-e68-auto-2"
+        });
+        Assert.True(
+            secondResp.StatusCode is HttpStatusCode.Created or HttpStatusCode.Conflict,
+            $"Expected 201 or 409 but got {secondResp.StatusCode}");
     }
 }

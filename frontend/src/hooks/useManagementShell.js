@@ -1,7 +1,7 @@
 import { useAuth } from "../context/AuthContext";
 import { useManagerFacility } from "../context/ManagerFacilityContext";
 import { useLanguage } from "../context/LanguageContext";
-import { ADMIN_ROLES, MANAGER_ROLES, hasAnyRole } from "../constants/roles";
+import { ADMIN_ROLES, BUSINESS_OPERATIONS_ROLES, MANAGER_ROLES, hasAnyRole } from "../constants/roles";
 
 /**
  * Hook thống nhất shell dữ liệu cho giao diện Quản trị (Admin & Manager).
@@ -12,14 +12,18 @@ import { ADMIN_ROLES, MANAGER_ROLES, hasAnyRole } from "../constants/roles";
 export function useManagementShell() {
   const { user, logout } = useAuth();
   const { activeFacility, loading: facilityLoading, pendingTransferCount, pendingTransfers } = useManagerFacility();
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const label = (vi, en) => lang === "vi" ? vi : en;
 
   const userRoles = (user?.roles || []).map((r) => r.toLowerCase());
   const isAdmin = hasAnyRole(userRoles, ADMIN_ROLES);
+  const isOperations = hasAnyRole(userRoles, BUSINESS_OPERATIONS_ROLES);
   const isManager = hasAnyRole(userRoles, MANAGER_ROLES);
 
   const roleLabel = isAdmin
-    ? t("nav.system_admin_group", "System Administrator (Admin)")
+    ? t("nav.system_admin_group", "System Administrator")
+    : isOperations
+    ? t("nav.business_ops_group", "Business Operations Manager")
     : isManager
     ? t("nav.manager_ops", "Facility Manager")
     : "System Operations";
@@ -31,33 +35,55 @@ export function useManagementShell() {
     role: roleLabel,
     roles: user?.roles || [],
     isAdmin,
+    isOperations,
     isManager,
   };
 
   const activeHub = facilityLoading
     ? t("common.loading", "Loading facility...")
-    : isAdmin
+    : isAdmin || isOperations
     ? "Central System"
     : activeFacility
     ? `${activeFacility.code} — ${activeFacility.name}`
     : "All Facilities";
 
   const statusBanner = {
-    label: isAdmin ? "System Active" : "Manager Console",
+    label: isAdmin ? "Admin Governance" : isOperations ? "Business Operations" : "Manager Console",
     detail: "TLS 1.3 • Online",
   };
 
-  // Admin System Governance Group
+  // Admin System Governance Group (Role 5)
   const adminGroupOperations = {
     id: "admin-operations",
-    label: t("nav.system_admin_group", "System Administration (Admin)"),
-    badge: "SYS-ROOT",
+    label: t("nav.system_admin_group", "System Administration"),
+    badge: "SYS-ADMIN",
     items: [
-      { id: "admin-overview", label: t("nav.admin_dashboard", "Admin Dashboard"), icon: "dashboard", to: "/admin-overview" },
-      { id: "admin-facilities", label: t("nav.facilities", "Facilities Management"), icon: "warehouse", to: "/admin-facilities" },
-      { id: "admin-users", label: t("nav.users_permissions", "Users & Permissions"), icon: "manage_accounts", to: "/admin-users" },
-      { id: "admin-audit-log", label: t("nav.audit_logs", "Audit & Logs"), icon: "history", to: "/admin-audit-log" },
-      { id: "admin-pricing", label: t("nav.pricing", "Pricing Table"), icon: "payments", to: "/admin-pricing" },
+      { id: "admin-facilities", label: t("nav.facilities", "Facilities Management"), icon: "warehouse", to: "/admin/facilities" },
+      { id: "admin-pricing", label: t("nav.pricing", "Pricing Table"), icon: "payments", to: "/admin/pricing" },
+      { id: "admin-users", label: t("nav.users_permissions", "Users & Permissions"), icon: "manage_accounts", to: "/admin/users" },
+      { id: "admin-audit-log", label: t("nav.audit_logs", "Audit & Login Logs"), icon: "history", to: "/admin/audit-log" },
+    ],
+  };
+
+  // Business Operations Manager Groups (Role 4)
+  const opsGroupReports = {
+    id: "ops-reports",
+    label: label("Báo cáo & Hiệu suất", "Reports & Monitoring"),
+    items: [
+      { id: "ops-overview", label: label("Tổng quan", "Overview"), icon: "dashboard", to: "/ops/dashboard" },
+      { id: "ops-revenue", label: label("Doanh thu", "Revenue"), icon: "monitoring", to: "/ops/revenue" },
+      { id: "ops-capacity", label: label("Công suất kho", "Storage capacity"), icon: "donut_large", to: "/ops/capacity" },
+      { id: "ops-facility-report", label: label("Báo cáo cơ sở", "Facility report"), icon: "table_chart", to: "/ops/facility-report" },
+    ],
+  };
+
+  const opsGroupOperations = {
+    id: "ops-operations",
+    label: label("Cơ sở & Chính sách giá", "Facilities & Policies"),
+    badge: "BIZ-OPS",
+    items: [
+      { id: "ops-facilities", label: t("nav.facilities", "Facilities Management"), icon: "warehouse", to: "/ops/facilities" },
+      { id: "ops-pricing", label: t("nav.pricing", "Pricing & Fee Rules"), icon: "payments", to: "/ops/pricing" },
     ],
   };
 
@@ -67,18 +93,18 @@ export function useManagementShell() {
     label: t("nav.operations_group", "OPERATIONS"),
     badge: "FACILITY",
     items: [
-      { id: "manager-dashboard", label: t("nav.dashboard", "Dashboard"), to: "/manager-dashboard" },
-      { id: "manager-units", label: t("nav.units_layout", "Units & Layout"), to: "/manager-units" },
+      { id: "manager-dashboard", label: t("nav.dashboard", "Dashboard"), to: "/manager/dashboard" },
+      { id: "manager-units", label: t("nav.units_layout", "Units & Layout"), to: "/manager/units" },
       {
         id: "manager-transfer-requests",
         label: t("nav.transfers", "Transfers"),
-        to: "/manager-transfer-requests",
+        to: "/manager/transfer-requests",
         badge: pendingTransferCount > 0 ? pendingTransferCount : undefined,
       },
-      { id: "manager-shifts", label: t("nav.shifts", "Shifts"), to: "/manager-shifts" },
-      { id: "manager-tickets", label: t("nav.tickets", "Tickets"), to: "/manager-tickets" },
-      { id: "manager-expiring-contracts", label: t("nav.expiring_moveout", "Expiring & Move-out"), to: "/manager-expiring-contracts" },
-      { id: "manager-users", label: t("nav.staff_customers", "Staff & Customers"), to: "/manager-users" },
+      { id: "manager-shifts", label: t("nav.shifts", "Shifts"), to: "/manager/shifts" },
+      { id: "manager-tickets", label: t("nav.tickets", "Tickets"), to: "/manager/tickets" },
+      { id: "manager-expiring-contracts", label: t("nav.expiring_moveout", "Expiring & Move-out"), to: "/manager/expiring-contracts" },
+      { id: "manager-users", label: t("nav.staff_customers", "Staff & Customers"), to: "/manager/users" },
     ],
   };
 
@@ -88,23 +114,27 @@ export function useManagementShell() {
     label: t("nav.finance_group", "FINANCE"),
     badge: "OPERATIONS",
     items: [
-      { id: "manager-charge-proposals", label: t("nav.fee_approvals", "Fee Approvals"), to: "/manager-charge-proposals" },
-      { id: "manager-refund-approvals", label: t("nav.refund_approvals", "Refund Approvals"), to: "/manager-refund-approvals" },
-      { id: "manager-agreements", label: t("nav.agreements", "Agreements"), to: "/manager-agreements" },
-      { id: "manager-delinquent-cases", label: t("nav.overdue", "Overdue"), to: "/manager-delinquent-cases" },
+      { id: "manager-charge-proposals", label: t("nav.fee_approvals", "Fee Approvals"), to: "/manager/charge-proposals" },
+      { id: "manager-refund-approvals", label: t("nav.refund_approvals", "Refund Approvals"), to: "/manager/refund-approvals" },
+      { id: "manager-agreements", label: t("nav.agreements", "Agreements"), to: "/manager/agreements" },
+      { id: "manager-delinquent-cases", label: t("nav.overdue", "Overdue"), to: "/manager/delinquent-cases" },
     ],
   };
 
   let sidebarNav = [];
   if (isAdmin) {
     sidebarNav = [adminGroupOperations];
+  } else if (isOperations) {
+    sidebarNav = [opsGroupReports, opsGroupOperations];
   } else {
     sidebarNav = [managerGroupOperations, managerGroupFinance];
   }
 
   const sidebarFooter = { version: "v2.0-UNIFIED" };
   const sidebarSectionBadge = isAdmin
-    ? { label: "Admin Console", tag: "SYS-ROOT" }
+    ? { label: "Admin Console", tag: "SYS-ADMIN" }
+    : isOperations
+    ? { label: "Business Ops", tag: "BIZ-OPS" }
     : { label: "Manager Console", tag: "FACILITY" };
   const sidebarNetworkStatus = { label: "System Security", detail: "TLS 1.3 • AES-256" };
 
@@ -112,6 +142,7 @@ export function useManagementShell() {
     user,
     logout,
     isAdmin,
+    isOperations,
     isManager,
     profile,
     activeHub,

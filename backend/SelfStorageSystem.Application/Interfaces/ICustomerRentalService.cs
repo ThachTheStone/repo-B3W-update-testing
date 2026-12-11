@@ -1,4 +1,4 @@
-﻿using SelfStorageSystem.Contracts.Common;
+using SelfStorageSystem.Contracts.Common;
 using SelfStorageSystem.Contracts.Customer;
 using SelfStorageSystem.Contracts.Customer.Rentals;
 
@@ -14,6 +14,7 @@ public interface ICustomerRentalService
     Task<UnlockStorageUnitResponseDto> UnlockUnitAsync(long customerId, long agreementId, UnlockStorageUnitRequest request, CancellationToken cancellationToken = default);
     Task<PagedResult<AccessEventDto>> GetAccessLogsAsync(long customerId, long agreementId, int page = 1, int pageSize = 20, CancellationToken cancellationToken = default);
     Task<HandoverRecordDto> GetHandoverRecordAsync(long customerId, long agreementId, CancellationToken cancellationToken = default);
+    Task<CustomerUnitLocationMapDto> GetUnitLocationMapAsync(long customerId, long agreementId, CancellationToken cancellationToken = default);
 
     Task<MoveOutResponseDto> RequestMoveOutAsync(long customerId, long agreementId, RequestMoveOutRequest request, CancellationToken cancellationToken = default);
     Task<RefundPreviewDto> GetRefundPreviewAsync(long customerId, long agreementId, CancellationToken cancellationToken = default);
@@ -41,5 +42,6 @@ public interface ICustomerRentalService
     // Refunds still waiting for the customer to provide bank info (works even after the agreement ended).
     Task<IReadOnlyList<CustomerPendingRefundDto>> GetPendingBankInfoRefundsAsync(
         long customerId,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        bool includeProcessing = false);
 }

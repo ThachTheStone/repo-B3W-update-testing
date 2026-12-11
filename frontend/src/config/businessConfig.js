@@ -15,14 +15,6 @@ export const BUSINESS_CONFIG = Object.freeze({
     STANDARD_SHIFT_HOURS_PER_WEEK: 40,
   }),
 
-  // Storage Unit Sizing (m²)
-  UNIT_SIZING: Object.freeze({
-    MINI_MAX_AREA_M2: 1.5,
-    SMALL_MAX_AREA_M2: 4.0,
-    MEDIUM_MAX_AREA_M2: 8.0,
-    LARGE_MAX_AREA_M2: 12.0,
-  }),
-
   // Media & File Upload Constraints
   UPLOAD: Object.freeze({
     MAX_FILE_SIZE_BYTES: 10 * 1024 * 1024, // 10 MB

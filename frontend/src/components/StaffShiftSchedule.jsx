@@ -1,4 +1,5 @@
 import { useLanguage } from "../context/LanguageContext";
+import { useSignalR } from "../context/SignalRContext";
 import { useEffect, useState } from "react";
 import { CardSkeleton } from "./SkeletonLoader";
 import EmptyState from "./EmptyState";
@@ -54,6 +55,7 @@ function formatShiftName(name, isVi = true) {
 
 export default function StaffShiftSchedule({ facilityId, timetable = false }) {
   const { t, lang } = useLanguage();
+  const { subscribe } = useSignalR();
   const isVi = lang === "vi";
   const [shifts, setShifts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -81,6 +83,14 @@ export default function StaffShiftSchedule({ facilityId, timetable = false }) {
     loadShifts();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [facilityId]);
+
+  useEffect(() => {
+    const unsub = subscribe("TaskAssigned", () => {
+      loadShifts();
+    });
+    return () => unsub?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [facilityId, subscribe]);
 
   const now = new Date();
 

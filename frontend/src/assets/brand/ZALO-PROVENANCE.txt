@@ -1,0 +1,5 @@
+Asset: zalo-icon.svg
+Source: Wikimedia Commons — File:Icon_of_Zalo.svg
+URL: https://commons.wikimedia.org/wiki/File:Icon_of_Zalo.svg (direct SVG: https://upload.wikimedia.org/wikipedia/commons/9/91/Icon_of_Zalo.svg)
+Retrieved: 2026-12-11
+Notes: Official Zalo brand icon vector paths (trademark owned by VNG Corporation). Used strictly to link to GoBox's configured Zalo customer support channel (SUPPORT_CONTACT.zalo).

@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 import managerService from "../api/managerCoreService";
 import adminFacilityService from "../api/adminFacilityService";
 import { useAuth } from "./AuthContext";
-import { ADMIN_ROLES, MANAGER_ROLES, hasAnyRole } from "../constants/roles";
+import { ADMIN_ROLES, BUSINESS_OPERATIONS_ROLES, MANAGER_ROLES, hasAnyRole } from "../constants/roles";
 import STORAGE_KEYS from "../constants/storageKeys";
 import PAGINATION from "../constants/pagination";
 
@@ -15,6 +15,7 @@ const ManagerFacilityContext = createContext(null);
  */
 export function ManagerFacilityProvider({ children }) {
   const { user } = useAuth();
+  const canManageFacility = hasAnyRole(user?.roles || [], [...MANAGER_ROLES, ...ADMIN_ROLES]);
   const [facilities, setFacilities] = useState([]);
   const [facilityId, setFacilityIdState] = useState(() => {
     const stored = Number(localStorage.getItem(STORAGE_KEYS.MANAGER_ACTIVE_FACILITY_ID));
@@ -40,15 +41,15 @@ export function ManagerFacilityProvider({ children }) {
       try {
         let list = [];
         try {
-          list = await managerService.getMyFacilities();
+          if (canManageFacility) list = await managerService.getMyFacilities();
         } catch {
           // If manager endpoint fails or user is admin without assignment, fallback to admin facility service
         }
 
         const roles = (user?.roles || []).map((r) => r.toLowerCase());
-        const isAdmin = hasAnyRole(roles, ADMIN_ROLES);
+        const isCentral = hasAnyRole(roles, [...ADMIN_ROLES, ...BUSINESS_OPERATIONS_ROLES]);
 
-        if ((!list || list.length === 0) && isAdmin) {
+        if ((!list || list.length === 0) && isCentral) {
           try {
             const adminRes = await adminFacilityService.getFacilities({ PageSize: PAGINATION.MAX_PAGE_SIZE });
             const items = adminRes?.items || [];
@@ -94,11 +95,11 @@ export function ManagerFacilityProvider({ children }) {
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [user, canManageFacility]);
 
   // Polling transfer requests to keep notification count & alerts up-to-date
   const refreshTransferRequests = useCallback(async () => {
-    if (!facilityId) {
+    if (!facilityId || !canManageFacility) {
       setPendingTransfers([]);
       return [];
     }
@@ -122,7 +123,7 @@ export function ManagerFacilityProvider({ children }) {
     } catch {
       return [];
     }
-  }, [facilityId]);
+  }, [facilityId, canManageFacility]);
 
   useEffect(() => {
     if (!facilityId) return undefined;

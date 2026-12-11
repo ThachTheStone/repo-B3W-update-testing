@@ -1,7 +1,7 @@
+import { loginReturnPath, resolveLoginDestination } from "../domain/usecases/loginDestination";
 import { useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { getDefaultRouteForUser } from "../constants/roles";
 import STORAGE_KEYS from "../constants/storageKeys";
 
 // Application layer: encapsulates Login page state, side effects and API data wiring.
@@ -47,10 +47,11 @@ export function useLogin() {
       }
 
       const user = res?.data?.user;
-      const returnUrl = location.state?.from?.pathname;
+      // Keep the query string too (e.g. /booking?facilityId=…&step=3) so the visitor lands back where they were.
+      const from = location.state?.from;
+      const returnUrl = loginReturnPath(from?.pathname ? `${from.pathname}${from.search || ""}${from.hash || ""}` : "");
 
-      const defaultRoute = getDefaultRouteForUser(user);
-      const targetRoute = returnUrl && defaultRoute === "/home" ? returnUrl : defaultRoute;
+      const targetRoute = resolveLoginDestination(user, returnUrl);
 
       setTimeout(() => {
         navigate(targetRoute);

@@ -214,6 +214,7 @@ public class OperationsConsumerCompatibilityTests
 
     private static CreateReservationRequest ReservationRequest(int durationMonths) => new()
     {
+        GoodsCategories = new() { "household" },
         FacilityId = 1,
         UnitTypeId = 1,
         StorageUnitId = 1,

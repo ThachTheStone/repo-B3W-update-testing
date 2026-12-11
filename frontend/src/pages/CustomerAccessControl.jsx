@@ -4,6 +4,7 @@ import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAccessControl } from "../hooks/useAccessControl";
 import { useLanguage } from "../context/LanguageContext";
+import { apiErrorText } from "../domain/usecases/apiErrorText";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import PageBackground from "../components/PageBackground";
@@ -73,7 +74,7 @@ export default function CustomerAccessControl() {
     setNavigatingOut(true);
     const targetAgreementId = selectedRentalId || activeRentalId || 1001;
     setTimeout(() => {
-      navigate(`/storage-pass?agreementId=${targetAgreementId}`);
+      navigate(`/customer/storage-pass?agreementId=${targetAgreementId}`);
     }, 280);
   };
 
@@ -103,7 +104,7 @@ export default function CustomerAccessControl() {
       setPinModal((m) => ({
         ...m,
         loading: false,
-        error: err?.message || label("Không thể cập nhật mã PIN", "Failed to update PIN"),
+        error: apiErrorText(err, lang, err?.message || label("Không thể cập nhật mã PIN", "Failed to update PIN")),
       }));
     } finally {
       pinLock.current = false;
@@ -159,8 +160,8 @@ export default function CustomerAccessControl() {
             </h1>
             <p className="mt-1 text-xs text-slate-500 dark:text-zinc-400">
               {label(
-                "Xem mã PIN mở khóa, thẻ truy cập QR và quản lý danh sách thành viên ủy quyền mở ô kho.",
-                "View keypad unlock PIN, digital QR storage pass, and manage shared access members."
+                "Xem mã PIN mở khóa, thẻ mở kho và quản lý danh sách thành viên ủy quyền mở ô kho.",
+                "View your unlock PIN and storage pass, and manage shared access members."
               )}
             </p>
           </div>
@@ -198,7 +199,7 @@ export default function CustomerAccessControl() {
                 <div className="mt-3.5 flex flex-wrap items-center gap-2.5">
                   <button
                     type="button"
-                    onClick={() => navigate("/billing")}
+                    onClick={() => navigate("/customer/billing")}
                     className="inline-flex items-center gap-1.5 rounded-xl bg-red-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-red-700 transition"
                   >
                     <span className="material-symbols-outlined text-[16px]">payments</span>
@@ -206,7 +207,7 @@ export default function CustomerAccessControl() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => navigate("/support")}
+                    onClick={() => navigate("/customer/support")}
                     className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-white px-3.5 py-2 text-xs font-bold text-red-800 hover:bg-red-50 transition dark:bg-zinc-900 dark:border-red-800 dark:text-red-300"
                   >
                     <span className="material-symbols-outlined text-[16px]">support_agent</span>
@@ -253,7 +254,7 @@ export default function CustomerAccessControl() {
               </p>
               <button
                 type="button"
-                onClick={() => navigate("/")}
+                onClick={() => navigate("/customer/booking?step=service")}
                 className="mt-4 rounded-xl bg-zinc-900 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-zinc-800 transition dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-white"
               >
                 {label("Đặt thuê kho ngay", "Rent Unit Now")}
@@ -342,7 +343,7 @@ export default function CustomerAccessControl() {
                         </p>
                         <button
                           type="button"
-                          onClick={() => navigate("/billing")}
+                          onClick={() => navigate("/customer/billing")}
                           className="mt-3 inline-flex items-center gap-1 rounded-lg bg-red-600 px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-red-700"
                         >
                           <span className="material-symbols-outlined text-[14px]">credit_card</span>
@@ -432,7 +433,7 @@ export default function CustomerAccessControl() {
                       }`}
                     >
                       <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                        {isSuspended ? "lock" : navigatingOut ? "progress_activity" : "qr_code_2"}
+                        {isSuspended ? "lock" : navigatingOut ? "progress_activity" : "pin"}
                       </span>
                       <span>
                         {isSuspended
@@ -441,13 +442,13 @@ export default function CustomerAccessControl() {
                           ? label("Đang tải dữ liệu...", "Loading...")
                           : navigatingOut
                           ? label("Đang mở thẻ...", "Opening Pass...")
-                          : label("Thẻ truy cập QR / Storage Pass & PIN", "Storage Pass & PIN (QR)")}
+                          : label("Thẻ mở kho & mã PIN", "Storage Pass & PIN")}
                       </span>
                     </button>
                     <p className="mt-2 text-center text-[11px] text-slate-500 dark:text-zinc-400">
                       {label(
-                        "Quét mã QR tại cổng kiểm soát ra vào và quầy làm việc cơ sở",
-                        "Scan QR pass at facility security gates and counter"
+                        "Ra vào kho bằng mã PIN 6 số, không dùng mã QR",
+                        "Access the unit with your 6-digit PIN; no QR code is used"
                       )}
                     </p>
                   </div>

@@ -286,7 +286,14 @@ function ManagerShifts() {
   const [dragOverCell, setDragOverCell] = useState(null); // { employeeId, dayKey }
   const [selectedBrush, setSelectedBrush] = useState(null);
   const [activeCellPopover, setActiveCellPopover] = useState(null); // { staffId, dayKey }
-  const [isAutoFilling, setIsAutoFilling] = useState(false);
+  const [assignModalOpen, setAssignModalOpen] = useState(false);
+  const [assignForm, setAssignForm] = useState({
+    employeeId: "",
+    dayKey: "",
+    presetType: SHIFT_PRESETS[0].type,
+    dutyRole: DUTY_ROLES[0].value,
+  });
+  const [assignSubmitting, setAssignSubmitting] = useState(false);
   const popoverRef = useRef(null);
 
   // Close floating quick-assign popover when clicking outside
@@ -319,9 +326,9 @@ function ManagerShifts() {
     setError("");
 
     const fromDate = weekDays[0].dateObj.toISOString();
-    const toDate = new Date(
-      weekDays[weekDays.length - 1].dateObj.getTime() + 86399999
-    ).toISOString();
+    const localWeekEnd = new Date(weekDays[weekDays.length - 1].dateObj.getTime() + 86399999);
+    const utcWeekEnd = new Date(`${weekDays[weekDays.length - 1].key}T23:59:59.999Z`);
+    const toDate = (utcWeekEnd > localWeekEnd ? utcWeekEnd : localWeekEnd).toISOString();
 
     Promise.allSettled([
       managerService.getFacilityStaff(facilityId),
@@ -603,8 +610,8 @@ function ManagerShifts() {
     return Math.max(a.start, b.start) < Math.min(a.end, b.end);
   };
 
-  // Core assignment function: Intelligently handles multiple shifts or replaces overlapping ones
-  const assignPresetToCell = async (staff, dayKey, preset) => {
+  // Core assignment function: assigns a shift strictly to the selected staff member
+  const assignPresetToCell = async (staff, dayKey, preset, dutyRole = DUTY_ROLES[0].value) => {
     setError("");
 
     const existingShifts = Array.isArray(staff.shifts?.[dayKey]) ? staff.shifts[dayKey] : [];
@@ -641,7 +648,7 @@ function ManagerShifts() {
       name: preset.name,
       code: preset.code,
       time: preset.time,
-      location: preset.defaultLocation || "Operations Area",
+      location: dutyRole ? `Role: ${dutyRole}` : preset.defaultLocation || "Operations Area",
       hours: preset.hours || 0,
     };
 
@@ -671,7 +678,7 @@ function ManagerShifts() {
     }
     setTimeout(() => setNotice(""), 3000);
 
-    // Call backend API in background
+    // Call backend API for the targeted employee
     if (facilityId) {
       try {
         // 1. Delete conflicting assignments on backend first to prevent overlap errors
@@ -706,14 +713,30 @@ function ManagerShifts() {
           }
         }
 
-        // 3. Assign the new shift
+        // 3. Assign strictly to the selected employee and sync real shiftId in UI state
         if (matchingShift?.id) {
           await managerService.createShiftAssignment(facilityId, {
             shiftId: matchingShift.id,
             employeeId: staff.id,
-            dutyRole: DUTY_ROLES[0].value,
+            dutyRole,
             allowPast: true,
           });
+
+          setStaffList((prev) =>
+            prev.map((s) => {
+              if (s.id !== staff.id) return s;
+              const currentDayShifts = Array.isArray(s.shifts?.[dayKey]) ? s.shifts[dayKey] : [];
+              return {
+                ...s,
+                shifts: {
+                  ...s.shifts,
+                  [dayKey]: currentDayShifts.map((item) =>
+                    item.shiftId === tempShiftId ? { ...item, shiftId: matchingShift.id } : item
+                  ),
+                },
+              };
+            })
+          );
         }
       } catch (err) {
         // Rollback optimistic state when backend save fails
@@ -793,390 +816,43 @@ function ManagerShifts() {
     setActiveCellPopover(null);
   };
 
-  const handleAutoFillWeek = async () => {
-    if (staffList.length === 0) {
-      setError("Không tìm thấy nhân viên vận hành nào để phân ca.");
-      return;
-    }
-    if (!facilityId) {
-      setError("Vui lòng chọn cơ sở kho trước khi phân ca.");
-      return;
-    }
-
-    setIsAutoFilling(true);
-    setNotice("Đang tính toán phân bổ tối ưu 7 ngày (Sáng, Chiều, Đêm)...");
-    setError("");
-
-    try {
-      // 1. Chuẩn bị bản sao dữ liệu staff và shifts
-      let updatedStaffList = staffList.map((s) => ({
-        ...s,
-        shifts: { ...(s.shifts || {}) },
-      }));
-      let newShiftsPool = [...shifts];
-      const shiftCache = new Map();
-
-      // Tính tổng số giờ làm việc hiện tại của từng nhân viên trong tuần
-      const hoursMap = {};
-      updatedStaffList.forEach((s) => {
-        let h = 0;
-        Object.values(s.shifts || {}).forEach((shList) => {
-          if (Array.isArray(shList)) {
-            shList.forEach((sh) => {
-              h += sh.hours || 0;
-            });
-          }
-        });
-        hoursMap[s.id] = h;
-      });
-
-      // Đếm số ca đêm đã được gán để xoay tua công bằng
-      const countNights = (staff) => {
-        let n = 0;
-        Object.values(staff.shifts || {}).forEach((shList) => {
-          if (Array.isArray(shList)) {
-            shList.forEach((sh) => {
-              if (sh.type === "night" || sh.type === "duty24h") n++;
-            });
-          }
-        });
-        return n;
-      };
-
-      // 3 ca chính bắt buộc cho mỗi ngày
-      // ƯU TIÊN SỐ 1: Phân ca Đêm (Night) trước để triệt tiêu cảnh báo "Night Shortage"
-      const targetShiftPresets = [
-        SHIFT_PRESETS.find((p) => p.type === "night") || SHIFT_PRESETS[2],
-        SHIFT_PRESETS.find((p) => p.type === "morning") || SHIFT_PRESETS[0],
-        SHIFT_PRESETS.find((p) => p.type === "afternoon") || SHIFT_PRESETS[1],
-      ];
-
-      let autoFilledCount = 0;
-      const assignmentsToPersist = [];
-
-      // 2. Duyệt qua toàn bộ 7 ngày trong tuần (Thứ Hai -> Chủ Nhật)
-      for (let dayIdx = 0; dayIdx < weekDays.length; dayIdx++) {
-        const day = weekDays[dayIdx];
-        const dayKey = day.key;
-
-        for (const preset of targetShiftPresets) {
-          // Kiểm tra xem ca này trong ngày đã có nhân viên nào trực chưa
-          const alreadyCovered = updatedStaffList.some((s) => {
-            const curShifts = s.shifts[dayKey] || [];
-            return curShifts.some(
-              (sh) => sh.type === preset.type || sh.name?.toLowerCase() === preset.name?.toLowerCase()
-            );
-          });
-          if (alreadyCovered) continue;
-
-          // Tìm ứng viên phù hợp:
-          // Tiêu chí 1: Chưa được gán ca này trong ngày
-          let candidates = updatedStaffList.filter((s) => {
-            const curShifts = s.shifts[dayKey] || [];
-            return !curShifts.some((sh) => sh.type === preset.type);
-          });
-
-          if (candidates.length === 0) continue;
-
-          // Tiêu chí 2: Ưu tiên người CHƯA CÓ CA NÀO trong ngày hôm nay (tránh 2 ca/ngày)
-          const noShiftInDay = candidates.filter((s) => {
-            const curShifts = s.shifts[dayKey] || [];
-            return curShifts.length === 0;
-          });
-          if (noShiftInDay.length > 0) {
-            candidates = noShiftInDay;
-          }
-
-          // Tiêu chí 3: Tránh gán ca Sáng nếu đêm hôm trước người đó trực ca Đêm (kết thúc 06:00)
-          if (preset.type === "morning" && dayIdx > 0) {
-            const prevDayKey = weekDays[dayIdx - 1].key;
-            const notWorkedNightBefore = candidates.filter((s) => {
-              const prevShifts = s.shifts[prevDayKey] || [];
-              return !prevShifts.some((sh) => sh.type === "night");
-            });
-            if (notWorkedNightBefore.length > 0) {
-              candidates = notWorkedNightBefore;
-            }
-          }
-
-          // Tiêu chí 4: Sắp xếp theo:
-          // - Giờ làm việc hiện tại thấp nhất (Công bằng định mức 40h)
-          // - Ưu tiên người chưa đạt 40h
-          // - Nếu là ca đêm: ưu tiên người có số ca đêm ít hơn (xoay tua trực đêm)
-          candidates.sort((a, b) => {
-            const aHours = hoursMap[a.id] || 0;
-            const bHours = hoursMap[b.id] || 0;
-            if (aHours !== bHours) return aHours - bHours;
-
-            if (preset.type === "night") {
-              const aNights = countNights(a);
-              const bNights = countNights(b);
-              if (aNights !== bNights) return aNights - bNights;
-            }
-            return 0;
-          });
-
-          const chosen = candidates[0];
-          if (!chosen) continue;
-
-          // Gán ca vào in-memory state
-          const tempShiftId = Date.now() + Math.floor(Math.random() * 100000) + autoFilledCount;
-          const newShiftItem = {
-            shiftId: tempShiftId,
-            type: preset.type,
-            name: preset.name,
-            code: preset.code,
-            time: preset.time,
-            location: preset.defaultLocation || "Operations Area",
-            hours: preset.hours || 8,
-          };
-
-          const staffIdx = updatedStaffList.findIndex((s) => s.id === chosen.id);
-          const currentDayShifts = Array.isArray(updatedStaffList[staffIdx].shifts[dayKey])
-            ? [...updatedStaffList[staffIdx].shifts[dayKey]]
-            : [];
-          updatedStaffList[staffIdx].shifts[dayKey] = [...currentDayShifts, newShiftItem];
-
-          // Cập nhật giờ làm tích lũy
-          hoursMap[chosen.id] = (hoursMap[chosen.id] || 0) + (preset.hours || 8);
-          autoFilledCount++;
-
-          assignmentsToPersist.push({
-            staffId: chosen.id,
-            dayKey,
-            preset,
-          });
-        }
-      }
-
-      // Cập nhật state ngay lập tức (Roster & Summary đổi màu xanh tức thì!)
-      setStaffList(updatedStaffList);
-
-      if (autoFilledCount === 0) {
-        setNotice("Tất cả các ca (Sáng, Chiều, Đêm) trong 7 ngày đã được phân bổ đầy đủ!");
-        setIsAutoFilling(false);
-        setTimeout(() => setNotice(""), 3500);
-        return;
-      }
-
-      setNotice(`Đã phân bổ tối ưu ${autoFilledCount} ca trực. Đang đồng bộ lên máy chủ...`);
-
-      // 3. Đồng bộ các ca mới tạo lên backend bằng Batch API
-      const autoFillAssignmentsToAdd = [];
-      for (const item of assignmentsToPersist) {
-        const [year, month, day] = item.dayKey.split("-").map(Number);
-        const startHour = item.preset.startHour || 6;
-        const endHour = item.preset.endHour || 14;
-        const startDate = new Date(Date.UTC(year, month - 1, day, startHour, 0, 0));
-        const endDate = new Date(Date.UTC(year, month - 1, day, endHour % 24, 0, 0));
-        if (endHour >= 24) endDate.setUTCDate(endDate.getUTCDate() + 1);
-
-        const cacheKey = `${item.preset.name.toLowerCase()}_${item.dayKey}`;
-        let matchingShift = shiftCache.get(cacheKey) || newShiftsPool.find(
-          (sh) =>
-            sh.shiftName?.toLowerCase() === item.preset.name.toLowerCase() &&
-            new Date(sh.startsAt).toISOString().slice(0, 10) === item.dayKey
-        );
-
-        if (!matchingShift) {
-          const created = await managerService.createShift(facilityId, {
-            shiftName: item.preset.name,
-            startsAt: startDate.toISOString(),
-            endsAt: endDate.toISOString(),
-            status: "open",
-            allowPast: true,
-          });
-          matchingShift = created;
-          if (created) {
-            shiftCache.set(cacheKey, created);
-            newShiftsPool.push(created);
-          }
-        }
-
-        if (matchingShift?.id) {
-          autoFillAssignmentsToAdd.push({
-            shiftId: matchingShift.id,
-            employeeId: item.staffId,
-            dutyRole: DUTY_ROLES[0].value,
-            allowPast: true,
-          });
-        }
-      }
-
-      if (autoFillAssignmentsToAdd.length > 0) {
-        await managerService.batchSaveShiftAssignments(facilityId, {
-          assignmentsToAdd: autoFillAssignmentsToAdd,
-        });
-      }
-
-      setShifts(newShiftsPool);
-      setNotice(`Đã tự động phân ca tối ưu 7 ngày (Sáng, Chiều, Đêm) cho toàn bộ nhân viên! (${autoFilledCount} ca đã tạo)`);
-      setTimeout(() => setNotice(""), 4500);
-    } catch (err) {
-      setError(err?.message || "Không thể tự động phân ca cho cả tuần.");
-    } finally {
-      setIsAutoFilling(false);
-    }
+  const openAssignModal = (prefillStaff = null, prefillDayKey = null) => {
+    const defaultStaff = prefillStaff || staffList[0] || null;
+    const todayMatch = weekDays.find((d) => d.isToday);
+    const defaultDay = prefillDayKey || todayMatch?.key || weekDays[0]?.key || "";
+    setAssignForm({
+      employeeId: defaultStaff ? String(defaultStaff.id) : "",
+      dayKey: defaultDay,
+      presetType: selectedBrush?.type || SHIFT_PRESETS[0].type,
+      dutyRole: DUTY_ROLES[0].value,
+    });
+    setAssignModalOpen(true);
   };
 
-  const handleCopyPreviousWeek = async () => {
-    if (staffList.length === 0) {
-      setError("Không tìm thấy nhân viên vận hành nào để sao chép lịch.");
+  const handleManualAssignSubmit = async (e) => {
+    e.preventDefault();
+    const targetStaff = staffList.find((s) => String(s.id) === String(assignForm.employeeId));
+    const targetPreset = SHIFT_PRESETS.find((p) => p.type === assignForm.presetType);
+
+    if (!targetStaff) {
+      setError("Vui lòng chọn nhân viên cụ thể cần giao ca.");
       return;
     }
-    if (!facilityId) {
-      setError("Vui lòng chọn cơ sở kho trước khi sao chép lịch.");
+    if (!assignForm.dayKey) {
+      setError("Vui lòng chọn ngày trực.");
+      return;
+    }
+    if (!targetPreset) {
+      setError("Vui lòng chọn loại ca trực.");
       return;
     }
 
-    setIsAutoFilling(true);
-    setNotice("Đang kiểm tra lịch phân ca của tuần trước...");
-    setError("");
-
+    setAssignSubmitting(true);
     try {
-      // 1. Xác định chính xác ngày bắt đầu & kết thúc của tuần trước (-7 ngày)
-      const currentMonday = weekDays[0].dateObj;
-      const prevMonday = new Date(currentMonday);
-      prevMonday.setDate(currentMonday.getDate() - 7);
-      prevMonday.setHours(0, 0, 0, 0);
-
-      const prevSunday = new Date(prevMonday);
-      prevSunday.setDate(prevMonday.getDate() + 6);
-      prevSunday.setHours(23, 59, 59, 999);
-
-      // 2. Gọi API lấy roster của tuần trước
-      const prevRoster = await managerService.getShiftRoster(facilityId, {
-        fromDate: prevMonday.toISOString(),
-        toDate: prevSunday.toISOString(),
-      });
-
-      if (!Array.isArray(prevRoster) || prevRoster.length === 0) {
-        setNotice("Tuần trước không có lịch phân ca để sao chép.");
-        setIsAutoFilling(false);
-        setTimeout(() => setNotice(""), 4000);
-        return;
-      }
-
-      setNotice("Đang sao chép các ca làm việc sang tuần hiện tại...");
-
-      // 3. Phân tích các ca tuần trước và ánh xạ sang tuần hiện tại
-      let copiedCount = 0;
-      let newShiftsPool = [...shifts];
-      let updatedStaffList = staffList.map((s) => ({
-        ...s,
-        shifts: { ...(s.shifts || {}) },
-      }));
-
-      const shiftCache = new Map();
-      const copyAssignmentsToAdd = [];
-
-      for (const item of prevRoster) {
-        // Tìm staff tương ứng
-        const staffIndex = updatedStaffList.findIndex((s) => s.id === item.employeeId);
-        if (staffIndex === -1) continue;
-
-        // Tính ngày trong tuần hiện tại dựa trên thứ tương ứng
-        const itemStartDate = new Date(item.startsAt);
-        const itemDayOfWeek = itemStartDate.getUTCDay(); // 0 is Sunday, 1 is Monday...
-        const dayIdx = itemDayOfWeek === 0 ? 6 : itemDayOfWeek - 1;
-        if (dayIdx < 0 || dayIdx >= weekDays.length) continue;
-
-        const targetDay = weekDays[dayIdx];
-        const targetDayKey = targetDay.key;
-
-        // Nhận diện preset
-        const nameLower = (item.shiftName || "").toLowerCase();
-        let presetType = "morning";
-        if (nameLower.includes("chiều") || nameLower.includes("afternoon")) presetType = "afternoon";
-        else if (nameLower.includes("đêm") || nameLower.includes("night")) presetType = "night";
-        else if (nameLower.includes("24h") || nameLower.includes("24")) presetType = "duty24h";
-        else if (nameLower.includes("phép") || nameLower.includes("leave")) presetType = "leave";
-        else if (nameLower.includes("bù") || nameLower.includes("rest")) presetType = "rest";
-
-        const preset = SHIFT_PRESETS.find((p) => p.type === presetType) || SHIFT_PRESETS[0];
-
-        // Bỏ qua nếu nhân viên đó ở ngày đó đã có ca này rồi
-        const staffObj = updatedStaffList[staffIndex];
-        const existingShifts = Array.isArray(staffObj.shifts[targetDayKey]) ? staffObj.shifts[targetDayKey] : [];
-        const alreadyHasThisShift = existingShifts.some(
-          (s) => s.type === preset.type || s.name?.toLowerCase() === preset.name?.toLowerCase()
-        );
-        if (alreadyHasThisShift) continue;
-
-        // Thêm vào state
-        const tempShiftId = Date.now() + Math.floor(Math.random() * 100000) + copiedCount;
-        const newShiftItem = {
-          shiftId: tempShiftId,
-          type: preset.type,
-          name: preset.name,
-          code: preset.code,
-          time: preset.time,
-          location: item.dutyRole ? `Role: ${item.dutyRole}` : preset.defaultLocation || "Operations Area",
-          hours: preset.hours || 8,
-        };
-
-        updatedStaffList[staffIndex].shifts[targetDayKey] = [...existingShifts, newShiftItem];
-        copiedCount++;
-
-        // Đồng bộ lên backend bằng Batch API
-        const [year, month, day] = targetDayKey.split("-").map(Number);
-        const startHour = preset.startHour || 6;
-        const endHour = preset.endHour || 14;
-        const startDate = new Date(Date.UTC(year, month - 1, day, startHour, 0, 0));
-        const endDate = new Date(Date.UTC(year, month - 1, day, endHour % 24, 0, 0));
-        if (endHour >= 24) endDate.setUTCDate(endDate.getUTCDate() + 1);
-
-        const cacheKey = `${preset.name.toLowerCase()}_${targetDayKey}`;
-        let matchingShift = shiftCache.get(cacheKey) || newShiftsPool.find(
-          (sh) =>
-            sh.shiftName?.toLowerCase() === preset.name.toLowerCase() &&
-            new Date(sh.startsAt).toISOString().slice(0, 10) === targetDayKey
-        );
-
-        if (!matchingShift) {
-          const created = await managerService.createShift(facilityId, {
-            shiftName: preset.name,
-            startsAt: startDate.toISOString(),
-            endsAt: endDate.toISOString(),
-            status: "open",
-            allowPast: true,
-          });
-          matchingShift = created;
-          if (created) {
-            shiftCache.set(cacheKey, created);
-            newShiftsPool.push(created);
-          }
-        }
-
-        if (matchingShift?.id) {
-          copyAssignmentsToAdd.push({
-            shiftId: matchingShift.id,
-            employeeId: staffObj.id,
-            dutyRole: item.dutyRole || DUTY_ROLES[0].value,
-            allowPast: true,
-          });
-        }
-      }
-
-      if (copyAssignmentsToAdd.length > 0) {
-        await managerService.batchSaveShiftAssignments(facilityId, {
-          assignmentsToAdd: copyAssignmentsToAdd,
-        });
-      }
-
-      setShifts(newShiftsPool);
-      setStaffList(updatedStaffList);
-
-      if (copiedCount === 0) {
-        setNotice("Tất cả các ca của tuần trước đã có sẵn trong tuần hiện tại.");
-      } else {
-        setNotice(`Đã sao chép thành công ${copiedCount} ca làm việc từ tuần trước!`);
-      }
-      setTimeout(() => setNotice(""), 4000);
-    } catch (err) {
-      setError(err?.message || "Không thể sao chép lịch phân ca của tuần trước.");
+      await assignPresetToCell(targetStaff, assignForm.dayKey, targetPreset, assignForm.dutyRole);
+      setAssignModalOpen(false);
     } finally {
-      setIsAutoFilling(false);
+      setAssignSubmitting(false);
     }
   };
 
@@ -1202,7 +878,7 @@ function ManagerShifts() {
             {t("manager.staff_roster", "Bảng phân ca nhân viên")}
           </h1>
           <p className="mt-0.5 text-xs text-[#58657a]">
-            
+
           </p>
         </div>
 
@@ -1248,25 +924,16 @@ function ManagerShifts() {
             />
           </div>
 
-          {/* 1-Click Roster Automation Utilities */}
+          {/* Targeted Manual Staff Shift Assignment Button */}
           <div className="flex items-center gap-2">
             <button
               type="button"
-              disabled={isAutoFilling}
-              onClick={handleCopyPreviousWeek}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50/80 px-3 py-2 text-xs font-bold text-indigo-700 shadow-2xs hover:bg-indigo-100 transition disabled:opacity-50"
-              title={t("shifts.copy_previous", "Sao chép tuần trước")}
-            >
-              <span>{t("shifts.copy_previous", "Sao chép tuần trước")}</span>
-            </button>
-            <button
-              type="button"
-              disabled={isAutoFilling}
-              onClick={handleAutoFillWeek}
+              disabled={staffList.length === 0 || !facilityId}
+              onClick={() => openAssignModal()}
               className="inline-flex items-center gap-1.5 rounded-xl border border-blue-600 bg-blue-600 px-3.5 py-2 text-xs font-bold text-white shadow-2xs hover:bg-blue-700 transition disabled:opacity-50"
-              title={t("shifts.autofill", "Tự động xếp ca")}
+              title={t("shifts.assign_specific_staff", "Giao ca cho nhân viên chỉ định")}
             >
-              <span>{isAutoFilling ? t("shifts.filling", "Đang xếp ca...") : t("shifts.autofill", "Tự động xếp ca")}</span>
+              <span>+ {t("shifts.assign_specific_staff", "Giao ca cho nhân viên")}</span>
             </button>
           </div>
         </div>
@@ -1485,7 +1152,7 @@ function ManagerShifts() {
                                     : "Nhấp để gán nhanh ca trực (Sáng, Chiều, Đêm)"
                                 }
                               >
-                                <span className="text-base font-bold text-slate-300 group-hover/btn:text-blue-600 group-hover/btn:scale-110 transition-all opacity-0 group-hover/btn:opacity-100 group-hover:opacity-100">
+                                <span className="text-base font-bold text-slate-400 group-hover/btn:text-blue-600 group-hover/btn:scale-110 transition-all opacity-80 group-hover/btn:opacity-100">
                                   +
                                 </span>
                               </div>
@@ -1613,9 +1280,134 @@ function ManagerShifts() {
           </table>
         </div>
       </div>
+
+      {/* Modal: Manual Shift Assignment to Specific Staff */}
+      {assignModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-[2px] p-4"
+          onClick={() => !assignSubmitting && setAssignModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-[#dfe7f5] bg-white p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <div>
+                <h2 className="text-base font-black text-[#0b1c30]">
+                  {t("shifts.assign_specific_staff", "Giao ca cho nhân viên chỉ định")}
+                </h2>
+                <p className="mt-0.5 text-xs text-[#58657a]">
+                  Chỉ tài khoản nhân viên được chọn mới nhận ca trực và thông báo.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={assignSubmitting}
+                onClick={() => setAssignModalOpen(false)}
+                className="h-7 w-7 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition"
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleManualAssignSubmit} className="mt-4 space-y-3.5">
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#0b1c30]">
+                  Nhân viên nhận ca *
+                </label>
+                <select
+                  required
+                  value={assignForm.employeeId}
+                  onChange={(e) => setAssignForm((prev) => ({ ...prev, employeeId: e.target.value }))}
+                  className="w-full rounded-xl border border-[#dfe7f5] bg-white px-3 py-2 text-xs font-semibold text-[#0b1c30] outline-none focus:border-blue-600"
+                >
+                  <option value="">-- Chọn nhân viên --</option>
+                  {staffList.map((st) => (
+                    <option key={st.id} value={st.id}>
+                      {st.name} ({st.email || st.code})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-[#0b1c30]">
+                    Ngày trực *
+                  </label>
+                  <select
+                    required
+                    value={assignForm.dayKey}
+                    onChange={(e) => setAssignForm((prev) => ({ ...prev, dayKey: e.target.value }))}
+                    className="w-full rounded-xl border border-[#dfe7f5] bg-white px-3 py-2 text-xs font-semibold text-[#0b1c30] outline-none focus:border-blue-600"
+                  >
+                    {weekDays.map((day) => (
+                      <option key={day.key} value={day.key}>
+                        {day.dayName} ({day.dateFormatted})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="mb-1 block text-xs font-bold text-[#0b1c30]">
+                    Ca trực *
+                  </label>
+                  <select
+                    required
+                    value={assignForm.presetType}
+                    onChange={(e) => setAssignForm((prev) => ({ ...prev, presetType: e.target.value }))}
+                    className="w-full rounded-xl border border-[#dfe7f5] bg-white px-3 py-2 text-xs font-semibold text-[#0b1c30] outline-none focus:border-blue-600"
+                  >
+                    {SHIFT_PRESETS.map((preset) => (
+                      <option key={preset.type} value={preset.type}>
+                        {preset.name} ({preset.time})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs font-bold text-[#0b1c30]">
+                  Vai trò trong ca
+                </label>
+                <select
+                  value={assignForm.dutyRole}
+                  onChange={(e) => setAssignForm((prev) => ({ ...prev, dutyRole: e.target.value }))}
+                  className="w-full rounded-xl border border-[#dfe7f5] bg-white px-3 py-2 text-xs font-semibold text-[#0b1c30] outline-none focus:border-blue-600"
+                >
+                  {DUTY_ROLES.map((role) => (
+                    <option key={role.value} value={role.value}>
+                      {role.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-3">
+                <button
+                  type="button"
+                  disabled={assignSubmitting}
+                  onClick={() => setAssignModalOpen(false)}
+                  className="rounded-xl border border-[#dfe7f5] bg-white px-4 py-2 text-xs font-bold text-[#58657a] hover:bg-slate-50 transition"
+                >
+                  Hủy
+                </button>
+                <button
+                  type="submit"
+                  disabled={assignSubmitting}
+                  className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700 transition disabled:opacity-50"
+                >
+                  {assignSubmitting ? "Đang giao ca..." : "Xác nhận giao ca"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
 export default ManagerShifts;
-

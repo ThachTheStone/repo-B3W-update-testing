@@ -18,6 +18,7 @@ using Moq;
 using SelfStorageSystem.Application.Interfaces;
 using SelfStorageSystem.Contracts.Auth;
 using SelfStorageSystem.Contracts.Common;
+using SelfStorageSystem.Contracts.Customer.Rentals;
 using SelfStorageSystem.Contracts.Customer.Facilities;
 using SelfStorageSystem.Contracts.Customer.Payments;
 using SelfStorageSystem.Contracts.Customer.Reservations;
@@ -33,12 +34,13 @@ namespace SelfStorageSystem.Tests;
 public sealed class Phase3Group1WebFactory : WebApplicationFactory<Program>
 {
     private readonly string _dbName = $"Phase3G1_{Guid.NewGuid():N}";
+    public string EnvironmentName { get; set; } = "Development";
     public string SePayApiKey { get; set; } = "Test_SePay_Key_1234567890!";
     public Action<IServiceCollection>? ExtraTestServices { get; set; }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        builder.UseEnvironment("Development");
+        builder.UseEnvironment(EnvironmentName);
 
         builder.ConfigureAppConfiguration((_, config) =>
         {
@@ -381,6 +383,7 @@ public class Phase3Group1HttpIntegrationTests
         // 2. Create Reservation with IdempotencyKey + Replay
         var reqBody = new CreateReservationRequest
         {
+            GoodsCategories = new() { "household" },
             FacilityId = 1,
             UnitTypeId = 1,
             StorageUnitId = 101,
@@ -442,30 +445,60 @@ public class Phase3Group1HttpIntegrationTests
         var dupData = (await dupResp.Content.ReadFromJsonAsync<ApiResponse<SePayWebhookResultDto>>(JsonOpts))!.Data!;
         Assert.Equal("duplicate_ignored", dupData.Action);
 
-        // 5. Customer retrieves signed CheckInQrToken
+        // 5. Customer sees the confirmed reservation; D13/D16 (#52): no check-in QR token
         var statusDto = (await client.GetFromJsonAsync<ApiResponse<PaymentStatusDto>>($"/api/v1/payments/{checkout.PaymentId}/status", JsonOpts))!.Data!;
         Assert.Equal("confirmed", statusDto.ReservationStatus);
-        Assert.StartsWith("v1.", statusDto.CheckInQrToken);
+        Assert.Null(statusDto.CheckInQrToken);
 
-        // 6. Staff verifies QR (unsigned rejected 422, signed accepted 200), swaps unit 101 -> 102, completes KYC Check-in + PIN!
+        // 6. Issue #56 (D7/D13): Staff cannot swap units (403) and only sees check-ins assigned by FM.
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", staffToken);
 
-        var forgedQrResp = await client.PostAsJsonAsync("/api/v1/staff/check-ins/verify-qr", new VerifyCheckInQrRequest("CHECKIN:FORGED:10:1", 1));
-        Assert.Equal(HttpStatusCode.UnprocessableEntity, forgedQrResp.StatusCode);
+        var unassignedLookupResp = await client.GetFromJsonAsync<ApiResponse<List<StaffReservationLookupDto>>>("/api/v1/staff/reservations/lookup?facilityId=1&status=confirmed", JsonOpts);
+        Assert.DoesNotContain(unassignedLookupResp!.Data!, x => x.ReservationId == rsv.ReservationId);
 
-        var verifyQrResp = await client.PostAsJsonAsync("/api/v1/staff/check-ins/verify-qr", new VerifyCheckInQrRequest(statusDto.CheckInQrToken!, 1));
-        verifyQrResp.EnsureSuccessStatusCode();
-        var verified = (await verifyQrResp.Content.ReadFromJsonAsync<ApiResponse<VerifyCheckInQrResponse>>(JsonOpts))!.Data!;
-        Assert.True(verified.Valid);
-        Assert.Equal(rsv.ReservationId, verified.Reservation.ReservationId);
+        var staffSwapDenied = await client.PostAsJsonAsync($"/api/v1/staff/reservations/{rsv.ReservationId}/assign-unit",
+            new AssignReservationUnitRequest(102, "Staff should be blocked"));
+        Assert.Equal(HttpStatusCode.Forbidden, staffSwapDenied.StatusCode);
 
-        var swapResp = await client.PostAsJsonAsync($"/api/v1/staff/reservations/{rsv.ReservationId}/assign-unit",
-            new AssignReservationUnitRequest(102, "Door latch sticking on A-101"));
+        // Issue #56: a Staff member the FM has not assigned cannot complete the handover either.
+        var unassignedConfirm = await client.PostAsJsonAsync("/api/v1/staff/check-ins/confirm", new ConfirmCheckInRequest
+        {
+            ReservationId = rsv.ReservationId,
+            IdentityVerification = new IdentityVerificationInput { Method = "government_id", DocumentNumber = "079200001234", FullNameMatched = true },
+            Inspection = new CheckInInspectionInput { OverallCondition = "good" }
+        });
+        Assert.Equal(HttpStatusCode.Forbidden, unassignedConfirm.StatusCode);
+
+        // FM views pending check-ins, assigns staff (Id=20), and swaps unit 101 -> 102
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", mgrToken);
+        var fmCheckIns = await client.GetFromJsonAsync<ApiResponse<List<ManagerCheckInReservationDto>>>("/api/v1/manager/facilities/1/check-ins?status=confirmed", JsonOpts);
+        Assert.Contains(fmCheckIns!.Data!, x => x.ReservationId == rsv.ReservationId);
+
+        var assignStaffResp = await client.PostAsJsonAsync($"/api/v1/manager/reservations/{rsv.ReservationId}/assign-staff",
+            new ManagerAssignCheckInStaffRequest(20L, "Prepare unit for customer"));
+        assignStaffResp.EnsureSuccessStatusCode();
+        var assignedStaffData = (await assignStaffResp.Content.ReadFromJsonAsync<ApiResponse<ManagerAssignCheckInStaffResponse>>(JsonOpts))!.Data!;
+        Assert.Equal(20L, assignedStaffData.AssignedStaffId);
+
+        var swapResp = await client.PostAsJsonAsync($"/api/v1/manager/reservations/{rsv.ReservationId}/assign-unit",
+            new ManagerAssignReservationUnitRequest(102, "Door latch sticking on A-101"));
         swapResp.EnsureSuccessStatusCode();
-        var swapData = (await swapResp.Content.ReadFromJsonAsync<ApiResponse<AssignReservationUnitResponse>>(JsonOpts))!.Data!;
+        var swapData = (await swapResp.Content.ReadFromJsonAsync<ApiResponse<ManagerAssignReservationUnitResponse>>(JsonOpts))!.Data!;
         Assert.Equal(101L, swapData.OldUnitId);
         Assert.Equal(102L, swapData.NewUnitId);
         Assert.Equal("reserved", swapData.UnitStatus);
+
+        // Staff now sees assigned reservation, verifies QR, and completes KYC Check-in + PIN!
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", staffToken);
+
+        var assignedLookupResp = await client.GetFromJsonAsync<ApiResponse<List<StaffReservationLookupDto>>>("/api/v1/staff/reservations/lookup?facilityId=1&status=confirmed", JsonOpts);
+        var assignedItem = Assert.Single(assignedLookupResp!.Data!, x => x.ReservationId == rsv.ReservationId);
+        Assert.Equal(20L, assignedItem.AssignedStaffId);
+        Assert.Equal(102L, assignedItem.AssignedUnitId);
+
+        // D13/D16 (#52): the check-in QR endpoint is removed; staff finds the reservation by lookup.
+        var removedQrResp = await client.PostAsJsonAsync("/api/v1/staff/check-ins/verify-qr", new { qrToken = "v1.any", facilityId = 1 });
+        Assert.Equal(HttpStatusCode.NotFound, removedQrResp.StatusCode);
 
         // KYC fullNameMatched=false rejected 422
         var badKycResp = await client.PostAsJsonAsync("/api/v1/staff/check-ins/confirm", new ConfirmCheckInRequest
@@ -495,7 +528,14 @@ public class Phase3Group1HttpIntegrationTests
         Assert.Equal("converted", confirmData.ReservationStatus);
         Assert.Equal("occupied", confirmData.UnitStatus);
         Assert.Equal(102L, confirmData.UnitId);
-        Assert.Matches(@"^\d{6}$", confirmData.IssuedPin);
+        // Issue #57 (D13 / BR-RSV-04): plaintext PIN is never exposed to Staff at handover; Customer retrieves the active PIN from their own portal.
+        Assert.Equal(string.Empty, confirmData.IssuedPin);
+
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", custToken);
+        var custCreds = (await client.GetFromJsonAsync<ApiResponse<AccessCredentialDto>>($"/api/v1/rentals/{confirmData.AgreementId}/access-credentials", JsonOpts))!.Data!;
+        Assert.Equal("active", custCreds.Status);
+        Assert.Matches(@"^\d{6}$", custCreds.KeypadPin);
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", staffToken);
 
         // Double check-in rejected 409
         var secondCheckIn = await client.PostAsJsonAsync("/api/v1/staff/check-ins/confirm", new ConfirmCheckInRequest
@@ -531,5 +571,115 @@ public class Phase3Group1HttpIntegrationTests
         var cancelData = (await mgrEmergency.Content.ReadFromJsonAsync<ApiResponse<ManagerEmergencyCancelRefundResponseDto>>(JsonOpts))!.Data!;
         Assert.True(cancelData.TotalRefundAmount > 0);
         Assert.Equal("cancelled", cancelData.AgreementStatus);
+    }
+
+    [Fact]
+    public async Task Flow1_CreateReservationWithoutStorageUnitId_AutoSelectsAvailableUnit()
+    {
+        await using var factory = new Phase3Group1WebFactory();
+        await factory.SeedBaselineAsync();
+
+        var client = factory.CreateClient();
+        var custToken = await LoginAndGetTokenAsync(client, "cust1@test.local", "Pass@123");
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", custToken);
+
+        var startDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(2);
+        var resp = await client.PostAsJsonAsync("/api/v1/reservations", new CreateReservationRequest
+        {
+            GoodsCategories = new() { "household" },
+            FacilityId = 1,
+            UnitTypeId = 1,
+            StartDate = startDate,
+            DurationMonths = 1,
+            IdempotencyKey = "http-e68-autoselect-1"
+        });
+
+        Assert.Equal(HttpStatusCode.Created, resp.StatusCode);
+        var rsv = (await resp.Content.ReadFromJsonAsync<ApiResponse<CreateReservationResponse>>(JsonOpts))!.Data!;
+        Assert.NotNull(rsv.UnitId);
+        Assert.False(string.IsNullOrWhiteSpace(rsv.UnitCode));
+    }
+
+    [Fact]
+    public async Task DevSePaySimulate_DisabledInProduction_Returns404()
+    {
+        await using var factory = new Phase3Group1WebFactory { EnvironmentName = "Production" };
+        await factory.SeedBaselineAsync();
+        var client = factory.CreateClient();
+
+        // Anonymous request in Production must still get 404 (not 401/200)
+        var anonResp = await client.PostAsync("/api/v1/dev/sepay/simulate-paid/1", null);
+        Assert.Equal(HttpStatusCode.NotFound, anonResp.StatusCode);
+
+        // Authenticated Customer request in Production must also get 404
+        var custToken = await LoginAndGetTokenAsync(client, "cust1@test.local", "Pass@123");
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", custToken);
+        var authResp = await client.PostAsync("/api/v1/dev/sepay/simulate-paid/1", null);
+        Assert.Equal(HttpStatusCode.NotFound, authResp.StatusCode);
+    }
+
+    [Fact]
+    public async Task DevSePaySimulate_InDevelopment_ConfirmsInvoiceWithoutCheckInQr()
+    {
+        await using var factory = new Phase3Group1WebFactory();
+        await factory.SeedBaselineAsync();
+        var client = factory.CreateClient();
+
+        var custToken = await LoginAndGetTokenAsync(client, "cust1@test.local", "Pass@123");
+        var staffToken = await LoginAndGetTokenAsync(client, "staff1@test.local", "Pass@123");
+
+        // Unauthenticated in Development -> 401
+        var anonResp = await client.PostAsync("/api/v1/dev/sepay/simulate-paid/1", null);
+        Assert.Equal(HttpStatusCode.Unauthorized, anonResp.StatusCode);
+
+        // Non-customer role -> 403
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", staffToken);
+        var staffResp = await client.PostAsync("/api/v1/dev/sepay/simulate-paid/1", null);
+        Assert.Equal(HttpStatusCode.Forbidden, staffResp.StatusCode);
+
+        // Customer creates reservation & checkout
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", custToken);
+        var createResp = await client.PostAsJsonAsync("/api/v1/reservations", new CreateReservationRequest
+        {
+            GoodsCategories = new() { "household" },
+            FacilityId = 1,
+            UnitTypeId = 1,
+            StorageUnitId = 101,
+            StartDate = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(1),
+            DurationMonths = 1,
+            IdempotencyKey = "idem-dev-sim-001"
+        });
+        Assert.Equal(HttpStatusCode.Created, createResp.StatusCode);
+        var rsv = (await createResp.Content.ReadFromJsonAsync<ApiResponse<CreateReservationResponse>>(JsonOpts))!.Data!;
+
+        var checkoutResp = await client.PostAsJsonAsync("/api/v1/payments/checkout", new CreateCheckoutRequest
+        {
+            ReservationId = rsv.ReservationId,
+            PaymentMethod = "bank_transfer"
+        });
+        checkoutResp.EnsureSuccessStatusCode();
+        var checkout = (await checkoutResp.Content.ReadFromJsonAsync<ApiResponse<CheckoutResponse>>(JsonOpts))!.Data!;
+
+        // Simulate SePay webhook in Development
+        var simResp = await client.PostAsync($"/api/v1/dev/sepay/simulate-paid/{checkout.InvoiceId}", null);
+        simResp.EnsureSuccessStatusCode();
+        var simData = (await simResp.Content.ReadFromJsonAsync<ApiResponse<SePayWebhookResultDto>>(JsonOpts))!.Data!;
+        Assert.True(simData.Processed);
+        Assert.Equal("confirmed_full", simData.Action);
+        Assert.Equal(checkout.InvoiceId, simData.InvoiceId);
+        Assert.Equal(rsv.ReservationId, simData.ReservationId);
+
+        // Status endpoint reflects paid + confirmed; D13/D16 (#52): no check-in QR token
+        var statusDto = (await client.GetFromJsonAsync<ApiResponse<PaymentStatusDto>>($"/api/v1/payments/{checkout.PaymentId}/status", JsonOpts))!.Data!;
+        Assert.Equal("paid", statusDto.InvoiceStatus);
+        Assert.Equal("confirmed", statusDto.ReservationStatus);
+        Assert.Null(statusDto.CheckInQrToken);
+
+        // Calling again is safe & idempotent
+        var replayResp = await client.PostAsync($"/api/v1/dev/sepay/simulate-paid/{checkout.InvoiceId}", null);
+        replayResp.EnsureSuccessStatusCode();
+        var replayData = (await replayResp.Content.ReadFromJsonAsync<ApiResponse<SePayWebhookResultDto>>(JsonOpts))!.Data!;
+        Assert.True(replayData.Processed);
+        Assert.Equal("already_paid", replayData.Action);
     }
 }

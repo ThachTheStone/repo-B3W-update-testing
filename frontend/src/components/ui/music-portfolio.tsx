@@ -23,7 +23,7 @@ export const TimeDisplay = ({ CONFIG = {} }: { CONFIG?: any }) => {
       };
       const formatter = new Intl.DateTimeFormat("en-US", options);
       const parts = formatter.formatToParts(now);
-      
+
       setTime({
         hours: parts.find(part => part.type === "hour")?.value || '',
         minutes: parts.find(part => part.type === "minute")?.value || '',
@@ -106,7 +106,7 @@ export const ProjectItem = ({
   }, [isActive, project]);
 
   return (
-    <li 
+    <li
       ref={setItemRef}
       className={`project-item ${isActive ? 'active' : ''} ${isIdle ? 'idle' : ''}`}
       onMouseEnter={() => onMouseEnter(index, project.image)}
@@ -158,7 +158,7 @@ const MusicPortfolio = ({
 }) => {
   const [activeIndex, setActiveIndex] = useState(-1);
   const [isIdle, setIsIdle] = useState(true);
-  
+
   const backgroundRef = useRef<HTMLDivElement>(null);
   const containerRef = useRef<HTMLElement>(null);
   const idleTimerRef = useRef<any>(null);
@@ -179,31 +179,31 @@ const MusicPortfolio = ({
   // Start idle animation
   const startIdleAnimation = useCallback(() => {
     if (idleAnimationRef.current) return;
-    
+
     const timeline = gsap.timeline({
       repeat: -1,
       repeatDelay: 2
     });
-    
+
     projectItemsRef.current.forEach((item, index) => {
       if (!item) return;
-      
+
       const hideTime = 0 + index * 0.05;
       const showTime = 0 + (PROJECTS_DATA.length * 0.05 * 0.5) + index * 0.05;
-      
+
       timeline.to(item, {
         opacity: 0.15,
         duration: 0.1,
         ease: "power2.inOut"
       }, hideTime);
-      
+
       timeline.to(item, {
         opacity: 1,
         duration: 0.1,
         ease: "power2.inOut"
       }, showTime);
     });
-    
+
     idleAnimationRef.current = timeline;
     if (CALLBACKS.onIdleStart) CALLBACKS.onIdleStart();
   }, [PROJECTS_DATA.length, CALLBACKS]);
@@ -213,7 +213,7 @@ const MusicPortfolio = ({
     if (idleAnimationRef.current) {
       idleAnimationRef.current.kill();
       idleAnimationRef.current = null;
-      
+
       projectItemsRef.current.forEach(item => {
         if (item) {
           gsap.set(item, { opacity: 1 });
@@ -227,7 +227,7 @@ const MusicPortfolio = ({
     if (idleTimerRef.current) {
       clearTimeout(idleTimerRef.current);
     }
-    
+
     idleTimerRef.current = setTimeout(() => {
       if (activeIndex === -1) {
         setIsIdle(true);
@@ -249,16 +249,16 @@ const MusicPortfolio = ({
     if (debounceRef.current) {
       clearTimeout(debounceRef.current);
     }
-    
+
     stopIdleAnimation();
     stopIdleTimer();
     setIsIdle(false);
-    
+
     if (activeIndex === index) return;
-    
+
     setActiveIndex(index);
     if (CALLBACKS.onProjectHover) CALLBACKS.onProjectHover(PROJECTS_DATA[index]);
-    
+
     if (imageUrl && backgroundRef.current) {
       // Show background with animation
       const bg = backgroundRef.current;
@@ -266,7 +266,7 @@ const MusicPortfolio = ({
       bg.style.transform = "translate(-50%, -50%) scale(1.15)";
       bg.style.backgroundImage = `url(${imageUrl})`;
       bg.style.opacity = "1";
-      
+
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
           bg.style.transition = "opacity 0.6s ease, transform 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94)";
@@ -288,13 +288,13 @@ const MusicPortfolio = ({
     if (debounceRef.current) {
       clearTimeout(debounceRef.current);
     }
-    
+
     setActiveIndex(-1);
-    
+
     if (backgroundRef.current) {
       backgroundRef.current.style.opacity = "0";
     }
-    
+
     if (CALLBACKS.onContainerLeave) CALLBACKS.onContainerLeave();
     startIdleTimer();
   }, [startIdleTimer, CALLBACKS]);
@@ -316,7 +316,7 @@ const MusicPortfolio = ({
 
   return (
     <div className={`music-portfolio-wrapper ${className}`}>
-      <main 
+      <main
         ref={containerRef}
         className={`portfolio-container ${activeIndex !== -1 ? 'has-active' : ''}`}
         onMouseLeave={handleContainerMouseLeave}
@@ -351,11 +351,11 @@ const MusicPortfolio = ({
         </ul>
       </main>
 
-      <div 
+      <div
         ref={backgroundRef}
-        className="background-image" 
-        id="backgroundImage" 
-        role="img" 
+        className="background-image"
+        id="backgroundImage"
+        role="img"
         aria-hidden="true"
       />
 

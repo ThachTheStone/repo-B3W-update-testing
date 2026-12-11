@@ -97,7 +97,7 @@ export default function StaffMoveOuts() {
     <div className="relative min-h-screen text-[#0b1c30]">
       <PageBackground />
       <main className="mx-auto max-w-[1320px] px-4 py-6 lg:px-6">
-        <Link to="/staff-dashboard" className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{t("staff_inspections.back", "← Bảng điều khiển Nhân viên")}</Link>
+        <Link to="/staff/dashboard" className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{t("staff_inspections.back", "← Bảng điều khiển Nhân viên")}</Link>
         <div className="mt-4 flex items-center justify-between gap-3">
           <h1 className="text-2xl font-bold">{t("staff.moveout_tab", "Trả kho")}</h1>
           <button type="button" disabled={loading} onClick={() => load(query)} className="rounded-lg border bg-white px-4 py-2 text-sm disabled:opacity-50">{t("common.refresh", "Làm mới")}</button>

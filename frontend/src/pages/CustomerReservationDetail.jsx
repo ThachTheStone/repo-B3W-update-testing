@@ -1,3 +1,4 @@
+import { GoodsSummary } from "../components/BookingGoods";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import QRCode from "qrcode";
@@ -91,7 +92,7 @@ export default function CustomerReservationDetail() {
       <PageBackground />
       <Header active="billing" />
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8">
-        <Link to="/billing" className="text-sm text-zinc-900 dark:text-zinc-100">{t("common.back", "Back to invoices")}</Link>
+        <Link to="/customer/billing" className="text-sm text-zinc-900 dark:text-zinc-100">{t("common.back", "Back to invoices")}</Link>
         <h1 className="mt-4 text-2xl font-bold">{t("common.details", "Reservation Details")}</h1>
         {loading ? (
           <p role="status" className="mt-4">{t("common.loading", "Loading reservation...")}</p>
@@ -129,6 +130,7 @@ export default function CustomerReservationDetail() {
                 </div>
               ))}
             </dl>
+            <GoodsSummary categories={detail.goodsCategories} description={detail.goodsDescription} />
             {detail.checkInInstructions && (
               <section>
                 <h2 className="font-bold">{t("access.keypad_instructions", "Check-in instructions")}</h2>

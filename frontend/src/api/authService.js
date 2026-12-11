@@ -55,6 +55,7 @@ export const authService = {
   },
 
   logout() {
+    sessionStorage.removeItem("gobox:qr-payment-order");
     sessionStorage.removeItem(STORAGE_KEYS.ACCESS_TOKEN);
     sessionStorage.removeItem(STORAGE_KEYS.CURRENT_USER);
     localStorage.removeItem(STORAGE_KEYS.ACCESS_TOKEN);

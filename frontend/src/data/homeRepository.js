@@ -1,3 +1,4 @@
+import { storageSizeCode, storageSizeLabel } from "../domain/usecases/storageSize.js";
 // Data layer: content & listing source for the Home (storage search & reservation) page.
 
 export function getStorageTypeFilters() {
@@ -11,15 +12,10 @@ export function getStorageTypeFilters() {
   ];
 }
 
-export function getSizeFilters() {
-  return [
-    { id: "all", label: "All Sizes" },
-    { id: "mini", label: "Mini (1 m²)" },
-    { id: "small", label: "Small (3 m²)" },
-    { id: "medium", label: "Medium (6 m²)" },
-    { id: "large", label: "Large (10 m²)" },
-    { id: "xlarge", label: "Extra Large (16 m²)" },
-  ];
+export function getSizeFilters(unitTypes = []) {
+  const codes = new Set(unitTypes.map(storageSizeCode));
+  return [{ id: "all", label: "All Sizes" }, ...["small", "medium", "large"]
+    .filter(code => codes.has(code)).map(code => ({ id: code, label: storageSizeLabel(code) }))];
 }
 
 export function getRentalTerms() {
@@ -31,39 +27,12 @@ export function getRentalTerms() {
   ];
 }
 
-export function getSizeGuideTabs() {
-  return [
-    {
-      id: "mini",
-      label: "1.0m × 1.0m (1 m²)",
-      title: "Mini Smart Dry Locker",
-      desc: "Compact high-security dry locker. Ideal for luggage, confidential documents, electronic devices, and personal items.",
-    },
-    {
-      id: "small",
-      label: "1.5m × 2.0m (3 m²)",
-      title: "Small Storage (Dry Goods & Chilled Seafood)",
-      desc: "Ambient dry goods storage (S-DRY) or chilled cold storage (S-SEAFOOD). Fits 15-20 boxes, small furniture, or fresh fishery samples.",
-    },
-    {
-      id: "medium",
-      label: "2.0m × 3.0m (6 m²)",
-      title: "Medium Storage (Dry, Deep Freeze & Warm)",
-      desc: "Spacious dry storage (M-DRY), sub-zero seafood freezer (M-SEAFOOD), or heated warm room (M-WARM). Fits 1-2 room apartment furniture or frozen seafood stock.",
-    },
-    {
-      id: "large",
-      label: "2.5m × 4.0m (10 m²)",
-      title: "Large Heated Warm Storage (22°C–26°C)",
-      desc: "Heated constant-temperature storage (L-WARM). Protects wooden musical instruments, delicate audio gear, and art crafts against humidity.",
-    },
-    {
-      id: "xlarge",
-      label: "4.0m × 4.0m (16 m²)",
-      title: "Extra Large Climate-Controlled Storage",
-      desc: "Commercial enterprise dual climate-controlled storage (XL-CLIMATE) with 48 m³ volume. Fits commercial palletized inventory and logistic supplies.",
-    },
-  ];
+export function getSizeGuideTabs(unitTypes = []) {
+  return ["small", "medium", "large"].flatMap(code => {
+    const unit = unitTypes.find(type => storageSizeCode(type) === code);
+    return unit ? [{ id: code, label: `${unit.widthM}m × ${unit.lengthM}m (${unit.areaM2} m²)`,
+      title: storageSizeLabel(code), desc: unit.description || "" }] : [];
+  });
 }
 
 export function getHomeHighlights() {

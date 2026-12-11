@@ -27,8 +27,8 @@
   display: inline-flex;
   padding: 0.5rem;
   border-radius: 0.5rem;
-  background-color: #eff6ff;
-  color: #2563eb;
+  background-color: #eaf4fc;
+  color: #3f6593;
 }
 
 .audit-detail-title h3 {
@@ -70,7 +70,7 @@
 }
 
 .audit-request button:hover {
-  color: #0f172a;
+  color: #1b3554;
 }
 
 .audit-detail-toolbar {
@@ -136,7 +136,7 @@
 }
 
 .audit-after {
-  color: #0f172a;
+  color: #1b3554;
   font-weight: 500;
   word-break: break-all;
 }
@@ -193,7 +193,7 @@
 
 .audit-raw summary {
   cursor: pointer;
-  color: #2563eb;
+  color: #3f6593;
   font-weight: 500;
   display: inline-flex;
   align-items: center;
@@ -208,7 +208,7 @@
 }
 
 .audit-raw-grid pre {
-  background: #0f172a;
+  background: #1b3554;
   color: #f8fafc;
   padding: 0.75rem;
   border-radius: 0.375rem;

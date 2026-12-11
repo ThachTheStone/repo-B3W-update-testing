@@ -144,6 +144,13 @@ public partial class CustomerRentalService
         if (agreement.MoveOutRequest != null && agreement.MoveOutRequest.Status != MoveOutStatusConstants.Cancelled)
         {
             var mo = agreement.MoveOutRequest;
+            // Issue #60 (3): the customer UI reads bank details and refund state from here, not from localStorage.
+            var latestRefund = await _dbContext.Refunds
+                .AsNoTracking()
+                .Where(r => r.AgreementId == agreement.Id)
+                .OrderByDescending(r => r.CreatedAt)
+                .Select(r => new { r.Status, r.Amount, r.RefundedAt })
+                .FirstOrDefaultAsync(cancellationToken);
             pendingMoveOutDto = new MoveOutResponseDto(
                 Id: mo.Id,
                 AgreementId: mo.AgreementId,
@@ -152,7 +159,13 @@ public partial class CustomerRentalService
                 Reason: mo.Reason,
                 CreatedAt: mo.CreatedAt,
                 MoveOutRequestId: mo.Id,
-                MoveOutQrToken: _qrTokenService?.IssueToken("move_out", agreement.ReservationId > 0 ? agreement.ReservationId : null, agreement.Id, customerId, agreement.FacilityId, TimeSpan.FromDays(14))
+                MoveOutQrToken: null, // D16 (#52): no move-out QR
+                BankName: mo.BankName,
+                BankAccountNo: mo.BankAccountNo,
+                BankAccountHolder: mo.BankAccountHolder,
+                RefundStatus: latestRefund?.Status,
+                RefundAmount: latestRefund?.Amount,
+                RefundedAt: latestRefund?.RefundedAt
             );
         }
 
@@ -455,14 +468,6 @@ public partial class CustomerRentalService
         if (agreement == null)
             throw AppException.FromError(RentalErrors.AgreementNotFound);
 
-        var facilityTzStr = await _dbContext.Facilities
-            .AsNoTracking()
-            .Where(f => f.Id == agreement.FacilityId)
-            .Select(f => f.Timezone)
-            .FirstOrDefaultAsync(cancellationToken);
-        var tz = TimeZoneHelper.ResolveTimeZone(facilityTzStr, _rentalSettings.DefaultTimezone);
-        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, tz).DateTime);
-
         var originalDeposit = agreement.DepositSnapshot > 0 ? agreement.DepositSnapshot : agreement.DepositBalance;
         var depositBalance = agreement.DepositBalance;
         var estimatedCleaning = 0m;
@@ -470,32 +475,20 @@ public partial class CustomerRentalService
 
         var unpaidInvoices = await _dbContext.Invoices
             .AsNoTracking()
-            .Where(i => i.AgreementId == agreementId &&
-                        (i.Status == InvoiceStatusConstants.Overdue ||
-                         i.Status == InvoiceStatusConstants.Open ||
-                         i.Status == InvoiceStatusConstants.PartiallyPaid) &&
-                        (i.BillingPeriod == null || !i.BillingPeriod.StartsWith(TransferConstants.BillingPeriodPrefix)))
+            .Where(MoveOutDebtSettlement.IsUnpaidRentInvoice(agreementId))
             .ToListAsync(cancellationToken);
 
-        var unpaidDebt = unpaidInvoices.Sum(i => Math.Max(0m, i.TotalAmount - i.PaidAmount));
+        var unpaidDebt = unpaidInvoices.Sum(MoveOutDebtSettlement.Outstanding);
 
-        decimal estimatedUnusedRentRefund = 0m;
-        decimal earlyTerminationFee = 0m;
+        // BR-FIN-02 (design doc 06/12, Flow 3 move-out step 4): refund = deposit - unpaid rent - approved charges.
+        // The preview must use the same formula as the move-out settlement (staff inspection), which does not
+        // refund unused rent. Issue #72: the old prorated "unused rent refund" (monthly rate / 30 x remaining days)
+        // could exceed the rent paid and showed the customer an amount the settlement never pays.
+        // Damage and cleaning charges are known only after the inspection, so the estimate shows them as 0.
+        const decimal estimatedUnusedRentRefund = 0m;
+        const decimal earlyTerminationFee = 0m;
 
-        if (requestedMoveOutDate.HasValue && requestedMoveOutDate.Value < agreement.EndDate)
-        {
-            var effectiveDate = requestedMoveOutDate.Value > today ? requestedMoveOutDate.Value : today;
-            var remainingDays = Math.Max(0, agreement.EndDate.DayNumber - effectiveDate.DayNumber);
-            if (remainingDays > 0 && agreement.MonthlyRateSnapshot > 0)
-            {
-                var rawUnused = Math.Round((agreement.MonthlyRateSnapshot / 30m) * remainingDays, 0, MidpointRounding.AwayFromZero);
-                var policyResult = await EvaluateEarlyMoveOutPolicyAsync(agreement, rawUnused, cancellationToken);
-                estimatedUnusedRentRefund = policyResult.UnusedRentRefund;
-                earlyTerminationFee = policyResult.EarlyTerminationFee;
-            }
-        }
-
-        var estimatedNetRefund = Math.Max(0m, depositBalance + estimatedUnusedRentRefund - (estimatedCleaning + estimatedRepair + unpaidDebt + earlyTerminationFee));
+        var estimatedNetRefund = Math.Max(0m, depositBalance - (estimatedCleaning + estimatedRepair + unpaidDebt));
 
         var note = unpaidInvoices.Any()
             ? $"{_rentalSettings.DefaultRefundPreviewNote} Khoản khấu trừ công nợ bao gồm tất cả các hóa đơn mở và quá hạn chưa thanh toán của hợp đồng."
@@ -515,41 +508,6 @@ public partial class CustomerRentalService
             EstimatedUnusedRentRefund: estimatedUnusedRentRefund,
             EarlyTerminationFee: earlyTerminationFee
         );
-    }
-
-    private async Task<(decimal UnusedRentRefund, decimal EarlyTerminationFee)> EvaluateEarlyMoveOutPolicyAsync(
-        RentalAgreement agreement,
-        decimal rawUnusedRent,
-        CancellationToken cancellationToken)
-    {
-        var policy = await _dbContext.PolicyVersions
-            .AsNoTracking()
-            .Where(p => p.PolicyType == PolicyType.Cancellation.ToDbValue() || p.PolicyType == PolicyType.MoveOut.ToDbValue())
-            .OrderByDescending(p => p.ValidFrom)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        decimal unusedPercent = 100m;
-        decimal earlyFeePercent = 0m;
-
-        if (!string.IsNullOrWhiteSpace(policy?.Content))
-        {
-            try
-            {
-                using var doc = JsonDocument.Parse(policy.Content);
-                if (doc.RootElement.TryGetProperty("unused_rent_refund_percent", out var up) && up.TryGetDecimal(out var upVal))
-                    unusedPercent = Math.Clamp(upVal, 0m, 100m);
-                if (doc.RootElement.TryGetProperty("early_termination_fee_percent", out var fp) && fp.TryGetDecimal(out var fpVal))
-                    earlyFeePercent = Math.Clamp(fpVal, 0m, 100m);
-            }
-            catch (JsonException)
-            {
-                // Ignore malformed policy JSON and keep safe defaults.
-            }
-        }
-
-        var unusedRefund = Math.Round(rawUnusedRent * (unusedPercent / 100m), 0, MidpointRounding.AwayFromZero);
-        var earlyFee = Math.Round(rawUnusedRent * (earlyFeePercent / 100m), 0, MidpointRounding.AwayFromZero);
-        return (unusedRefund, earlyFee);
     }
 
     private async Task<RenewAgreementResponseDto> RenewAgreementV1InternalAsync(
@@ -818,5 +776,116 @@ public partial class CustomerRentalService
             TotalDueAmount: totalDueAmount,
             CheckoutRequired: totalDueAmount > 0m
         );
+    }
+
+    private const int IllustrativeMapRows = 3;
+    private const int IllustrativeMapCols = 4;
+    private const int IllustrativeExpectedUnits = IllustrativeMapRows * IllustrativeMapCols;
+
+    public async Task<CustomerUnitLocationMapDto> GetUnitLocationMapAsync(
+        long customerId,
+        long agreementId,
+        CancellationToken cancellationToken = default)
+    {
+        var agreement = await _dbContext.RentalAgreements
+            .AsNoTracking()
+            .Include(a => a.Facility)
+            .Include(a => a.UnitAllocations)
+                .ThenInclude(ua => ua.StorageUnit)
+                    .ThenInclude(u => u!.Area)
+                        .ThenInclude(ar => ar!.ParentArea)
+            .FirstOrDefaultAsync(a => a.Id == agreementId, cancellationToken);
+
+        if (agreement == null)
+            throw AppException.FromError(RentalErrors.AgreementNotFound);
+
+        if (agreement.CustomerId != customerId)
+            throw AppException.FromError(RentalErrors.AccessForbidden);
+
+        var facilityAddress = string.Join(", ",
+            new[] { agreement.Facility?.AddressLine, agreement.Facility?.City }
+                .Where(s => !string.IsNullOrWhiteSpace(s)));
+
+        var activeAlloc = agreement.UnitAllocations
+            .Where(ua => ua.StorageUnit != null)
+            .OrderByDescending(ua => string.Equals(ua.Status, AllocationStatusConstants.Active, StringComparison.OrdinalIgnoreCase))
+            .ThenByDescending(ua => ua.Id)
+            .FirstOrDefault();
+
+        var assignedUnit = activeAlloc?.StorageUnit;
+
+        var dto = new CustomerUnitLocationMapDto
+        {
+            AgreementId = agreement.Id,
+            AgreementNo = agreement.AgreementNo,
+            FacilityId = agreement.FacilityId,
+            FacilityName = agreement.Facility?.Name ?? string.Empty,
+            FacilityAddress = facilityAddress,
+            HasAssignedUnit = assignedUnit != null,
+            AssignedUnitId = assignedUnit?.Id,
+            AssignedUnitCode = assignedUnit?.UnitCode,
+            FloorLabel = assignedUnit?.FloorLabel,
+            ZoneLabel = assignedUnit?.ZoneLabel,
+            AssignedAreaId = assignedUnit?.AreaId,
+            AssignedAreaCode = assignedUnit?.Area?.Code,
+            AssignedAreaName = assignedUnit?.Area?.Name,
+            ParentAreaName = assignedUnit?.Area?.ParentArea?.Name,
+            HasMapLayout = false,
+            IsIllustrative = true,
+            Rows = IllustrativeMapRows,
+            Columns = IllustrativeMapCols,
+            ExpectedUnitCount = IllustrativeExpectedUnits,
+            ActualUnitCount = 0,
+            Units = new List<CustomerUnitMapSlotDto>()
+        };
+
+        if (assignedUnit == null)
+        {
+            dto.LayoutIssueCode = "unit_unassigned";
+            return dto;
+        }
+
+        // Load all listed units in the agreement's facility regardless of occupancy/rental status
+        // so the 3x4 illustrative grid stays completely stable across customers and status transitions.
+        var rawUnits = await _dbContext.StorageUnits
+            .AsNoTracking()
+            .Where(u => u.FacilityId == agreement.FacilityId && u.IsListed)
+            .Select(u => new { u.Id, u.UnitCode })
+            .ToListAsync(cancellationToken);
+
+        var orderedUnits = rawUnits
+            .OrderBy(u => u.UnitCode, StringComparer.Ordinal)
+            .ThenBy(u => u.Id)
+            .ToList();
+
+        dto.ActualUnitCount = orderedUnits.Count;
+
+        if (orderedUnits.Count != IllustrativeExpectedUnits)
+        {
+            dto.LayoutIssueCode = "unit_count_mismatch";
+            return dto;
+        }
+
+        var assignedIndex = orderedUnits.FindIndex(u => u.Id == assignedUnit.Id);
+        if (assignedIndex < 0)
+        {
+            dto.LayoutIssueCode = "assigned_unit_not_in_facility_map";
+            return dto;
+        }
+
+        dto.Units = orderedUnits
+            .Select((u, idx) => new CustomerUnitMapSlotDto
+            {
+                UnitId = u.Id,
+                UnitCode = u.UnitCode,
+                RowIndex = idx / IllustrativeMapCols,
+                ColIndex = idx % IllustrativeMapCols,
+                IsCustomerUnit = u.Id == assignedUnit.Id
+            })
+            .ToList();
+
+        dto.HasMapLayout = true;
+        dto.LayoutIssueCode = null;
+        return dto;
     }
 }

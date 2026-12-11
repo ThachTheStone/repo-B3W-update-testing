@@ -360,6 +360,8 @@ public partial class FacilityManagerService : IFacilityManagerService
             .Include(r => r.Agreement)
                 .ThenInclude(a => a!.Inspections)
                     .ThenInclude(i => i.InspectionItems)
+            .Include(r => r.Agreement)
+                .ThenInclude(a => a!.MoveOutRequest)
             .Include(r => r.RefundApproval)
             .Where(r => r.Agreement != null && r.Agreement.FacilityId == facilityId)
             .OrderByDescending(r => r.CreatedAt)
@@ -367,6 +369,8 @@ public partial class FacilityManagerService : IFacilityManagerService
 
         var result = refunds.Select(r =>
         {
+            var refundType = ResolveRefundType(r);
+            var isDepositSettlement = refundType == RefundTypeDepositSettlement;
             var deposit = r.Agreement?.DepositSnapshot ?? 0m;
             if (deposit <= 0m && r.Amount > 0m)
             {
@@ -389,13 +393,25 @@ public partial class FacilityManagerService : IFacilityManagerService
                 .Where(i => i.Status == InvoiceStatusConstants.Overdue)
                 .Sum(i => i.TotalAmount - i.PaidAmount) ?? 0m;
 
-            var recordedDeduction = (deposit > r.Amount && r.Amount > 0m) ? (deposit - r.Amount) : 0m;
-            var estimatedDeductions = Math.Max(recordedDeduction, Math.Max(inspectionDamage, unpaidDamages + overdueDebt));
-            var recommendedRefund = (r.Amount > 0m && r.Amount <= deposit && recordedDeduction > 0m)
-                ? r.Amount
-                : Math.Max(0m, deposit - estimatedDeductions);
+            decimal estimatedDeductions;
+            decimal recommendedRefund;
+            if (!isDepositSettlement)
+            {
+                // Issue #103: cancellation / late / overpayment refunds were already priced by the
+                // cancellation or payment policy when created. Do not recompute them from the deposit.
+                estimatedDeductions = 0m;
+                recommendedRefund = r.Amount;
+            }
+            else
+            {
+                var recordedDeduction = (deposit > r.Amount && r.Amount > 0m) ? (deposit - r.Amount) : 0m;
+                estimatedDeductions = Math.Max(recordedDeduction, Math.Max(inspectionDamage, unpaidDamages + overdueDebt));
+                recommendedRefund = (r.Amount > 0m && r.Amount <= deposit && recordedDeduction > 0m)
+                    ? r.Amount
+                    : Math.Max(0m, deposit - estimatedDeductions);
+            }
 
-            var (bankName, accNumber, holder, _) = ExtractBankInfo(r.Reason);
+            var (bankName, accNumber, holder, _) = RefundBankInfo(r);
 
             return new ManagerRefundApprovalDto
 
@@ -433,6 +449,8 @@ public partial class FacilityManagerService : IFacilityManagerService
 
                 RecommendedRefundAmount = recommendedRefund,
 
+                RefundType = refundType,
+
                 BankName = bankName,
 
                 BankAccountNumber = accNumber,
@@ -452,6 +470,28 @@ public partial class FacilityManagerService : IFacilityManagerService
     }
 
 
+
+    internal const string RefundTypeDepositSettlement = "deposit_settlement";
+    internal const string RefundTypeCancellation = "cancellation";
+    internal const string RefundTypePaymentAdjustment = "payment_adjustment";
+
+    /// <summary>
+    /// Issue #103: classify a refund so only move-out deposit settlements are recomputed as
+    /// deposit minus deductions. Cancellation, late-payment and overpayment refunds keep their amount.
+    /// </summary>
+    internal static string ResolveRefundType(Refund refund)
+    {
+        var key = refund.IdempotencyKey ?? string.Empty;
+        if (key.StartsWith("REFUND-CANCEL-", StringComparison.OrdinalIgnoreCase)
+            || key.StartsWith("REFUND-EMERGENCY-CANCEL-", StringComparison.OrdinalIgnoreCase))
+            return RefundTypeCancellation;
+
+        if (key.StartsWith("REFUND-LATE-", StringComparison.OrdinalIgnoreCase)
+            || key.StartsWith("REFUND-OVERPAY-", StringComparison.OrdinalIgnoreCase))
+            return RefundTypePaymentAdjustment;
+
+        return RefundTypeDepositSettlement;
+    }
 
     public async Task<ManagerRefundDecisionDto> DecideRefundApprovalAsync(
 
@@ -539,6 +579,16 @@ public partial class FacilityManagerService : IFacilityManagerService
             {
 
                 approvedAmount = request.OverrideAmount.Value;
+
+            }
+
+            else if (ResolveRefundType(refund) != RefundTypeDepositSettlement)
+
+            {
+
+                // Issue #103: non-deposit refunds keep the amount priced by the cancellation/payment policy.
+
+                approvedAmount = refund.Amount;
 
             }
 

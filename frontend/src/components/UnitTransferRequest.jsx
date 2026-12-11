@@ -31,11 +31,11 @@ function formatUnitDimension(len, wid, area) {
   return `${l}m × ${w}m (${a} m²)`;
 }
 
-export default function UnitTransferRequest({ agreementId, unitId, facilityId, currentFacilityName = "" }) {
+export default function UnitTransferRequest({ agreementId, unitId, facilityId, currentFacilityName = "", embedded = false, portalContainerRef }) {
   const resolvedAgreementId = agreementId || unitId;
   const { t, translateStatus, lang } = useLanguage();
   const isVi = lang === "vi";
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(embedded);
   const [facilities, setFacilities] = useState([]);
   const [facilitiesLoading, setFacilitiesLoading] = useState(false);
   const [transferMode, setTransferMode] = useState("same_facility");
@@ -500,7 +500,7 @@ export default function UnitTransferRequest({ agreementId, unitId, facilityId, c
           </div>
         </div>
       </div>,
-      document.body
+      portalContainerRef?.current || document.body
     );
 
   if (result) {
@@ -519,7 +519,7 @@ export default function UnitTransferRequest({ agreementId, unitId, facilityId, c
             <span aria-hidden="true" className="material-symbols-outlined text-2xl text-emerald-600">check_circle</span>
             <div><p className="text-sm font-bold">{t("transfer.payment_success", "Thanh toán chuyển kho thành công")}</p><p className="mt-1 text-xs">{Number(result.paidAmount ?? result.totalPaidAmount).toLocaleString("vi-VN")} VND · #{result.id}</p></div>
             <button type="button" aria-label={t("common.close", "Đóng thông báo")} onClick={() => setPaymentNotice(false)} className="rounded-lg p-1 hover:bg-emerald-50"><span aria-hidden="true" className="material-symbols-outlined text-lg">close</span></button>
-          </div>, document.body
+          </div>, portalContainerRef?.current || document.body
         )}
         <div className="flex items-center justify-between border-b border-blue-100 dark:border-zinc-800 pb-2.5">
           <div className="flex items-center gap-2 font-bold text-slate-900 dark:text-zinc-100 text-sm">
@@ -698,7 +698,7 @@ const otherFacilities = facilities.filter((f) => String(f.id) !== String(facilit
 return (
   <>
     {confirmCancelModal}
-    <details open={open} onToggle={(event) => setOpen(event.currentTarget.open)} className="text-xs group">
+    <details open={open} onToggle={(event) => setOpen(event.currentTarget.open)} className={`text-xs group ${embedded ? "rental-embedded-form" : ""}`}>
       <summary className="cursor-pointer font-semibold text-zinc-900 dark:text-zinc-100 hover:text-blue-600 dark:hover:text-blue-400 flex items-center justify-between transition-colors select-none py-0.5">
         <span className="flex items-center gap-2">
           <span className="material-symbols-outlined text-[18px] text-blue-600">swap_horiz</span>
@@ -830,7 +830,7 @@ return (
                 <div>
                   <p className="font-bold text-slate-900 dark:text-zinc-100">{selectedUnitType.name}</p>
                   <p className="text-[11px] text-slate-500 dark:text-zinc-400">
-                    {selectedUnitType.lengthM}m × {selectedUnitType.widthM}m × {selectedUnitType.heightM}m 
+                    {selectedUnitType.lengthM}m × {selectedUnitType.widthM}m × {selectedUnitType.heightM}m
                     {selectedUnitType.areaM2 ? ` • ${selectedUnitType.areaM2} m²` : ""}
                     {selectedUnitType.volumeM3 ? ` • ${selectedUnitType.volumeM3} m³` : ""}
                   </p>
@@ -845,7 +845,7 @@ return (
 
         <label className="block font-semibold text-slate-600 dark:text-zinc-400">
           {t("transfer.effective_date", "Target Date")}
-          <DatePicker
+          <DatePicker portalContainerRef={portalContainerRef}
             required
             min={localDate()}
             value={requestedEffectiveDate}

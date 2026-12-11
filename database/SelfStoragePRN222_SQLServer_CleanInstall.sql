@@ -95,6 +95,7 @@ CREATE TABLE [core].roles (
         'storage_customer',
         'facility_staff',
         'facility_manager',
+        'business_operations_manager',
         'system_administrator'
     ))
 );
@@ -207,6 +208,10 @@ CREATE INDEX facility_areas_parent_area_id_idx ON [core].facility_areas (parent_
     WHERE parent_area_id IS NOT NULL;
 
 CREATE TABLE [core].unit_types (
+    storage_mode nvarchar(16) NULL,
+    size_code nvarchar(16) NULL,
+    is_bookable bit NOT NULL DEFAULT 1,
+
     id bigint IDENTITY(1,1) PRIMARY KEY,
     code nvarchar(255) NOT NULL UNIQUE,
     name nvarchar(255) NOT NULL,
@@ -403,6 +408,10 @@ CREATE TABLE [core].promotion_rules (
 CREATE INDEX promotion_rules_promotion_id_idx ON [core].promotion_rules (promotion_id);
 
 CREATE TABLE [core].reservations (
+    goods_categories_json nvarchar(1000) NULL,
+    goods_description nvarchar(1000) NULL,
+    assigned_staff_id bigint NULL REFERENCES [core].employee_profiles(user_id) ON DELETE NO ACTION,
+    assigned_at datetimeoffset(7) NULL,
     id bigint IDENTITY(1,1) PRIMARY KEY,
     reservation_code nvarchar(255) NOT NULL UNIQUE,
     customer_id bigint NOT NULL REFERENCES [core].customer_profiles(user_id) ON DELETE NO ACTION,
@@ -2523,7 +2532,8 @@ VALUES
     (1, 'storage_customer', 'Storage Customer', 'Customer who rents storage units'),
     (2, 'facility_staff', 'Facility Staff', 'On-site check-in, checkout and support staff'),
     (3, 'facility_manager', 'Facility Manager', 'Manager scoped to assigned facilities'),
-    (4, 'system_administrator', 'System Administrator', 'Accounts, authorization and audit administration');
+    (4, 'system_administrator', 'System Administrator', 'Accounts, authorization and audit administration'),
+    (5, 'business_operations_manager', 'Business Operations Manager', 'System-wide facilities, rental policies, pricing rules and operations reporting');
 
 SET IDENTITY_INSERT [core].[roles] OFF;
 
@@ -2549,7 +2559,7 @@ VALUES
     (2, 1),
     (3, 2),
     (4, 3),
-    (5, 3),
+    (5, 5),
     (6, 4);
 
 INSERT INTO [core].customer_profiles (

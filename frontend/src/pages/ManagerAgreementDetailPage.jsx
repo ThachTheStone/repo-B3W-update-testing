@@ -1,3 +1,4 @@
+import { GoodsSummary } from "../components/BookingGoods";
 import { useLanguage } from "../context/LanguageContext";
 import { useEffect, useState, useCallback } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
@@ -129,7 +130,7 @@ export default function ManagerAgreementDetailPage() {
       <div className="space-y-4 max-w-4xl mx-auto">
         <button
           type="button"
-          onClick={() => navigate("/manager-agreements")}
+          onClick={() => navigate("/manager/agreements")}
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-slate-900 transition cursor-pointer"
         >
           <ArrowLeft size={16} />
@@ -174,7 +175,7 @@ export default function ManagerAgreementDetailPage() {
       <div className="screen-only flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
         <div className="flex items-center gap-3">
           <Link
-            to="/manager-agreements"
+            to="/manager/agreements"
             className="rounded-lg border border-slate-200 bg-white p-2 text-slate-600 hover:bg-slate-50 transition cursor-pointer shadow-xs"
             title={t("common.back", "Quay lại danh sách")}
           >
@@ -229,7 +230,7 @@ export default function ManagerAgreementDetailPage() {
             <div>
               <div className="flex items-center gap-2 font-black tracking-wider text-slate-900 text-sm">
                 <Warehouse className="text-blue-600" size={20} />
-                <span>G1 SELF STORAGE SYSTEM</span>
+                <span>GOBOX SELF STORAGE SYSTEM</span>
               </div>
               <p className="text-[11px] text-slate-500 mt-0.5">
                 Hệ thống dịch vụ lưu trữ thông minh &amp; quản lý tự động 24/7
@@ -257,7 +258,7 @@ export default function ManagerAgreementDetailPage() {
               HỢP ĐỒNG CHO THUÊ Ô KHO LƯU TRỮ CÁ NHÂN
             </h2>
             <p className="text-xs text-slate-500 mt-1 italic">
-              (Số: <span className="font-mono font-bold text-slate-700">{agreement.agreementNo || agreement.id}</span> — Căn cứ Bộ luật Dân sự và Quy chế hoạt động của G1 Self Storage)
+              (Số: <span className="font-mono font-bold text-slate-700">{agreement.agreementNo || agreement.id}</span> — Căn cứ Bộ luật Dân sự và Quy chế hoạt động của GoBox Self Storage)
             </p>
           </div>
         </header>
@@ -313,6 +314,8 @@ export default function ManagerAgreementDetailPage() {
             </div>
           </div>
         </section>
+
+        <GoodsSummary categories={agreement.goodsCategories} description={agreement.goodsDescription} />
 
         {/* 2. Điều I: Thông tin các bên ký kết (Hai bên tham gia hợp đồng) */}
         <section className="page-break-inside-avoid space-y-3">
@@ -676,7 +679,7 @@ export default function ManagerAgreementDetailPage() {
             </h4>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="rounded-xl border border-slate-200 p-3.5 bg-white space-y-1.5">
-                <span className="font-bold text-blue-800 text-[11px] block">6.1. Về phía Bên A (G1 Self Storage):</span>
+                <span className="font-bold text-blue-800 text-[11px] block">6.1. Về phía Bên A (GoBox Self Storage):</span>
                 <p className="text-[11px] text-slate-600">
                   - Bảo đảm cơ sở vật chất, hệ thống chiếu sáng, camera an ninh 24/7 và hệ thống PCCC hoạt động ổn định.<br />
                   - Tạo điều kiện thuận lợi cho Bên B ra vào ô kho trong khung giờ hoạt động niêm yết.<br />
@@ -725,7 +728,7 @@ export default function ManagerAgreementDetailPage() {
               <div className="inline-block rounded-xl border border-blue-200 bg-blue-50/50 px-4 py-2.5 text-blue-900">
                 <div className="flex items-center justify-center gap-1.5 font-bold text-xs text-blue-800">
                   <CheckCircle2 size={16} className="text-blue-600" />
-                  <span>ĐÃ KÝ ĐIỆN TỬ BỞI HỆ THỐNG G1</span>
+                  <span>ĐÃ KÝ ĐIỆN TỬ BỞI HỆ THỐNG GOBOX</span>
                 </div>
                 <div className="text-[10px] text-slate-500 mt-1">
                   Thời điểm: {formatDateTime(agreement.createdAt)}
@@ -733,7 +736,7 @@ export default function ManagerAgreementDetailPage() {
               </div>
 
               <p className="font-bold text-slate-800">
-                BAN QUẢN LÝ CƠ SỞ KHO G1
+                BAN QUẢN LÝ CƠ SỞ KHO GOBOX
               </p>
             </div>
 
@@ -765,7 +768,7 @@ export default function ManagerAgreementDetailPage() {
           </div>
 
           <div className="mt-8 border-t border-slate-100 pt-3 text-center text-[10px] text-slate-400 italic">
-            Hợp đồng này được lưu trữ điện tử trên hệ thống quản lý G1 Self Storage và có giá trị pháp lý tương đương bản in giấy theo Luật Giao dịch điện tử.
+            Hợp đồng này được lưu trữ điện tử trên hệ thống quản lý GoBox Self Storage và có giá trị pháp lý tương đương bản in giấy theo Luật Giao dịch điện tử.
           </div>
         </section>
       </div>

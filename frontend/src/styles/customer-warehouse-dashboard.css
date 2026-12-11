@@ -1,0 +1,162 @@
+.warehouse-greeting,.warehouse-intro{color:var(--cp-muted)}
+.warehouse-hint{font-size:14px;color:var(--cp-muted);margin:0}
+.warehouse-model-button:hover{background:transparent!important}
+.warehouse-model-button[aria-disabled=true]{cursor:progress}
+.warehouse-scene{display:block;width:100%;height:auto;overflow:visible;transition:opacity .3s}
+.warehouse-arrival{animation:warehouse-arrive .75s cubic-bezier(.2,.7,.3,1) both;transform-origin:center bottom}
+.warehouse-body{transform-box:fill-box;transform-origin:center bottom}
+.warehouse-bubble{position:absolute;z-index:2;top:5%;left:50%;transform:translate(-50%,8px);padding:16px 24px;border:1px solid #c4b69e;border-radius:18px;background:#fffefa;color:#403b34;font-size:20px;font-weight:600;white-space:nowrap;box-shadow:0 8px 22px #6b563e12;opacity:0;visibility:hidden;transition:opacity .2s,transform .2s,visibility .2s;pointer-events:none}
+.warehouse-bubble:after{content:"";position:absolute;bottom:-9px;left:50%;width:16px;height:16px;background:#fffefa;border-right:1px solid #c4b69e;border-bottom:1px solid #c4b69e;transform:rotate(45deg)}
+.warehouse-model-button:is(:hover,:focus-visible) .warehouse-bubble,.is-opening .warehouse-bubble{opacity:1;visibility:visible;transform:var(--warehouse-bubble-visible, translate(-50%,0))}
+.warehouse-model-button:is(:hover,:focus-visible):not([aria-disabled=true]) .warehouse-body{animation:warehouse-ready 1.2s ease-in-out infinite}
+.warehouse-leaf{transform-box:fill-box}.warehouse-leaf-left{transform-origin:left center}.warehouse-leaf-right{transform-origin:right center}
+.warehouse-latch{transform-box:fill-box;transform-origin:20% center}
+.is-opening .warehouse-latch{animation:warehouse-unlatch .65s ease-in forwards}
+.is-opening .warehouse-leaf{animation:warehouse-swing 1.15s .5s cubic-bezier(.25,.1,.25,1) forwards}
+.is-opening .warehouse-roller{animation:warehouse-roll 1.15s .5s cubic-bezier(.25,.1,.25,1) forwards}
+.is-opening .warehouse-scene{animation:warehouse-enter .55s 1.65s ease-in forwards;transform-origin:50% 60%}
+.warehouse-secondary{display:inline-flex;align-items:center;gap:8px;padding:10px 24px;border:1px solid var(--cp-line);border-radius:5px;font-size:16px}.warehouse-secondary:hover{background:var(--cp-raised)}
+.warehouse-notices{max-width:760px;margin:20px auto 0;text-align:left;display:grid;gap:10px}
+.warehouse-notices:empty{display:none}
+.warehouse-notice{display:flex;align-items:center;gap:12px;border:1px solid var(--cp-line);border-radius:5px;background:var(--cp-raised);padding:14px 18px;font-size:15px}
+.warehouse-notice>span{flex:1}.warehouse-notice>svg{flex-shrink:0}.warehouse-notice strong{font-weight:600}
+.warehouse-loading{max-width:640px;margin:40px auto;height:260px;background:linear-gradient(135deg,transparent,#e8e3d8,transparent);border-radius:8px;display:grid;place-items:center;color:var(--cp-muted)}
+.warehouse-dashboard .customer-error{max-width:760px;margin:20px auto;text-align:left}
+@keyframes warehouse-arrive{from{opacity:0;transform:translateY(-24px)}70%{opacity:1;transform:translateY(2px)}to{transform:translateY(0)}}
+@keyframes warehouse-ready{0%,100%{transform:rotate(0)}20%{transform:rotate(-.45deg) translateX(-1px)}40%{transform:rotate(.45deg) translateX(1px)}60%{transform:rotate(-.25deg)}80%{transform:rotate(.15deg)}}
+@keyframes warehouse-unlatch{0%{transform:translate(0,0) rotate(0);opacity:1}35%{transform:translate(-12px,0) rotate(-8deg);opacity:1}100%{transform:translate(45px,100px) rotate(55deg);opacity:0}}
+@keyframes warehouse-swing{to{transform:scaleX(.07);filter:brightness(.7)}}
+@keyframes warehouse-roll{to{transform:translateY(-201px)}}
+@keyframes warehouse-enter{to{transform:scale(1.18);opacity:0}}
+@media(max-width:600px){.warehouse-stage{padding-top:58px}.warehouse-bubble{font-size:15px;padding:13px 16px;top:-16px;max-width:95%;white-space:normal;width:max-content}.warehouse-notice{flex-wrap:wrap;font-size:14px}.warehouse-notice strong{width:100%;padding-left:32px}.warehouse-factory{object-position:center}.warehouse-secondary{margin-bottom:24px}}
+@media(hover:none){.warehouse-bubble{opacity:1;visibility:visible;transform:var(--warehouse-bubble-visible, translate(-50%,0))}.warehouse-model-button:hover .warehouse-body{animation:none}}
+@media(prefers-reduced-motion:reduce){.warehouse-stage *{animation:none!important;transition:none!important}}
+
+/* Full scene below the natural-height sticky header, including mobile navigation. */
+.warehouse-page{display:flex;flex-direction:column;min-height:100dvh}
+.warehouse-page>header{flex-shrink:0}
+.customer-dashboard.warehouse-dashboard{position:relative;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;flex:1;width:100%;max-width:none;margin:0;padding:0;text-align:center}
+.warehouse-factory{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 54%;transform:scale(1.14);opacity:.58;pointer-events:none;z-index:-1}
+.warehouse-stage{position:relative;display:grid;place-items:center;flex:1;width:100%;min-height:340px;margin:0;padding:36px 0 12px}
+.warehouse-model-button{display:block;position:relative;width:min(1000px,96vw,max(360px,calc((100dvh - 160px)*1.525)));margin:0 auto;padding:0;border:0;background:transparent!important;box-shadow:none;cursor:pointer;color:inherit;-webkit-tap-highlight-color:transparent}
+.warehouse-preview-note{position:absolute;top:12px;left:12px;right:12px;z-index:2;font-size:13px;text-shadow:0 1px 4px #fffefa}
+.warehouse-dashboard>.warehouse-secondary{align-self:center;margin:0 16px 24px;background:#fffefaeb}
+.warehouse-notices{width:min(760px,calc(100% - 32px));margin:0 auto 24px}
+.warehouse-notice{background:#fffefaf2}
+@media(max-width:600px){.warehouse-stage{padding-top:58px}.warehouse-model-button{width:100%}.warehouse-factory{opacity:.52}}
+
+.unit-home {
+  flex: 1;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 0 auto;
+  padding: 8px clamp(16px, 4vw, 80px) 56px;
+}
+.unit-home-welcome {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding-bottom: 28px;
+  border-bottom: 1px solid var(--cp-line);
+}
+.unit-home-avatar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 60px;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #dbe9df;
+  color: #22543c;
+  font-size: 26px;
+  font-weight: 650;
+}
+.unit-home-avatar img, .unit-home-photo img { width: 100%; height: 100%; object-fit: cover; }
+.unit-home-welcome h1 { font-size: clamp(23px, 3vw, 36px); line-height: 1.15; font-weight: 650; overflow-wrap: anywhere; }
+.unit-home-welcome a {
+  margin-inline-start: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border: 1px solid var(--cp-line);
+  border-radius: 6px;
+  white-space: nowrap;
+}
+.unit-home-tasks { display: grid; gap: 10px; }
+.unit-home-tasks:not(:empty) { margin-top: 24px; }
+.unit-home-tasks > section { margin-bottom: 0; }
+.unit-home-title { display: flex; align-items: center; gap: 10px; font-size: 24px; font-weight: 650; margin: 30px 0 16px; }
+.unit-home-title small { font-size: 14px; color: var(--cp-muted); }
+.unit-home-empty { position: relative; isolation: isolate; overflow: hidden; text-align: center; border-radius: 10px; }
+@media(max-width: 600px) {
+  .unit-home-welcome { flex-wrap: wrap; gap: 12px; }
+  .unit-home-welcome h1 { flex: 1; }
+  .unit-home-avatar { width: 46px; }
+  .unit-home-welcome a { margin-inline-start: 0; }
+}
+
+.unit-home-welcome {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  padding-block: 0 16px;
+}
+.unit-home-summary { display: grid; justify-items: start; gap: 12px; min-width: 0; }
+.unit-home-summary a { margin: 0; }
+.unit-home-count {
+  display: inline-flex;
+  align-items: center;
+  gap: .35em;
+  flex-wrap: wrap;
+  line-height: 1.4;
+}
+.unit-home-count svg { margin-inline-end: 4px; }
+.warehouse-stage.warehouse-compact {
+  align-self: center;
+  width: clamp(210px, 22vw, 320px);
+  min-height: 0;
+  padding: 0;
+}
+.warehouse-compact .warehouse-model-button { width: 100%; }
+.warehouse-compact .warehouse-bubble {
+  --warehouse-bubble-visible: none;
+  transform-origin: 50% 100%;
+  top: 0;
+  left: auto;
+  right: 2%;
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  padding: 5px 12px;
+  font-size: 14px;
+}
+.warehouse-caption { display: block; text-align: center; font-weight: 600; }
+@media(max-width:600px) {
+  .unit-home-welcome { grid-template-columns: auto minmax(0,1fr); }
+  .warehouse-stage.warehouse-compact { grid-column: 1 / -1; justify-self: center; width: min(210px,100%); }
+}
+
+
+@media (prefers-reduced-motion: no-preference) {
+  .warehouse-compact .warehouse-arrival {
+    animation: warehouse-arrive .75s cubic-bezier(.2,.7,.3,1) both,
+               warehouse-float 3.8s .75s ease-in-out infinite;
+  }
+  .warehouse-compact.is-opening .warehouse-arrival {
+    animation-play-state: running, paused;
+  }
+  .warehouse-compact:not(.is-opening) .warehouse-model-button:is(:hover, :focus-visible) .warehouse-bubble {
+    animation: warehouse-bubble-sway 2.4s ease-in-out infinite;
+  }
+}
+@keyframes warehouse-float {
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -15px; }
+}
+@keyframes warehouse-bubble-sway {
+  0%, 50%, 100% { rotate: 0deg; }
+  25% { rotate: 2deg; }
+  75% { rotate: -2deg; }
+}

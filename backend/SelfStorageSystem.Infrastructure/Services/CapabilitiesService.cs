@@ -39,7 +39,6 @@ public sealed class CapabilitiesService(SelfStorageDbContext db) : ICapabilities
         "ticket:complete"
     };
 
-    // Merged facility_manager permissions (includes previous business_operations_manager capabilities)
     private static readonly IReadOnlyList<string> ManagerPermissions = new[]
     {
         "shift:view",
@@ -54,10 +53,20 @@ public sealed class CapabilitiesService(SelfStorageDbContext db) : ICapabilities
         "facility:refund_approvals",
         "facility:charge_proposals",
         "facility:debts",
-        // Merged from Operations:
+        "pricing:fees_view"
+    };
+
+    private static readonly IReadOnlyList<string> BusinessOperationsPermissions = new[]
+    {
+        "operations:dashboard",
+        "operations:facilities",
+        "operations:pricing",
+        "operations:policies",
+        "operations:reports",
         "pricing:rates_manage",
         "promotions:manage",
-        "pricing:fees_view"
+        "pricing:fees_view",
+        "pricing:fees_manage"
     };
 
     private static readonly IReadOnlyList<string> AdminPermissions = new[]
@@ -118,6 +127,11 @@ public sealed class CapabilitiesService(SelfStorageDbContext db) : ICapabilities
             {
                 case RoleConstants.SystemAdministrator:
                     foreach (var p in AdminPermissions) permissions.Add(p);
+                    break;
+                case RoleConstants.BusinessOperationsManager:
+                case "businessoperationsmanager":
+                case "operations":
+                    foreach (var p in BusinessOperationsPermissions) permissions.Add(p);
                     break;
                 case RoleConstants.FacilityManager:
                 case "manager":

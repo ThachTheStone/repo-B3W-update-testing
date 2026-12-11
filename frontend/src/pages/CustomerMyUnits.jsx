@@ -1,50 +1,65 @@
-﻿import { useState, useMemo, useEffect, useRef } from "react";
-import { useNavigate } from "react-router-dom";
+﻿import { useState, useMemo, useEffect, useLayoutEffect, useRef } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth";
 import { useLanguage } from "../context/LanguageContext";
+import { toLocalIsoDate, todayInTimeZone } from "../constants/sepayConfig";
 import rentalService from "../api/customerRentalService";
 import Header from "../components/Header";
 import Footer from "../components/Footer";
 import PageBackground from "../components/PageBackground";
 import { BRAND_NAME } from "../constants/brand";
-import { CoverflowCarousel } from "@/components/ui/coverflow-carousel";
 import RentalRenewal from "../components/RentalRenewal";
-import MoveOutRequest from "../components/MoveOutRequest";
-import PendingRefundBankInfo from "../components/PendingRefundBankInfo";
-import UnitTransferRequest from "../components/UnitTransferRequest";
 import UnitInformation from "../components/UnitInformation";
 import { CardSkeleton } from "../components/SkeletonLoader";
 import EmptyState from "../components/EmptyState";
+import RentalActionDialog from "../components/RentalActionDialog";
+import RentalUnitModel from "../components/RentalUnitModel";
+import "../styles/customer-my-units.css";
 import HandoverReportModal from "../components/HandoverReportModal";
-
-const UNIT_CARD_IMAGES = [
-  "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcR6vQvGRB6gtHfaCHV6HGkSMY2MX6yms6f0fIWviNxwV-VPGg3qifeMjHvx&s=10",
-  "https://hips.hearstapps.com/hmg-prod/images/self-storage-facility-interior-with-tools-royalty-free-image-1727987323.jpg?crop=0.671xw:1.00xh;0.325xw,0&resize=1200:*",
-  "https://cdn-zero-one.storagekingusa.com/media/44f1a0b5-ad57-4a4c-b8af-06ebd9c6d8c9.webp",
-  "https://spacevalet.in/wp-content/uploads/2024/07/SpaceValet_Sewri_0042-6-scaled.webp",
-  "https://spacehubstore.com/assets/static/articles/v4/head/background-desktop.png",
-  "https://www.aa-ministorage.com/wp-content/uploads/2019/09/AA-139.jpg",
-];
+import UnitLocationMapDialog from "../components/UnitLocationMapDialog";
+import { canAccessStorageAgreement, isEndedAgreementStatus } from "../domain/usecases/storageEntryAccess";
 
 export default function CustomerMyUnits() {
   const navigate = useNavigate();
+  const pageRef = useRef(null);
+  useLayoutEffect(() => {
+    const page = pageRef.current;
+    const topOf = element => {
+      let top = 0;
+      for (let node = element; node; node = node.offsetParent) top += node.offsetTop;
+      return top;
+    };
+    const update = () => {
+      page.style.setProperty("--rental-page-top", `${topOf(page)}px`);
+      const layout = page.querySelector(".rental-layout");
+      if (layout) page.style.setProperty("--rental-layout-top", `${topOf(layout)}px`);
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(document.body);
+    observer.observe(page);
+    window.addEventListener("resize", update);
+    return () => { observer.disconnect(); window.removeEventListener("resize", update); };
+  }, []);
+  const [searchParams, setSearchParams] = useSearchParams();
   const { user } = useAuth();
-  const { t, translateStatus, formatDate, formatCurrency } = useLanguage();
+  const { t, lang, formatDate, formatCurrency } = useLanguage();
 
   const [activeRentals, setActiveRentals] = useState([]);
   const [rentalsLoading, setRentalsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
-  const [facilityNameState, setFacilityNameState] = useState("");
 
-  const [activeTab, setActiveTab] = useState("all");
+  const [activeTab, setActiveTab] = useState("active");
   const [selectedGalleryUnitId, setSelectedGalleryUnitId] = useState(null);
   const [renewalUnit, setRenewalUnit] = useState(null);
-  
+  const [rentalAction, setRentalAction] = useState(null);
+
   const [handoverData, setHandoverData] = useState(null);
   const [handoverLoading, setHandoverLoading] = useState(false);
   const [handoverError, setHandoverError] = useState("");
   const [isHandoverModalOpen, setIsHandoverModalOpen] = useState(false);
   const handoverRequest = useRef(0);
+  const [locationMapUnit, setLocationMapUnit] = useState(null);
 
   const handleCloseHandover = () => {
     handoverRequest.current += 1;
@@ -87,11 +102,8 @@ export default function CustomerMyUnits() {
       .then((data) => {
         if (!active) return;
         const list = Array.isArray(data) ? data : [];
-        const activeList = list.filter((r) => (r.status || "").toLowerCase() !== "ended");
+        const activeList = list;
         setActiveRentals(activeList);
-        if (activeList.length > 0 && activeList[0].facilityName) {
-          setFacilityNameState(activeList[0].facilityName);
-        }
       })
       .catch((err) => {
         if (active) setErrorMessage(err.message || t("common.error", "Failed to load rentals"));
@@ -108,17 +120,26 @@ export default function CustomerMyUnits() {
   const units = useMemo(() => {
     return activeRentals.map((r) => {
       const rawStatus = (r.status || "").toLowerCase();
-      const isTerminated = rawStatus === "terminated" || rawStatus === "completed" || rawStatus === "ended";
+      const isTerminated = isEndedAgreementStatus(rawStatus);
       const isMoveOut = rawStatus === "move_out_scheduled" || rawStatus === "checkout_pending";
       const isOverdue = !isTerminated && !isMoveOut && (rawStatus === "overdue" || rawStatus === "defaulted" || Boolean(r.hasOverdueDebt));
-      const isExpiringSoon = !isTerminated && !isMoveOut && !isOverdue && r.endDate
-        ? Math.ceil((new Date(r.endDate).getTime() - Date.now()) / (1000 * 60 * 60 * 24)) <= 7
-        : false;
+      const isExpiringSoon = !isTerminated && !isMoveOut && !isOverdue && (
+        rawStatus === "expiring_soon" ||
+        Boolean(r.isExpiringSoon) ||
+        (r.endDate ? Math.ceil((new Date(r.endDate).getTime() - Date.now()) / (1000 * 60 * 60 * 24)) <= 7 : false)
+      );
 
       let status = "active";
       let statusLabel = t("status.occupied", "Đang thuê");
 
-      if (isTerminated) {
+      const upcoming = !isTerminated && !isMoveOut && !isOverdue && r.startDate > (r.facilityToday || toLocalIsoDate(todayInTimeZone()));
+      if (upcoming) {
+        status = "upcoming";
+        statusLabel = lang === "vi" ? "Sắp bắt đầu" : "Upcoming";
+      } else if (["draft", "scheduled"].includes(rawStatus)) {
+        status = "pending";
+        statusLabel = t("status.awaiting_checkin", "Chờ nhận kho");
+      } else if (isTerminated) {
         status = "terminated";
         statusLabel = t("status.terminated", "Đã trả kho");
       } else if (isMoveOut) {
@@ -160,117 +181,49 @@ export default function CustomerMyUnits() {
         rawStatus,
       };
     });
-  }, [activeRentals, t, formatDate]);
+  }, [activeRentals, t, formatDate, lang]);
 
-  const tabs = useMemo(() => {
-    const activeCount = units.filter((u) => u.status === "active" || u.status === "renew" || u.status === "overdue").length;
-    const renewCount = units.filter((u) => u.status === "renew" || u.status === "overdue").length;
-    const endedCount = units.filter((u) => u.status === "terminated" || u.status === "move_out").length;
-
-    const list = [
-      { id: "all", label: `${t("common.all", "Tất cả")} (${units.length})` },
-      { id: "active", label: `${t("common.active", "Đang thuê")} (${activeCount})` },
-    ];
-
-    if (renewCount > 0) {
-      list.push({ id: "renew", label: `${t("my_units.renew", "Gia hạn hợp đồng")} (${renewCount})` });
-    }
-
-    if (endedCount > 0) {
-      list.push({ id: "ended", label: `${t("status.terminated", "Đã trả kho")} (${endedCount})` });
-    }
-
-    return list;
-  }, [units, t]);
-
-  const filteredUnits = useMemo(() => {
-    if (activeTab === "all") return units;
-    if (activeTab === "renew") return units.filter((u) => u.status === "renew" || u.status === "overdue");
-    if (activeTab === "ended") return units.filter((u) => u.status === "terminated" || u.status === "move_out");
-    return units.filter((u) => u.status === "active" || u.status === "renew" || u.status === "overdue");
-  }, [units, activeTab]);
-
-  const unitSlides = useMemo(() => {
-    return filteredUnits.map((u, idx) => {
-      let statusBg = "bg-emerald-600/90 border-emerald-400/40 text-white";
-      let statusDot = "bg-emerald-300";
-      if (u.status === "renew") {
-        statusBg = "bg-amber-600/90 border-amber-400/40 text-white";
-        statusDot = "bg-amber-300 animate-pulse";
-      } else if (u.status === "move_out") {
-        statusBg = "bg-blue-600/90 border-blue-400/40 text-white";
-        statusDot = "bg-blue-300";
-      } else if (u.status === "terminated") {
-        statusBg = "bg-slate-700/90 border-slate-500/40 text-white";
-        statusDot = "bg-slate-400";
-      }
-
-      const statusBadge = (
-        <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold shadow-sm backdrop-blur-md border ${statusBg}`}>
-          <span className={`h-2 w-2 rounded-full ${statusDot}`} />
-          {u.statusLabel}
-        </span>
-      );
-
-      return {
-        id: String(u.id),
-        title: u.unitCode?.startsWith("#") ? u.unitCode : `${t("common.unit", "Ô kho")} ${u.unitCode}`,
-        src: u.imageUrl || u.image || UNIT_CARD_IMAGES[idx % UNIT_CARD_IMAGES.length],
-        alt: `${u.unitCode} - ${u.facilityName}`,
-        badge: u.unitTypeCode || "STANDARD",
-        statusBadge,
-        meta: [
-          { label: t("common.facility", "Facility"), value: u.facilityName },
-          { label: t("common.agreement", "Agreement"), value: u.contractLeft },
-        ],
-        unitData: u,
-      };
-    });
-  }, [filteredUnits, t]);
+  const text = (vi, en) => lang === "vi" ? vi : en;
+  const tabs = [
+    { id: "active", label: `${text("Đang sử dụng", "Current")} (${units.filter(u => u.status !== "terminated").length})` },
+    { id: "ended", label: `${text("Lịch sử", "History")} (${units.filter(u => u.status === "terminated").length})` },
+  ];
+  const filteredUnits = units.filter(u => activeTab === "ended" ? u.status === "terminated" : u.status !== "terminated");
 
   const activeGalleryUnit = useMemo(() => {
     if (!filteredUnits || filteredUnits.length === 0) return null;
     return filteredUnits.find((u) => String(u.id) === String(selectedGalleryUnitId)) || filteredUnits[0];
   }, [filteredUnits, selectedGalleryUnitId]);
 
-  const handleSelectGalleryUnit = (slide) => {
-    setSelectedGalleryUnitId(slide.id);
-  };
+  useEffect(() => {
+    const agreementId = searchParams.get("agreementId");
+    if (!agreementId || rentalsLoading) return;
+    const match = units.find(unit => String(unit.agreementId) === agreementId);
+    if (match) {
+      setSelectedGalleryUnitId(match.id);
+      setActiveTab(match.status === "terminated" ? "ended" : "active");
+      if (searchParams.get("action") === "access") setRentalAction({ kind: "access", unit: match });
+    }
+    const next = new URLSearchParams(searchParams); next.delete("agreementId");
+    next.delete("action");
+    setSearchParams(next, { replace: true });
+  }, [searchParams, rentalsLoading, units, setSearchParams]);
 
-  const facilityTitle = facilityNameState || activeRentals[0]?.facilityName || BRAND_NAME;
+  const selectedIndex = filteredUnits.findIndex(u => u.id === activeGalleryUnit?.id);
+  const selectRelative = (offset) => {
+    if (filteredUnits.length < 2) return;
+    const unit = filteredUnits[(selectedIndex + offset + filteredUnits.length) % filteredUnits.length];
+    if (unit) setSelectedGalleryUnitId(unit.id);
+  };
+  const rental = activeGalleryUnit?.rawRental;
+  const cold = activeGalleryUnit?.unitTypeCode.startsWith("FRZ-") || activeGalleryUnit?.unitCode.includes("-COLD-");
 
   return (
-    <div className="relative flex min-h-screen flex-col text-[#0b1c30]">
+    <div ref={pageRef} className="rental-page relative flex flex-col bg-ds-sunken text-ds-ink dark:bg-zinc-950 dark:text-zinc-100">
       <PageBackground />
       <Header active="my-units" />
 
-      <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-6 lg:px-6">
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#0b1c30] px-6 py-5 text-white shadow-sm">
-          <div>
-            <div className="flex items-center gap-2 text-xs font-semibold text-[#8f9cbd]">
-              <span className="material-symbols-outlined text-[15px] text-zinc-900 dark:text-zinc-100">warehouse</span>
-              {facilityTitle}
-            </div>
-            <h1 className="mt-1 text-2xl font-black tracking-tight">{t("my_units.title", "My Units")}</h1>
-            <p className="mt-0.5 text-xs text-[#b8c6e0]">{t("my_units.subtitle", "Manage active rental contracts and unit access")}</p>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => navigate("/home")}
-            className="inline-flex items-center gap-2 rounded-xl bg-zinc-900 text-white px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#154ec1]"
-          >
-            <span className="material-symbols-outlined text-[16px]">add_circle</span>
-            {t("my_units.rent_btn", "Rent Unit")}
-          </button>
-        </div>
-
-        {user && (
-          <div className="mt-4">
-            <PendingRefundBankInfo />
-          </div>
-        )}
-
+      <main className="rental-workspace" aria-label={t("my_units.title", "My Units")}>
         {!user && (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-blue-200 bg-blue-50 p-4 text-xs font-semibold text-blue-900">
             <div className="flex items-center gap-2">
@@ -279,7 +232,7 @@ export default function CustomerMyUnits() {
             </div>
             <button
               type="button"
-              onClick={() => navigate("/login", { state: { from: { pathname: "/my-units" } } })}
+              onClick={() => navigate("/login", { state: { from: { pathname: "/customer/my-units" } } })}
               className="rounded-lg bg-zinc-900 text-white px-3.5 py-1.5 font-bold text-white shadow-xs hover:bg-zinc-800 transition"
             >
               {t("auth.sign_in", "Sign In")}
@@ -288,28 +241,26 @@ export default function CustomerMyUnits() {
         )}
 
         {errorMessage && (
-          <div className="mt-4 flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+          <div className="mt-4 flex items-center gap-2 rounded-[6px] border border-[#F87168] bg-[#FFECEB] p-3 text-[14px] text-[#AE2E24]">
             <span className="material-symbols-outlined text-[18px]">error</span>
             {errorMessage}
           </div>
         )}
 
-        <section className="mt-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e2e8f0] pb-3">
-            <div className="flex items-center gap-2">
-              <span className="material-symbols-outlined text-[20px] text-zinc-900 dark:text-zinc-100">inventory_2</span>
-              <h2 className="text-base font-bold text-[#0b1c30]">{t("my_units.active_contracts", "Active Rentals")}</h2>
-            </div>
+        <section className="rental-content">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-ds-line pb-3 dark:border-zinc-800">
 
-            <div className="inline-flex rounded-xl bg-[#f0f4fc] p-1 border border-[#e2eaf8]">
+            <div className="inline-flex flex-wrap gap-1 rounded-[6px] bg-ds-list p-1 dark:bg-zinc-900">
               {tabs.map((tab) => (
                 <button
                   key={tab.id}
+                  type="button"
+                  aria-pressed={activeTab === tab.id}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                  className={`h-9 rounded-[4px] px-3 text-[14px] font-medium transition ${
                     activeTab === tab.id
-                      ? "bg-[#0b1c30] text-white shadow-sm"
-                      : "text-[#58657a] hover:text-[#0b1c30]"
+                      ? "bg-white text-ds-primary-active shadow-[0_1px_1px_rgba(9,30,66,0.25)] dark:bg-zinc-800 dark:text-white"
+                      : "text-ds-muted hover:text-ds-navy dark:text-zinc-400"
                   }`}
                 >
                   {tab.label}
@@ -329,39 +280,43 @@ export default function CustomerMyUnits() {
               title={t("my_units.empty_contracts", "No active units")}
               description={t("my_units.empty_reservations", "No units found")}
               actionText={t("my_units.rent_btn", "Rent Unit")}
-              onAction={() => navigate("/home")}
+              onAction={() => navigate("/storage")}
             />
           ) : (
-            <div className="mt-6 space-y-6">
-              <div className="overflow-hidden rounded-[24px] border border-[#dfe7f5] bg-white px-2 py-6 shadow-[0_12px_36px_rgba(15,23,42,0.04)] sm:px-6">
-                <div className="mx-auto max-w-5xl">
-                  <CoverflowCarousel
-                    slides={unitSlides}
-                    cardWidth="clamp(220px, 26vw, 320px)"
-                    rotate={32}
-                    depth={0.46}
-                    gap={0.16}
-                    fade={0.12}
-                    showNavigation={unitSlides.length > 1}
-                    showCaption={unitSlides.length > 1}
-                    showPagination={unitSlides.length > 3}
-                    label={t("my_units.title", "My Units")}
-                    onActiveSlideChange={handleSelectGalleryUnit}
-                  />
+            <div className="rental-layout">
+              <aside className={`rental-visual${cold ? " is-cold" : ""}`} aria-label={text("Chọn kho", "Choose a unit")}>
+                <div className="rental-visual-scene">
+                  {filteredUnits.length > 1 && <button type="button" className="rental-step rental-step-up" onClick={() => selectRelative(-1)} aria-label={text("Kho trước", "Previous unit")}><span className="material-symbols-outlined" aria-hidden="true">keyboard_arrow_up</span></button>}
+                  <div className="rental-model-enter" key={activeGalleryUnit?.id}><RentalUnitModel cold={cold} /></div>
+                  {filteredUnits.length > 1 && <button type="button" className="rental-step rental-step-down" onClick={() => selectRelative(1)} aria-label={text("Kho tiếp theo", "Next unit")}><span className="material-symbols-outlined" aria-hidden="true">keyboard_arrow_down</span></button>}
                 </div>
-              </div>
+                <div className="rental-selector">
+                  <span className="rental-position" aria-live="polite">{String(selectedIndex + 1).padStart(2, "0")} <span>/ {String(filteredUnits.length).padStart(2, "0")}</span></span>
+                </div>
+              </aside>
 
               {activeGalleryUnit && (
-                <div className="rounded-2xl border border-[#dbe6f7] bg-white p-5 shadow-sm">
-                  <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#f0f4fc] pb-4">
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-zinc-900 text-white text-white shadow-sm">
-                        <span className="material-symbols-outlined text-[24px]">warehouse</span>
+                <div className="rental-info" key={activeGalleryUnit.id}>
+                  <div className="rental-info-header">
+                    {!["terminated"].includes(activeGalleryUnit.status) && activeGalleryUnit.rawStatus !== "checkout_pending" && !activeGalleryUnit.penaltyAmount && (
+                      <div className="rental-top-actions">
+                        <button type="button" className="rental-return-button" onClick={() => {
+                          if (activeGalleryUnit.status !== "upcoming") {
+                            setRentalAction({ kind: "return", unit: activeGalleryUnit });
+                          } else if (rental.cancellableReservationId) {
+                            navigate(`/customer/reservations/${rental.cancellableReservationId}`);
+                          } else {
+                            navigate("/customer/support", { state: { agreementId: rental.agreementId, requestKind: "preStartCancellation" } });
+                          }
+                        }}><span className="material-symbols-outlined" aria-hidden="true">output</span>{activeGalleryUnit.status === "upcoming" ? text("Hủy trước ngày nhận kho", "Cancel before move-in") : text("Trả kho", "Move out")}</button>
+                        <button type="button" className="rental-transfer-button" onClick={() => setRentalAction({ kind: "transfer", unit: activeGalleryUnit })}><span className="material-symbols-outlined" aria-hidden="true">swap_horiz</span>{text("Chuyển kho", "Transfer")}</button>
                       </div>
+                    )}
+                    <div className="rental-header-content">
                       <div>
-                        <div className="flex items-center gap-2.5">
-                          <h3 className="text-lg font-black text-[#0b1c30]">
-                            {t("common.unit", "Unit")} {activeGalleryUnit.unitCode}
+                        <div className="rental-title-row">
+                          <h3 className="font-display text-[24px] font-medium">
+                            {activeGalleryUnit.unitCode}
                           </h3>
                           <span
                             className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
@@ -376,28 +331,34 @@ export default function CustomerMyUnits() {
                                 : "bg-emerald-50 text-emerald-700 border border-emerald-200"
                             }`}
                           >
-                            {activeGalleryUnit.statusLabel}
+                            {activeGalleryUnit.statusLabel}{activeGalleryUnit.status === "upcoming" && ` · ${text("Nhận kho", "Move-in")} ${formatDate(rental.startDate)}`}
                           </span>
                         </div>
-                        <div className="mt-1 flex flex-wrap items-center gap-3 text-xs text-[#58657a]">
-                          <span>{activeGalleryUnit.facilityName}</span>
-                          <span>•</span>
-                          <span className="font-semibold text-zinc-900 dark:text-zinc-100">{activeGalleryUnit.contractDate}</span>
-                          <span>•</span>
-                          <span>{activeGalleryUnit.contractLeft}</span>
-                        </div>
+                        <p className="rental-category"><span className={`rental-type-tag ${cold ? "is-cold" : "is-standard"}`}><span className="material-symbols-outlined" aria-hidden="true">{cold ? "ac_unit" : "warehouse"}</span>{text(cold ? "Kho đông lạnh" : "Kho thường", cold ? "Cold storage" : "Standard storage")}</span>{rental.areaM2 != null && <span>{rental.areaM2} m²</span>}</p>
+                        <dl className="rental-facts">
+                          <div><dt>{text("Thuê đến", "Rental ends")}</dt><dd>{rental.endDate ? formatDate(rental.endDate) : "—"}</dd></div>
+                          <div><dt>{text("Giá thuê / tháng", "Monthly rent")}</dt><dd>{rental.monthlyRate != null ? formatCurrency(rental.monthlyRate) : "—"}</dd></div>
+                        </dl>
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="rental-primary-actions">
+                      {canAccessStorageAgreement(activeGalleryUnit.rawRental) && <div className="rental-access-actions"><button
+                        type="button"
+                        onClick={() => setRentalAction({ kind: "access", unit: activeGalleryUnit })}
+                        className="inline-flex h-10 items-center gap-1.5 rounded-[6px] bg-ds-primary px-4 text-[14px] font-medium text-white transition hover:bg-ds-primary-hover active:bg-ds-primary-active"
+                      >
+                        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">pin</span>
+                        {text("PIN & chia sẻ", "PIN & sharing")}
+                      </button>
                       <button
                         type="button"
-                        onClick={() => navigate(`/storage-pass?agreementId=${activeGalleryUnit.agreementId}`)}
-                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#0b1c30] px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-[#1a2f4d]"
+                        onClick={() => navigate(`/customer/storage-pass?agreementId=${activeGalleryUnit.agreementId}`)}
+                        className="inline-flex h-10 items-center gap-1.5 rounded-[6px] bg-ds-primary px-4 text-[14px] font-medium text-white transition hover:bg-ds-primary-hover active:bg-ds-primary-active"
                       >
-                        <span className="material-symbols-outlined text-[16px]">qr_code_2</span>
-                        {t("my_units.storage_pass", "Storage Pass")}
-                      </button>
+                        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">login</span>
+                        {text("Vào kho", "Enter storage")}
+                      </button></div>}
 
                       {activeGalleryUnit.status !== "terminated" &&
                         activeGalleryUnit.status !== "move_out" &&
@@ -406,7 +367,7 @@ export default function CustomerMyUnits() {
                         <button
                           type="button"
                           onClick={() => setRenewalUnit(activeGalleryUnit)}
-                          className="inline-flex items-center gap-1.5 rounded-xl border border-[#dfe7f5] bg-white px-3.5 py-2 text-xs font-bold text-zinc-900 dark:text-zinc-100 shadow-xs transition hover:bg-[#f0f5ff] hover:border-[#b9ccf0]"
+                          className="inline-flex h-10 items-center gap-1.5 rounded-[6px] border border-ds-primary bg-white px-4 text-[14px] font-medium text-ds-primary-active transition hover:bg-ds-primary-soft dark:bg-transparent dark:text-[#85B8FF]"
                         >
                           <span className="material-symbols-outlined text-[16px]">autorenew</span>
                           {t("my_units.renew", "Renew")}
@@ -418,8 +379,8 @@ export default function CustomerMyUnits() {
                         Math.ceil((new Date(activeGalleryUnit.endDate).getTime() - Date.now()) / (1000 * 60 * 60 * 24)) > 7 && (
                         <button
                           type="button"
-                          onClick={() => navigate("/billing")}
-                          className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-rose-700"
+                          onClick={() => navigate("/customer/billing")}
+                          className="inline-flex h-10 items-center gap-1.5 rounded-[6px] bg-[#C9372C] px-4 text-[14px] font-medium text-white transition hover:bg-[#AE2E24]"
                         >
                           <span className="material-symbols-outlined text-[16px]">receipt_long</span>
                           {t("billing.pay_monthly_invoice", "Thanh toán hóa đơn tháng")}
@@ -428,8 +389,19 @@ export default function CustomerMyUnits() {
 
                       <button
                         type="button"
+                        onClick={() => setLocationMapUnit(activeGalleryUnit)}
+                        className="rental-location-map-btn"
+                        title={text("Vị trí kho", "Unit location")}
+                        data-testid="btn-unit-location"
+                      >
+                        <span className="material-symbols-outlined text-[16px]" aria-hidden="true">map</span>
+                        {text("Vị trí kho", "Unit location")}
+                      </button>
+
+                      <button
+                        type="button"
                         onClick={() => handleOpenHandover(activeGalleryUnit)}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-bold text-indigo-700 shadow-xs transition hover:bg-indigo-100 cursor-pointer"
+                        className="inline-flex h-10 items-center gap-1.5 rounded-[6px] px-3 text-[14px] font-medium text-ds-navy transition hover:bg-ds-list cursor-pointer dark:text-zinc-200"
                         title={t("customer.view_handover", "Biên bản bàn giao")}
                         data-testid="btn-view-handover"
                       >
@@ -439,8 +411,8 @@ export default function CustomerMyUnits() {
 
                       <button
                         type="button"
-                        onClick={() => navigate("/support", { state: { agreementId: activeGalleryUnit.agreementId, unitCode: activeGalleryUnit.unitCode } })}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2 text-xs font-bold text-rose-700 shadow-xs transition hover:bg-rose-100 cursor-pointer"
+                        onClick={() => navigate("/customer/support", { state: { agreementId: activeGalleryUnit.agreementId, unitCode: activeGalleryUnit.unitCode } })}
+                        className="inline-flex h-10 items-center gap-1.5 rounded-[6px] px-3 text-[14px] font-medium text-[#AE2E24] transition hover:bg-[#FFECEB] cursor-pointer"
                         title={t("my_units.report_issue", "Report Issue")}
                       >
                         <span className="material-symbols-outlined text-[16px]">report_problem</span>
@@ -449,104 +421,12 @@ export default function CustomerMyUnits() {
                     </div>
                   </div>
 
-                  <UnitInformation rental={activeGalleryUnit.rawRental} className="mt-4" />
+                  <details className="rental-details">
+                    <summary>{text("Chi tiết kho & hợp đồng", "Unit & agreement details")}<span className="material-symbols-outlined" aria-hidden="true">expand_more</span></summary>
+                    <UnitInformation rental={activeGalleryUnit.rawRental} className="mt-4" />
+                  </details>
 
-                  {activeGalleryUnit.penaltyAmount > 0 ? (
-                    <div className="mt-4 rounded-2xl border-2 border-rose-300 bg-rose-50/70 dark:bg-rose-950/30 p-5 text-xs text-rose-950 dark:text-rose-100 shadow-sm space-y-3.5">
-                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-rose-200/80 pb-3">
-                        <div className="flex items-center gap-2">
-                          <span className="material-symbols-outlined text-[24px] text-rose-600">error</span>
-                          <div>
-                            <h4 className="text-sm font-black text-rose-900 dark:text-rose-200">
-                              {t("my_units.damage_penalty_title", "Cần thanh toán phí bù đắp thiệt hại sau nghiệm thu trả kho")}
-                            </h4>
-                            <p className="text-[11px] text-rose-700 dark:text-rose-300">
-                              {t("my_units.damage_penalty_subtitle", "Chi phí hư hại vượt quá tiền cọc. Đã khấu trừ 100% tiền cọc.")}
-                            </p>
-                          </div>
-                        </div>
-                        {activeGalleryUnit.penaltyInvoiceNo && (
-                          <span className="rounded-md bg-rose-200/80 dark:bg-rose-900/60 px-2.5 py-1 font-mono text-[11px] font-bold text-rose-900 dark:text-rose-200">
-                            #{activeGalleryUnit.penaltyInvoiceNo}
-                          </span>
-                        )}
-                      </div>
 
-                      <div className="rounded-xl bg-white dark:bg-zinc-900 p-4 border border-rose-200/70 dark:border-rose-900/40 space-y-2">
-                        {activeGalleryUnit.latestInspectionSummary && (
-                          <div className="text-xs text-slate-700 dark:text-zinc-300">
-                            <span className="font-bold text-slate-900 dark:text-zinc-100">{t("my_units.inspection_note", "Ghi chú nghiệm thu:")} </span>
-                            {activeGalleryUnit.latestInspectionSummary}
-                          </div>
-                        )}
-                        <div className="flex flex-wrap items-center justify-between pt-1 text-xs">
-                          <span className="font-semibold text-slate-600 dark:text-zinc-400">
-                            {t("my_units.deficit_amount", "Số tiền bồi thường cần thanh toán:")}
-                          </span>
-                          <span className="text-lg font-black text-rose-600 dark:text-rose-400">
-                            {formatCurrency ? formatCurrency(activeGalleryUnit.penaltyAmount) : `${activeGalleryUnit.penaltyAmount.toLocaleString("vi-VN")} VND`}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                        <p className="text-[11px] text-rose-800 dark:text-rose-300 max-w-lg">
-                          {t("my_units.penalty_settle_notice", "Vui lòng quét mã VietQR để thanh toán hóa đơn phạt này. Hợp đồng sẽ tự động chuyển sang trạng thái Hoàn tất thanh lý ngay khi nhận được thanh toán.")}
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => navigate("/checkout", { state: { invoiceId: activeGalleryUnit.penaltyInvoiceId } })}
-                          className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-5 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-rose-700 transition cursor-pointer"
-                        >
-                          <span className="material-symbols-outlined text-[16px]">qr_code_2</span>
-                          {t("my_units.pay_penalty_vietqr", "Thanh toán ngay bằng VietQR")}
-                        </button>
-                      </div>
-                    </div>
-                  ) : activeGalleryUnit.rawStatus === "checkout_pending" ? (
-                    <div className="mt-4 flex items-center gap-3 rounded-2xl bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200/80 dark:border-amber-900/60 p-4 text-xs text-amber-900 dark:text-amber-200 shadow-2xs">
-                      <span className="material-symbols-outlined text-[24px] text-amber-600">hourglass_top</span>
-                      <div className="flex-1">
-                        <div className="font-bold text-sm text-amber-950 dark:text-amber-100">
-                          {t("my_units.checkout_pending_title", "Đang xử lý thủ tục hoàn trả kho & đối soát cọc")}
-                        </div>
-                        <div className="text-[11px] text-amber-800/90 dark:text-amber-300 mt-1">
-                          {t("my_units.checkout_pending_desc", "Nhân viên cơ sở đã hoàn tất biên bản nghiệm thu trả kho. Lệnh hoàn cọc đang được xử lý chuyển khoản hoặc nhận tiền mặt tại quầy lễ tân theo thông tin quý khách đã đăng ký.")}
-                        </div>
-                      </div>
-                    </div>
-                  ) : activeGalleryUnit.status === "terminated" || activeGalleryUnit.rawStatus === "completed" ? (
-                    <div className="mt-4 flex items-center gap-3 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-900/60 p-4 text-xs text-emerald-900 dark:text-emerald-200 shadow-2xs">
-                      <span className="material-symbols-outlined text-[24px] text-emerald-600">verified</span>
-                      <div>
-                        <div className="font-bold text-sm text-emerald-950 dark:text-emerald-100">
-                          {t("my_units.completed_title", "Hợp đồng đã hoàn tất thủ tục bàn giao & thanh lý")}
-                        </div>
-                        <div className="text-[11px] text-emerald-700 dark:text-emerald-300 mt-0.5">
-                          {t("my_units.completed_desc", "Kho đã được bàn giao lại cho cơ sở thành công và mọi nghĩa vụ tài chính đã được quyết toán đầy đủ.")}
-                        </div>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="mt-4">
-                      <div className="text-[11px] font-bold uppercase tracking-wider text-[#8996a9] mb-2.5">
-                        {t("common.actions", "Thao tác")}
-                      </div>
-                      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-                        <div className="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 p-4 shadow-2xs">
-                          <MoveOutRequest agreementId={activeGalleryUnit.agreementId || activeGalleryUnit.id} />
-                        </div>
-                        <div className="rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 p-4 shadow-2xs">
-                          <UnitTransferRequest
-                            key={activeGalleryUnit.agreementId}
-                            agreementId={activeGalleryUnit.agreementId || activeGalleryUnit.id}
-                            facilityId={activeGalleryUnit.facilityId}
-                            currentFacilityName={activeGalleryUnit.facilityName}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  )}
                 </div>
               )}
             </div>
@@ -554,6 +434,9 @@ export default function CustomerMyUnits() {
         </section>
       </main>
 
+      {rentalAction && (
+        <RentalActionDialog action={rentalAction.kind} unit={rentalAction.unit} onClose={() => setRentalAction(null)} />
+      )}
       {renewalUnit && (
         <RentalRenewal
           key={renewalUnit.id}
@@ -562,13 +445,23 @@ export default function CustomerMyUnits() {
         />
       )}
 
-      
+
       {isHandoverModalOpen && (
         <HandoverReportModal
           record={handoverData}
           loading={handoverLoading}
           error={handoverError}
           onClose={handleCloseHandover}
+        />
+      )}
+
+      {locationMapUnit && (
+        <UnitLocationMapDialog
+          key={locationMapUnit.agreementId}
+          agreementId={locationMapUnit.agreementId}
+          fallbackUnitCode={locationMapUnit.unitCode}
+          fallbackFacilityName={locationMapUnit.facilityName}
+          onClose={() => setLocationMapUnit(null)}
         />
       )}
 

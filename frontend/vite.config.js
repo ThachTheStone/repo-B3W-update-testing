@@ -40,9 +40,14 @@ export default defineConfig(({ mode, command }) => {
       chunkSizeWarningLimit: 1200,
     },
     server: {
-      port: 5174,
+      port: 5173,
+      strictPort: true,
       host: true,
       open: false,
+      proxy: {
+        '/api': { target: new URL(env.VITE_API_URL || 'http://localhost:51283/api').origin, changeOrigin: true },
+        '/hubs': { target: new URL(env.VITE_API_URL || 'http://localhost:51283/api').origin, changeOrigin: true, ws: true },
+      },
     },
   }
 })

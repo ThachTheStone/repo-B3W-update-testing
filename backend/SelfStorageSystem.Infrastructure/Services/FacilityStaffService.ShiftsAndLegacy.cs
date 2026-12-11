@@ -383,7 +383,7 @@ public partial class FacilityStaffService : IFacilityStaffService
             q = q.Where(r => r.ReservationCode.ToLower().Contains(term) || r.Customer.FullName.ToLower().Contains(term));
         }
         var list = await q.OrderByDescending(r => r.CreatedAt).Take(50).ToListAsync(cancellationToken);
-        return list.Select(r => new StaffReservationLookupDto(r.Id, r.ReservationCode, r.CustomerId, r.Customer.FullName, null, r.FacilityId, r.Facility.Code, r.UnitTypeId, r.UnitType.Name, r.UnitAllocation?.StorageUnitId, r.UnitAllocation?.StorageUnit?.UnitCode, r.StartDate, r.EndDate, r.Status, r.QuotedTotal, r.DepositSnapshot, r.CreatedAt)).ToList();
+        return list.Select(r => new StaffReservationLookupDto(r.Id, r.ReservationCode, r.CustomerId, r.Customer.FullName, null, r.FacilityId, r.Facility.Code, r.UnitTypeId, r.UnitType.Name, r.UnitAllocation?.StorageUnitId, r.UnitAllocation?.StorageUnit?.UnitCode, r.StartDate, r.EndDate, r.Status, r.QuotedTotal, r.DepositSnapshot, r.CreatedAt) { GoodsCategories = r.GoodsCategories, GoodsDescription = r.GoodsDescription }).ToList();
     }
 
     public async Task AssignUnitToReservationAsync(long employeeUserId, long reservationId, AssignUnitToReservationRequest request, CancellationToken cancellationToken = default)

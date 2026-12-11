@@ -240,7 +240,7 @@ function CustomerBilling() {
                             <>
                               <button
                                 onClick={() =>
-                                  navigate("/checkout", {
+                                  navigate("/customer/checkout", {
                                     state: {
                                       reservationId: inv.reservationId,
                                       invoiceId: inv.invoiceId || inv.id || null,
@@ -263,7 +263,7 @@ function CustomerBilling() {
                           )}
                           {inv.reservationId && (
                             <button
-                              onClick={() => navigate(`/reservations/${inv.reservationId}`)}
+                              onClick={() => navigate(`/customer/reservations/${inv.reservationId}`)}
                               className="inline-flex h-8 items-center justify-center gap-1.5 rounded-[8px] border border-[#dfe7f5] bg-white px-3 text-[12px] font-semibold text-zinc-900 dark:text-zinc-100 shadow-xs transition hover:bg-[#f0f5ff] hover:border-[#b9ccf0] active:scale-[0.98]"
                             >
                               <span className="material-symbols-outlined text-[15px]">
@@ -288,7 +288,7 @@ function CustomerBilling() {
                           )}
                           {inv.isRenewal && (inv.status === "expired" || inv.status === "failed") && (
                             <button
-                              onClick={() => navigate("/support")}
+                              onClick={() => navigate("/customer/support")}
                               className="inline-flex h-8 items-center justify-center gap-1.5 rounded-[8px] border border-[#dfe7f5] bg-white px-3 text-[12px] font-semibold text-[#3a475a] shadow-xs transition hover:bg-[#f8faff] hover:text-zinc-900 dark:text-zinc-100 hover:border-[#b9ccf0] active:scale-[0.98]"
                             >
                               <span className="material-symbols-outlined text-[15px]">
@@ -299,7 +299,7 @@ function CustomerBilling() {
                           )}
                           {inv.isRenewal && inv.status === "paid" && (
                             <button
-                              onClick={() => navigate("/access-control")}
+                              onClick={() => navigate("/customer/access-control")}
                               className="inline-flex h-8 items-center justify-center gap-1.5 rounded-[8px] border border-[#dfe7f5] bg-white px-3 text-[12px] font-semibold text-[#3a475a] shadow-xs transition hover:bg-[#f8faff] hover:text-zinc-900 dark:text-zinc-100 hover:border-[#b9ccf0] active:scale-[0.98]"
                             >
                               <span className="material-symbols-outlined text-[15px]">

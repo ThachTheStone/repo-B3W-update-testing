@@ -119,6 +119,7 @@ public class Cum1E2ETests : IClassFixture<WebApplicationFactory<Program>>
         var startDate = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(1));
         var rsvResp = await client.PostAsJsonAsync("/api/v1/reservations", new CreateReservationRequest
         {
+            GoodsCategories = new() { "household" },
             FacilityId = facilityId,
             UnitTypeId = unitTypeId,
             StartDate = startDate,
@@ -144,14 +145,13 @@ public class Cum1E2ETests : IClassFixture<WebApplicationFactory<Program>>
         });
         webhookResp.EnsureSuccessStatusCode();
 
-        // Get Check-in QR
+        // D13/D16 (#52): no check-in QR in the reservation detail
         var rsvDetailResp = await client.GetAsync($"/api/v1/reservations/{rsvId}");
         rsvDetailResp.EnsureSuccessStatusCode();
         var rsvDetailJson = (await rsvDetailResp.Content.ReadFromJsonAsync<ApiResponse<JsonElement>>(JsonOpts))!.Data;
-        var checkInQrToken = rsvDetailJson.GetProperty("checkInQrToken").GetString();
-        Assert.False(string.IsNullOrWhiteSpace(checkInQrToken));
+        Assert.True(!rsvDetailJson.TryGetProperty("checkInQrToken", out var qrProp) || qrProp.ValueKind == JsonValueKind.Null);
 
-        // 4. Flow 2: Staff login -> verify-qr -> swap backup unit -> confirm check-in (CCCD mismatch -> 422, match -> 200)
+        // 4. Flow 2: Staff login -> confirm check-in (CCCD mismatch -> 422, match -> 200)
         string staffToken;
         using (var scope = _factory.Services.CreateScope())
         {
@@ -163,20 +163,6 @@ public class Cum1E2ETests : IClassFixture<WebApplicationFactory<Program>>
         using var staffClient = _factory.CreateClient();
         staffClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", staffToken);
 
-        var verifyResp = await staffClient.PostAsJsonAsync("/api/v1/staff/check-ins/verify-qr",
-            new VerifyCheckInQrRequest(checkInQrToken!, facilityId, cccd));
-        verifyResp.EnsureSuccessStatusCode();
-        var verifyData = (await verifyResp.Content.ReadFromJsonAsync<ApiResponse<VerifyCheckInQrResponse>>(JsonOpts))!.Data!;
-        Assert.True(verifyData.IdentityVerified);
-        Assert.NotNull(verifyData.AvailableBackupUnits);
-
-        if (verifyData.AvailableBackupUnits!.Count > 0)
-        {
-            var backupUnitId = verifyData.AvailableBackupUnits[0].UnitId;
-            var swapResp = await staffClient.PostAsJsonAsync($"/api/v1/staff/reservations/{rsvId}/assign-unit",
-                new AssignReservationUnitRequest(backupUnitId, "E2E backup swap"));
-            swapResp.EnsureSuccessStatusCode();
-        }
 
         // Wrong CCCD -> 422
         var badCheckIn = await staffClient.PostAsJsonAsync("/api/v1/staff/check-ins/confirm", new ConfirmCheckInRequest

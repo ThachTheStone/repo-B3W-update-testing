@@ -28,10 +28,11 @@ public static class DbSeeder
         var today = DateOnly.FromDateTime(now.UtcDateTime);
         var passwordHash = BCrypt.Net.BCrypt.HashPassword(DefaultDemoPasswordPlain);
 
-        // 1. Canonical 4 Roles
+        // 1. Canonical 5 Roles
         var roleCustomer = await EnsureRoleAsync(db, UserRoleCode.Customer.ToDbValue(), "Customer", "Self-service storage customer", cancellationToken);
         var roleStaff = await EnsureRoleAsync(db, UserRoleCode.Staff.ToDbValue(), "Staff", "On-site facility counter & operations staff", cancellationToken);
-        var roleManager = await EnsureRoleAsync(db, UserRoleCode.Manager.ToDbValue(), "Manager", "Global facility & business operations manager", cancellationToken);
+        var roleManager = await EnsureRoleAsync(db, UserRoleCode.Manager.ToDbValue(), "Manager", "Facility manager scoped to assigned facilities", cancellationToken);
+        var roleBom = await EnsureRoleAsync(db, UserRoleCode.BusinessOperationsManager.ToDbValue(), "Business Operations Manager", "System-wide facilities, pricing policies and operations reporting", cancellationToken);
         var roleAdmin = await EnsureRoleAsync(db, UserRoleCode.Admin.ToDbValue(), "Admin", "System administrator", cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
 

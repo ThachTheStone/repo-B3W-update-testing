@@ -1,0 +1,4 @@
+.gobox-brand-logo { display: block; width: 156px; max-width: 100%; height: 52px; object-fit: contain; filter: brightness(0); flex-shrink: 0; }
+.gobox-brand-logo.is-inverted { filter: brightness(0) invert(1); }
+.admin-topbar .gobox-brand-logo { width: 132px; height: 44px; }
+@media (max-width: 640px) { .g5-header .gobox-brand-logo { width: 126px; height: 42px; } }

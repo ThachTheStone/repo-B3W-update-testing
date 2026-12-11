@@ -15,6 +15,12 @@ public static class StaffErrors
 
     public static readonly Error NotAssignedToFacility = StaffNotAssignedToFacility;
 
+    public static readonly Error CheckInNotAssignedToStaff =
+        Error.Forbidden("Staff.CheckInNotAssigned", "Đơn nhận kho này chưa được Quản lý cơ sở giao cho bạn.");
+
+    public static readonly Error MoveOutNotAssignedToStaff =
+        Error.Forbidden("Staff.MoveOutNotAssigned", "Yêu cầu trả kho này chưa được Quản lý cơ sở giao cho bạn.");
+
     public static readonly Error TaskNotFound =
         Error.NotFound("Staff.TaskNotFound", "Staff task was not found.");
 

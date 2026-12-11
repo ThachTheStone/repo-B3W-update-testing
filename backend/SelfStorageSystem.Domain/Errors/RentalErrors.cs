@@ -35,13 +35,16 @@ public static class RentalErrors
         Error.Conflict("Rental.OutsideBusinessHours", "Access is not available outside of facility business hours.");
 
     public static readonly Error TooManyFailedPinAttempts =
-        Error.Conflict("Rental.PinLockout", "Too many incorrect PIN attempts. PIN change is temporarily locked for 15 minutes.");
+        Error.Conflict("Rental.PinLockout", "Too many incorrect PIN attempts. Please try again in 15 minutes.");
 
     public static readonly Error MoveOutAlreadyRequested =
         Error.Conflict("Rental.MoveOutAlreadyRequested", "A move-out request is already pending or processed for this rental agreement.");
 
     public static readonly Error InvalidMoveOutDate =
         Error.Validation("Rental.InvalidMoveOutDate", "Requested move-out date cannot be earlier than today.");
+
+    public static readonly Error MoveOutOutsideContract =
+        Error.Validation("Rental.MoveOutOutsideContract", "The move-out date must be within the rental period.");
 
     public static readonly Error MoveOutNotFound =
         Error.NotFound("Rental.MoveOutNotFound", "Move-out request was not found.");

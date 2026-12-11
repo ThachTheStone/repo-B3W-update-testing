@@ -1,0 +1,97 @@
+import { expect } from "@playwright/test";
+import { API_URL, appUrl } from "./env.js";
+
+// Seeded facilities (Local_Storage_Model_V2_Seed.sql): 2 units per storage type per facility.
+export const FACILITIES = {
+  thuDuc: { id: 1, code: "HCM-TD", name: "Thu Duc Self Storage", city: "Ho Chi Minh" },
+  cauGiay: { id: 2, code: "HN-CG", name: "Cau Giay Self Storage", city: "Ha Noi", address: "10 Tran Thai Tong" },
+};
+
+// Page object for Flow 1 (PR #110 "GoBox Home Core"): /storage pricing cards -> facility popup
+// "Thuê tại đây" -> /customer/booking?step=details (contact, delivery, goods, start date, months)
+// -> "Kiểm tra & thanh toán" (step=quote) -> QR payment.
+export class BookingPage {
+  constructor(page) {
+    this.page = page;
+    this.toQuote = page.getByRole("button", { name: "Kiểm tra & thanh toán" });
+    this.payButton = page.getByRole("button", { name: /^Thanh toán [\d.]+ đ/ });
+  }
+
+  async open() {
+    await this.page.goto(appUrl("/storage"));
+  }
+
+  // Pricing card for one size and storage mode, e.g. ("Kho Nhỏ", "Kho đông lạnh") -> "Kho đông lạnh Nhỏ · 4 m²".
+  sizeCard(size, mode = "Kho thường") {
+    const heading = mode === "Kho đông lạnh" ? size.replace(/^Kho /, "Kho đông lạnh ") : size;
+    return this.page.locator("li.pricing-card").filter({ has: this.page.locator("h2", { hasText: new RegExp(`^${heading} ·`) }) });
+  }
+
+  // Facility row in the popup opened by "Đặt kho ngay".
+  facilityOption(facility) {
+    return this.page.getByRole("dialog").getByRole("listitem").filter({ hasText: facility.name });
+  }
+
+  async openFacilityChoice(size, mode) {
+    const card = this.sizeCard(size, mode);
+    await expect(card.getByRole("button", { name: "Đặt kho ngay" }), `Còn ô trống loại ${size} (${mode})? Nếu không, chạy lại seed DB.`).toBeEnabled();
+    await card.getByRole("button", { name: "Đặt kho ngay" }).click();
+    await expect(this.page.getByRole("dialog")).toBeVisible();
+  }
+
+  // Pricing -> details step for "Tôi mang đồ đến kho" at the given facility.
+  async goToDetails({ facility, size, mode = "Kho thường" }) {
+    await this.open();
+    await this.openFacilityChoice(size, mode);
+    await this.facilityOption(facility).getByRole("button", { name: "Thuê tại đây" }).click();
+    await expect(this.page).toHaveURL(/step=details/);
+    await expect(this.page.getByRole("heading", { name: "Thông tin đặt kho" })).toBeVisible();
+    await expect(this.page.getByRole("region", { name: "Kho đã chọn" })).toContainText(facility.name);
+    await expect(this.page.getByRole("radio", { name: /Tôi mang đồ đến kho/ })).toBeChecked();
+  }
+
+  async chooseGoods(...categories) {
+    await this.page.getByRole("button", { name: /Chọn loại hàng muốn gửi|Đã chọn \d+ loại hàng/ }).click();
+    for (const name of categories) await this.page.getByRole("checkbox", { name, exact: true }).check();
+    await this.page.getByRole("button", { name: "Xong" }).click();
+  }
+
+  // Start date = check-in date (D9). Today is always selectable and always in the visible month.
+  async chooseMoveInToday() {
+    await this.page.getByRole("button", { name: /^Hôm nay/ }).click();
+  }
+
+  // Details -> quote. Returns the first-payment amount shown on the pay button, e.g. "250.000 đ".
+  async openQuote() {
+    await this.toQuote.click();
+    await expect(this.page.getByRole("heading", { name: "Kiểm tra & thanh toán", level: 1 })).toBeVisible();
+    await expect(this.payButton).toBeEnabled();
+    return (await this.payButton.innerText()).match(/[\d.]+ đ/)[0];
+  }
+
+  // Step 4 -> QR page. Registers the reservation for cleanup and returns the API payload.
+  async payByQr(createdReservations, email) {
+    const response = this.page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/v1/reservations"));
+    await this.payButton.click();
+    const reservation = (await (await response).json()).data;
+    createdReservations.push({ id: reservation.reservationId, email });
+    await expect(this.page).toHaveURL(appUrl("/customer/qr-payment"));
+    await expect(this.page.getByRole("heading", { name: "Thanh toán QR SePay" })).toBeVisible();
+    return reservation;
+  }
+
+  // Development-only SePay webhook simulation (#66: its own button, visible under `npm run dev`).
+  // "Tôi đã chuyển khoản" only re-checks the payment status and never simulates.
+  async simulatePaid() {
+    await this.page.getByRole("button", { name: "Giả lập SePay (Dev)" }).click();
+    await expect(this.page.getByRole("heading", { name: "Đã ghi nhận thanh toán" })).toBeVisible();
+  }
+
+  // Backend is the source of truth for reservation state.
+  async fetchReservation(request, reservationId) {
+    const token = await this.page.evaluate(() => localStorage.getItem("accessToken"));
+    const res = await request.get(`${API_URL}/v1/reservations/${reservationId}`, { headers: { Authorization: `Bearer ${token}` } });
+    await expect(res).toBeOK();
+    return (await res.json()).data;
+  }
+}
