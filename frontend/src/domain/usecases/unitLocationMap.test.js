@@ -89,6 +89,8 @@ test("buildIllustrativeSlots produces 12 equal-sized isometric bays with cold cl
 
   assert.equal(isColdUnitCode("Gobox1-A1"), false);
   assert.equal(isColdUnitCode("Gobox1-COLD-C2"), true);
+  assert.equal(isColdUnitCode("V2-HCM-TD-FRZ-S-1"), true);
+  assert.equal(isColdUnitCode("V2-HCM-TD-STD-S-1"), false);
   assert.equal(slots[0].isCold, false);
   assert.equal(slots[11].isCold, true);
 

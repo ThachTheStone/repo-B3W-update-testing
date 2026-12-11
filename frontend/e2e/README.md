@@ -39,7 +39,7 @@ Biến môi trường (không bắt buộc):
 
 ## Dữ liệu
 
-- Seed local chỉ có 2 ô mỗi loại ở mỗi cơ sở. Test thanh toán tự **hủy reservation đã tạo** sau khi chạy (fixture `createdReservations`), nên chạy lại nhiều lần không làm hết ô. Nếu test dừng giữa chừng và kho nhỏ ở Gobox 1 hoặc Gobox 2 hết chỗ, kiểm tra và hủy đúng reservation do test tạo; chạy lại seed không giải phóng ô đang được giữ. Quy ước mã và migration: `docs/STORAGE_NAMING.md`.
+- Seed local chỉ có 2 ô mỗi loại ở mỗi cơ sở. Test thanh toán tự **hủy reservation đã tạo** sau khi chạy (fixture `createdReservations`), nên chạy lại nhiều lần không làm hết ô. Nếu test dừng giữa chừng và ô "Kho Nhỏ" ở Thu Duc hoặc Cầu Giấy hết chỗ, chạy lại `Local_Storage_Model_V2_Seed.sql`.
 - Seed chưa có FM/Staff cho Cầu Giấy (#92), nên chưa có test Flow 2 cho đơn ở Cầu Giấy.
 - Test chỉ dùng tài khoản giả `@example.test`. Không trỏ test vào staging hay production.
 

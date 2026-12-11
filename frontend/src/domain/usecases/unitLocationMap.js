@@ -28,7 +28,7 @@ export function projectIso(u, v, z = 0) {
 
 export function isColdUnitCode(unitCode) {
   const code = String(unitCode || "").toUpperCase();
-  return code.includes("-COLD-") || code.startsWith("FRZ-");
+  return code.includes("-COLD-") || code.includes("-FRZ-") || code.startsWith("FRZ-");
 }
 
 export function classifyUnitLocationState(data) {

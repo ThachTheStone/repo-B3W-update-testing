@@ -40,7 +40,7 @@ Sau khi chạy, giá ở bước 2 bên dưới vẫn giữ nguyên (seed chỉ 
 ## Smoke test trên dữ liệu mới
 
 1. Login `customer.one@example.test` / `1`: vào trang khách hàng.
-2. Xem cơ sở Gobox 1, chọn Gobox1-A1 hoặc Gobox1-A2 nếu còn trống. Giá seed local kho thường nhỏ 100.000đ/tháng; đối chiếu giá API/giao diện nếu dữ liệu đã được chỉnh.
+2. Xem cơ sở Thu Duc Self Storage, chọn A-101 nếu còn trống. Giá seed ban đầu 900.000đ/tháng; đối chiếu giá API/giao diện nếu dữ liệu đã được chỉnh.
 3. Chọn ngày hợp lệ, thời hạn một tháng, không voucher; kiểm tra tiền thuê, cọc, phí, thuế và tổng.
 4. Tạo reservation; ghi ID, invoice ID và trạng thái. Kiểm tra giới hạn giữ chỗ (tối đa 15 phút). Dừng ở thanh toán nếu chưa có sandbox; ghi BLOCKED, không ghi PASS cho luồng thuê hoàn chỉnh.
 5. Login khách 2: không được xem/sửa dữ liệu riêng của khách 1, kể cả gọi API bằng ID của khách 1.

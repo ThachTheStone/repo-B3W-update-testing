@@ -6,7 +6,7 @@ import './styles/trello-ui.css'
 import './styles/public-font-trial.css'
 import './styles/public-editorial.css'
 import './styles/public-vietnamese-font.css'
-import './styles/sf-pro-display-trial.css'
+import './styles/system-font.css'
 import App from './App.jsx'
 
 // GoBox currently ships light mode only, including browsers with a saved dark preference.

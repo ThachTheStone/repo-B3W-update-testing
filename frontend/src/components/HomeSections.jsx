@@ -107,15 +107,15 @@ export function UnitsHeading({ label }) {
   );
 }
 
-// Demo amenity copy; replace with facility amenities from the API when available.
+// Demo amenity copy keyed by seeded facility id; replace with facility amenities from the API when available.
 const facilityAmenities = {
-  "Gobox 2": [
+  2: [ // HN-CG
     ["Thuận tiện gửi nhận đồ tại khu vực Cầu Giấy", "Convenient storage access in Cau Giay"],
     ["Không gian linh hoạt cho đồ cá nhân và hồ sơ", "Flexible space for personal items and documents"],
     ["Truy cập ô kho bằng mã PIN cá nhân", "Access your unit with a personal PIN"],
     ["Quản lý thời hạn thuê và hỗ trợ trực tuyến", "Manage rentals and request support online"],
   ],
-  "Gobox 1": [
+  1: [ // HCM-TD
     ["Dễ dàng kết nối từ trục đường Võ Văn Ngân", "Convenient access from Vo Van Ngan Street"],
     ["Đa dạng ô kho cho đồ gia dụng và hàng kinh doanh", "Storage options for household and business goods"],
     ["Mã PIN riêng giúp chủ động ra vào kho", "Personal PIN access for independent visits"],
@@ -130,7 +130,7 @@ export function HomeFacilities({ label, facilities, formatCurrency, selection, o
   const cities = [...new Set(facilities.map((f) => f.city).filter(Boolean))];
   const visible = facilities.filter((f) => !city || f.city === city);
   const selected = visible.find((f) => f.id === selectedId) || visible[0];
-  const amenities = facilityAmenities[selected?.name] || [];
+  const amenities = facilityAmenities[selected?.id] || [];
   const address = selected ? [selected.address, selected.city, "Vietnam"].filter(Boolean).join(", ") : "";
   const mapsKey = import.meta.env.VITE_GOOGLE_MAPS_EMBED_API_KEY?.trim();
   const directions = `https://www.google.com/maps/dir/?${new URLSearchParams({ api: "1", destination: address })}`;

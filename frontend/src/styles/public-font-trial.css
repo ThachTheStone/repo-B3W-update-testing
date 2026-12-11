@@ -1,33 +1,15 @@
-/* Local visual trial requested by the user. Keep the existing logo typography.
-   shortcut: these source fonts lack Vietnamese glyphs; fallbacks render missing
-   characters until a Vietnamese-capable font is chosen after the visual trial. */
-@font-face {
-  font-family: "GoBox Brown Trial";
-  src: url("/fonts/sophie-local/BrownLLTT-Regular.woff2") format("woff2");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "GoBox Kessler Trial";
-  src: url("/fonts/sophie-local/KesslerDisplay-Regular.woff2") format("woff2");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
+/* Public pages: system font (see system-font.css). Keep the existing logo typography. */
 .public-font-trial {
-  font-family: "GoBox Brown Trial", "Inter", "Segoe UI", sans-serif;
+  font-family: var(--gobox-system-font);
 }
 
 .public-font-trial :is(h1, h2, h3) {
-  font-family: "GoBox Kessler Trial", Georgia, "Times New Roman", serif;
+  font-family: var(--gobox-system-font);
   font-weight: 400 !important;
 }
 
 .public-font-trial strong.font-display {
-  font-family: "GoBox Brown Trial", "Inter", sans-serif;
+  font-family: var(--gobox-system-font);
 }
 
 .public-font-trial .g5-logo-text {

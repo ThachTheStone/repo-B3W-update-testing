@@ -26,7 +26,7 @@ Tài liệu này thay thế định hướng hình ảnh Genesis/Trello và các
 
 ## Typography và màu
 
-SF Pro Display là font hiện tại cho cả tiếng Việt và tiếng Anh, đủ weight/italic; giữ icon font Material Symbols cho các icon cũ chưa chuyển đổi. Tên đăng ký font: `GoBox SF Pro Display`. Các asset nằm tại `frontend/public/fonts/sf-pro-display/`. Khi phát hành font ra ngoài môi trường được phép cần xác nhận quyền sử dụng/phân phối; không thay font tự động trong đợt này.
+Font chung cho cả tiếng Việt và tiếng Anh là font giao diện của hệ điều hành (`--gobox-system-font`: `system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, …`): SF Pro trên thiết bị Apple, Segoe UI trên Windows, Roboto trên Android. Repo không chứa file font thương mại: SF Pro, Brown LL, Kessler Display không được nhúng hay phân phối lại trên web app public. Muốn dùng font riêng thì chọn font có giấy phép mở (OFL) hỗ trợ tiếng Việt và kèm file giấy phép. Giữ icon font Material Symbols cho các icon cũ chưa chuyển đổi.
 
 | Token thị giác | Giá trị | Dùng cho |
 | --- | --- | --- |
@@ -122,7 +122,7 @@ Trong portal, số điện thoại dùng `tel:` và liên hệ qua email dùng `
 | Header, logo, ngôn ngữ | `Header.jsx`, `BrandLogo.jsx`, `FlagLanguageSwitcher.jsx` |
 | Pricing và popup | `frontend/src/pages/StorageCatalog.jsx`, `styles/public-pricing.css` |
 | Locations | `pages/Locations.jsx`, `styles/public-locations.css` |
-| Font chung | `styles/sf-pro-display-trial.css` |
+| Font chung | `styles/system-font.css` |
 | Theme portal | `components/PortalVisualTheme.jsx`, `styles/home-core-portals.css` |
 | Hình thức public | `styles/public-editorial.css`, `public-about.css`, `public-auth.css` |
 | Luồng đặt kho | `components/StartBookingLink.jsx`; không gộp logic booking vào theme |

@@ -7,34 +7,37 @@ import { FACILITIES } from "../fixtures/booking.js";
 const CAU_GIAY = FACILITIES.cauGiay;
 
 test.describe("Flow 1 ở cơ sở Cầu Giấy (HN-CG)", () => {
-  test("thẻ cơ sở Cầu Giấy hiện địa chỉ, giờ mở cửa, mã cơ sở và số ô trống khớp API", async ({ bookingPage, request }) => {
+  test("popup chọn cơ sở hiện địa chỉ, giờ mở cửa, giá và số ô trống của Cầu Giấy", async ({ bookingPage, request }) => {
     const res = await request.get(`${API_URL}/v1/facilities`);
     await expect(res).toBeOK();
     const facility = (await res.json()).data.items.find((f) => f.code === CAU_GIAY.code);
     expect(facility, `API không trả cơ sở ${CAU_GIAY.code}`).toBeTruthy();
 
+    // PR #110: facility choice moved from a booking step to the popup behind "Đặt kho ngay".
+    // It shows availability per storage type and no longer shows the facility code.
     await bookingPage.open();
-    await bookingPage.page.getByRole("button", { name: /Giao tại kho/ }).click();
-    const card = bookingPage.facilityCard(CAU_GIAY);
-    await expect(card).toContainText(CAU_GIAY.address);
-    await expect(card).toContainText(CAU_GIAY.city);
-    await expect(card).toContainText("07:00 – 21:00");
-    await expect(card).toContainText(CAU_GIAY.code);
-    await expect(card).toContainText(`Còn ${facility.availableUnitCount} ô trống`);
+    await bookingPage.openFacilityChoice("Kho Nhỏ", "Kho thường");
+    const option = bookingPage.facilityOption(CAU_GIAY);
+    await expect(option).toContainText(CAU_GIAY.address);
+    await expect(option).toContainText(CAU_GIAY.city);
+    await expect(option).toContainText("07:00 - 21:00");
+    await expect(option).toContainText(/[\d.]+ đ/);
+    await expect(option).toContainText(/Hiện còn \d+ ô/);
   });
 
   for (const mode of ["Kho thường", "Kho đông lạnh"]) {
-    test(`${mode}: mỗi size Nhỏ/Vừa/Lớn có giá và số ô còn trống, không có sơ đồ chọn ô (D6)`, async ({ bookingPage }) => {
+    test(`${mode}: mỗi size Nhỏ/Vừa/Lớn có giá và số ô còn trống ở Cầu Giấy, không có sơ đồ chọn ô (D6)`, async ({ bookingPage }) => {
       await bookingPage.open();
-      await bookingPage.chooseDropOff(CAU_GIAY);
-      await bookingPage.chooseStorageMode(mode);
       for (const size of ["Kho Nhỏ", "Kho Vừa", "Kho Lớn"]) {
-        const button = bookingPage.sizeButton(size);
-        await expect(button).toBeEnabled();
-        await expect(button).toContainText(/[\d.]+ đ\/tháng/);
-        await expect(button).toContainText(/\d+ ô còn trống/);
+        await bookingPage.openFacilityChoice(size, mode);
+        const option = bookingPage.facilityOption(CAU_GIAY);
+        await expect(option.getByRole("button", { name: "Thuê tại đây" })).toBeEnabled();
+        await expect(option).toContainText(/[\d.]+ đ/);
+        await expect(option).toContainText(/Hiện còn \d+ ô/);
+        await expect(bookingPage.page.getByText(/V2-HN-CG-/)).toHaveCount(0);
+        await bookingPage.page.keyboard.press("Escape");
+        await expect(bookingPage.page.getByRole("dialog")).toHaveCount(0);
       }
-      await expect(bookingPage.page.getByText(/Gobox2-/)).toHaveCount(0);
     });
   }
 
@@ -48,11 +51,11 @@ test.describe("Flow 1 ở cơ sở Cầu Giấy (HN-CG)", () => {
     await expect(page.getByRole("heading", { name: CAU_GIAY.name })).toBeVisible();
     await expect(page.getByRole("main")).toContainText(CAU_GIAY.address);
     await expect(page.getByRole("region", { name: "Hàng dự kiến gửi" })).toContainText("Đồ nội thất");
-    await expect(page.getByRole("radio", { name: /Thanh toán QR/ })).toBeChecked();
+    await expect(page.getByRole("radio", { name: /Chuyển khoản QR/ })).toBeChecked();
 
     const reservation = await bookingPage.payByQr(createdReservations, CUSTOMER.email);
     expect(reservation.facilityName).toBe(CAU_GIAY.name);
-    expect(reservation.unitCode, "Hệ thống phải tự gán một ô của cơ sở Cầu Giấy").toMatch(/^Gobox2-A[12]$/);
+    expect(reservation.unitCode, "Hệ thống phải tự gán một ô của cơ sở Cầu Giấy").toMatch(/^V2-HN-CG-STD-S-/);
     expect(reservation.expiresInSeconds, "Giữ chỗ 15 phút").toBe(900);
     await expect(page.getByRole("main")).toContainText(amount);
     await expect(page.getByRole("main")).toContainText(CAU_GIAY.name);
@@ -93,15 +96,18 @@ test.describe("Flow 1 ở cơ sở Cầu Giấy (HN-CG)", () => {
     await expect(bookingPage.toQuote).toBeDisabled();
   });
 
-  test("chọn 'Lấy hàng tận nhà' thì khách không bị kẹt ở bước chọn kích thước mà không có thông báo", async ({ bookingPage }) => {
+  test("chọn 'GoBox đến lấy tận nhà' thì không thanh toán online được và khách được dẫn sang yêu cầu tư vấn", async ({ bookingPage }) => {
     const page = bookingPage.page;
-    await bookingPage.open();
-    // #91: the pickup card is locked at step 1 and says why, so the customer never reaches a dead step 2.
-    const pickup = page.getByRole("button", { name: /Lấy hàng tận nhà/ });
-    await expect(pickup).toBeDisabled();
-    await expect(pickup).toHaveAccessibleDescription(/chưa hỗ trợ đặt online/i);
-    await pickup.click({ force: true }); // aria-disabled: Playwright would otherwise wait for it to be enabled
-    await expect(pickup).toHaveAttribute("aria-pressed", "false");
-    await expect(bookingPage.next).toBeDisabled();
+    await bookingPage.goToDetails({ facility: CAU_GIAY, size: "Kho Nhỏ" });
+    await bookingPage.chooseGoods("Đồ nội thất");
+    await bookingPage.chooseMoveInToday();
+    await expect(bookingPage.toQuote).toBeEnabled();
+
+    // #91, after PR #110: pickup is a delivery option on the details step. Online payment is blocked
+    // and the customer gets a consultation request instead of a dead end.
+    await page.getByRole("radio", { name: /GoBox đến lấy tận nhà/ }).check();
+    await expect(page.getByRole("textbox", { name: "Địa chỉ lấy hàng" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Yêu cầu tư vấn lấy hàng" })).toBeVisible();
+    await expect(bookingPage.toQuote).toBeDisabled();
   });
 });
