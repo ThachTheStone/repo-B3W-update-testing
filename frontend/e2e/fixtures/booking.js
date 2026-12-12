@@ -18,7 +18,12 @@ export class BookingPage {
   }
 
   async open() {
+    const availResponse = this.page.waitForResponse(
+      (r) => r.request().method() === "GET" && r.url().includes("/available-units") && r.ok(),
+    );
     await this.page.goto(appUrl("/storage"));
+    await availResponse;
+    await expect(this.page.locator("li.pricing-card").first()).toBeVisible();
   }
 
   // Pricing card for one size and storage mode, e.g. ("Kho Nhỏ", "Kho đông lạnh") -> "Kho đông lạnh Nhỏ · 4 m²".
