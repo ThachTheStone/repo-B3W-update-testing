@@ -14,7 +14,9 @@ export default function PortalVisualTheme() {
   const isStorageRoute = pathname === "/storage" || pathname.startsWith("/storage/");
   const profile = pathname === "/account/profile" && !deferredRole;
   const theme = pathname.startsWith("/customer/") || (isStorageRoute && isCustomerOnly) || (profile && hasAnyRole(roles, CUSTOMER_ROLES)) ? "customer"
-    : pathname.startsWith("/staff/") || (profile && hasAnyRole(roles, STAFF_ROLES)) ? "staff" : null;
+    : pathname.startsWith("/staff/") || (profile && hasAnyRole(roles, STAFF_ROLES)) ? "staff"
+    // Manager console: Home Core theo bản Figma (màu ấm, sidebar #282828)
+    : pathname.startsWith("/manager/") ? "manager" : null;
   useLayoutEffect(() => {
     if (theme) document.documentElement.dataset.goboxPortal = theme;
     else delete document.documentElement.dataset.goboxPortal;

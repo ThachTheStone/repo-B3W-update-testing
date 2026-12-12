@@ -4,6 +4,7 @@ import { useLanguage } from "../context/LanguageContext";
 import { formatVnd } from "../lib/utils";
 import { X, Trash2, GripVertical, Check, Image as ImageIcon, Upload } from "lucide-react";
 import { useEffect, useMemo, useState, useRef } from "react";
+import { useSearchParams } from "react-router-dom";
 import managerService from "../api/managerCoreService";
 import apiClient from "../api/apiClient";
 import facilityService from "../api/facilityService";
@@ -314,7 +315,16 @@ export default function ManagerUnits() {
   const [unitTypes, setUnitTypes] = useState([]);
   const [loadingUnits, setLoadingUnits] = useState(true);
   const [statusFilter, setStatusFilter] = useState("");
-  const [search, setSearch] = useState("");
+  // Nhận từ khoá từ ô tìm kiếm chung trên header (?q=...)
+  const [searchParams] = useSearchParams();
+  const urlQuery = searchParams.get("q") || "";
+  const [search, setSearch] = useState(urlQuery);
+  useEffect(() => {
+    if (urlQuery) {
+      setTab("units");
+      setSearch(urlQuery);
+    }
+  }, [urlQuery]);
   const [showUnitForm, setShowUnitForm] = useState(false);
   const [pricingConfig, setPricingConfig] = useState({ pricePerSquareMeter: 100, categories: DEFAULT_SYSTEM_CATEGORIES });
   useEffect(() => {

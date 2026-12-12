@@ -1,6 +1,7 @@
 import SelectDropdown from "@/components/ui/select-dropdown";
 import { useLanguage } from "../context/LanguageContext";
 import { useState, useEffect, useMemo, useRef } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useManagerFacility } from "../context/ManagerFacilityContext";
 import managerUserService from "../api/managerUserService";
 
@@ -15,7 +16,11 @@ const STAFF_POSITIONS = [
 export default function ManagerFacilityUsersPage() {
   const { t, translateStatus } = useLanguage();
   const { activeFacility, facilityId, facilities } = useManagerFacility();
-  const [activeTab, setActiveTab] = useState("staff"); // 'staff' | 'customers'
+  // Nhận tab & từ khoá từ ô tìm kiếm chung trên header (?tab=customers&q=...)
+  const [searchParams] = useSearchParams();
+  const urlTab = searchParams.get("tab") === "customers" ? "customers" : null;
+  const urlQuery = searchParams.get("q") || "";
+  const [activeTab, setActiveTab] = useState(urlTab || "staff"); // 'staff' | 'customers'
 
   // Tab 1: Staff State
   const [staffList, setStaffList] = useState([]);
@@ -37,7 +42,13 @@ export default function ManagerFacilityUsersPage() {
   // Tab 2: Customers State
   const [customers, setCustomers] = useState([]);
   const [customersLoading, setCustomersLoading] = useState(false);
-  const [customerSearch, setCustomerSearch] = useState("");
+  const [customerSearch, setCustomerSearch] = useState(urlTab ? urlQuery : "");
+  useEffect(() => {
+    if (urlTab) {
+      setActiveTab(urlTab);
+      if (urlQuery) setCustomerSearch(urlQuery);
+    }
+  }, [urlTab, urlQuery]);
 
   const [toastMsg, setToastMsg] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
