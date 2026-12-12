@@ -18,6 +18,7 @@ import {
 import { useCustomerText } from "../hooks/useCustomerText";
 import { useAuth } from "../context/AuthContext";
 import { getLiveBookingQuote } from "../domain/usecases/liveBookingQuote";
+import { fetchQuoteWithVoucherFallback } from "../domain/usecases/voucherQuoteFallback";
 import { getGoodsError } from "../domain/usecases/bookingGoods";
 import { apiErrorText } from "../domain/usecases/apiErrorText";
 import {
@@ -140,6 +141,7 @@ export default function CustomerStorageBooking() {
   const [draft, setDraft] = useState(initialDraft);
   const [dependencyNotice, setDependencyNotice] = useState("");
   const [promo, setPromo] = useState(null);
+  const [voucherError, setVoucherError] = useState("");
 
   // Live availability check on Details step (by date + duration)
   const [dateAvailability, setDateAvailability] = useState({ status: "idle", count: null, error: "" });
@@ -366,6 +368,7 @@ export default function CustomerStorageBooking() {
     setLivePricing(null);
     setPricingLoading(true);
     setPricingError("");
+    setVoucherError("");
 
     catalogApi
       .getAvailableUnits(facility.id, {
@@ -381,16 +384,21 @@ export default function CustomerStorageBooking() {
               : "Không còn ô kho trống cho khoảng thời gian bạn chọn. Vui lòng đổi ngày thuê hoặc chọn kho khác."
           );
         }
-        return catalogApi.getPricingQuote({
-          facilityId: Number(facility.id),
-          unitTypeId: Number(selectedCatalogType.id),
-          startDate: startDateIso,
-          durationMonths: Number(draft.durationMonths),
-          promotionCode: promo?.code || undefined,
-        });
+        return fetchQuoteWithVoucherFallback(
+          (qParams) => catalogApi.getPricingQuote(qParams),
+          {
+            facilityId: Number(facility.id),
+            unitTypeId: Number(selectedCatalogType.id),
+            startDate: startDateIso,
+            durationMonths: Number(draft.durationMonths),
+            promotionCode: promo?.code || undefined,
+          },
+          (err) => apiErrorText(err, lang, isEn ? "Invalid promotion code." : "Mã khuyến mại không hợp lệ hoặc không áp dụng được.")
+        );
       })
-      .then((data) => {
+      .then(({ quote: data, voucherError: vErr }) => {
         if (!active || seq !== quoteSeqRef.current) return;
+        setVoucherError(vErr || "");
         setLivePricing({ key: pricingKey, data });
         setPriceChangedNotice((prev) =>
           prev && prev.previousAmount != null
@@ -537,7 +545,7 @@ export default function CustomerStorageBooking() {
           unitTypeId: Number(selectedCatalogType.id),
           startDate: startDateIso,
           durationMonths: Number(draft.durationMonths),
-          promotionCode: promo?.code || undefined,
+          promotionCode: !voucherError && promo?.code ? promo.code : undefined,
           idempotencyKey: pending.idempotencyKey,
           expectedFirstPaymentAmount: liveQuote.firstPaymentAmount,
           goodsCategories: draft.goodsCategories,
@@ -1122,6 +1130,7 @@ export default function CustomerStorageBooking() {
                       isLive={true}
                       promo={promo}
                       setPromo={setPromo}
+                      voucherError={voucherError}
                     />
                   )}
                 </>
