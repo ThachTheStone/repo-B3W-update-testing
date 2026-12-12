@@ -449,6 +449,34 @@ public class ManagerController : ControllerBase
     }
 
     /// <summary>
+    /// Issue #62: Danh sách đơn đặt kho (reservation) tại cơ sở, kể cả đơn khách chưa thanh toán.
+    /// status: trạng thái đơn, danh sách cách nhau bởi dấu phẩy, "awaiting_payment", "upcoming" hoặc "all" (mặc định).
+    /// from/to: lọc theo ngày nhận kho (StartDate), định dạng yyyy-MM-dd.
+    /// </summary>
+    [HttpGet("facilities/{facilityId:long}/reservations")]
+    [ProducesResponseType(typeof(ApiResponse<PagedResult<ManagerReservationSummaryDto>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetReservations(
+        [FromRoute] long facilityId,
+        [FromQuery] string? status,
+        [FromQuery] DateOnly? from,
+        [FromQuery] DateOnly? to,
+        [FromQuery] string? search,
+        [FromQuery] int pageNumber = AdminConstants.DefaultPageNumber,
+        [FromQuery] int pageSize = AdminConstants.DefaultPageSize,
+        CancellationToken cancellationToken = default)
+    {
+        if (!TryGetCurrentUser(out var userId, out var isSystemAdmin))
+            return Unauthorized(ApiResponse.Fail("Cannot identify user identity from token."));
+
+        var result = await _managerService.GetReservationsAsync(
+            facilityId, status, from, to, search, pageNumber, pageSize, userId, isSystemAdmin, cancellationToken);
+
+        return Ok(ApiResponse<PagedResult<ManagerReservationSummaryDto>>.Ok(result, "Retrieved facility reservations successfully."));
+    }
+
+    /// <summary>
     /// Chi tiết hợp đồng, công nợ hiện tại và danh mục đồ lưu trữ.
     /// </summary>
     [HttpGet("agreements/{agreementId:long}")]

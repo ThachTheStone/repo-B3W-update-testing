@@ -17,6 +17,13 @@ export const managerCoreService = {
     const res = await apiClient.get(`/manager/facilities/${encodeURIComponent(facilityId)}/agreements`, { params });
     return res?.data ?? null;
   },
+  // Issue #62: GET /api/manager/facilities/{facilityId}/reservations
+  // Danh sách đơn đặt kho tại cơ sở, kể cả đơn khách chưa thanh toán.
+  /** @param {{ status?: string, from?: string, to?: string, search?: string, pageNumber?: number, pageSize?: number }} params */
+  async getReservations(facilityId, params = {}) {
+    const res = await apiClient.get(`/manager/facilities/${encodeURIComponent(facilityId)}/reservations`, { params });
+    return res?.data ?? null;
+  },
   async getAgreementDetail(agreementId) {
     const res = await apiClient.get(`/manager/agreements/${encodeURIComponent(agreementId)}`);
     return res?.data ?? null;

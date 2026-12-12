@@ -178,6 +178,23 @@ public interface IFacilityManagerService
         bool isSystemAdmin,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Issue #62: reservations at a facility, including ones not paid yet.
+    /// status: a reservation status, a comma-separated list, "awaiting_payment", "upcoming" or "all" (default).
+    /// from/to filter on the reservation StartDate (ngày nhận kho).
+    /// </summary>
+    Task<PagedResult<ManagerReservationSummaryDto>> GetReservationsAsync(
+        long facilityId,
+        string? status,
+        DateOnly? from,
+        DateOnly? to,
+        string? search,
+        int pageNumber,
+        int pageSize,
+        long currentUserId,
+        bool isSystemAdmin,
+        CancellationToken cancellationToken = default);
+
     Task<ManagerAgreementDetailDto> GetAgreementDetailAsync(
         long agreementId,
         long currentUserId,
