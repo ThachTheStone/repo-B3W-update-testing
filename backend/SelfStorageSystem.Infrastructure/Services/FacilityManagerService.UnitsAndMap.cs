@@ -1034,7 +1034,11 @@ public partial class FacilityManagerService : IFacilityManagerService
 
 
         var currentStatus = (transferReq.Status ?? string.Empty).Trim().ToLowerInvariant();
-        if (currentStatus is TransferRequestStatusConstants.Completed or TransferRequestStatusConstants.Rejected or TransferRequestStatusConstants.Cancelled)
+        if (currentStatus is TransferRequestStatusConstants.Completed
+            or TransferRequestStatusConstants.Rejected
+            or TransferRequestStatusConstants.Cancelled
+            or TransferRequestStatusConstants.Scheduled
+            or TransferRequestStatusConstants.MovedOutInTransit)
             throw AppException.FromError(ManagerErrors.TransferRequestNotPending);
 
         var decision = (request.Decision ?? string.Empty).Trim().ToLowerInvariant();
@@ -1077,7 +1081,12 @@ public partial class FacilityManagerService : IFacilityManagerService
 
 
 
-                if (!string.Equals(targetUnit.PhysicalStatus, StorageUnitStatusConstants.Available, StringComparison.OrdinalIgnoreCase))
+                var isAlreadyHeldByThisTransfer = transferReq.ToUnitId.HasValue
+                    && transferReq.ToUnitId.Value == targetUnit.Id
+                    && string.Equals(targetUnit.PhysicalStatus, StorageUnitStatusConstants.Reserved, StringComparison.OrdinalIgnoreCase);
+
+                if (!isAlreadyHeldByThisTransfer
+                    && !string.Equals(targetUnit.PhysicalStatus, StorageUnitStatusConstants.Available, StringComparison.OrdinalIgnoreCase))
 
                     throw new AppException(Error.Validation("StorageUnit.NotAvailable", "Ô kho chỉ định hiện không sẵn sàng (Available)."));
 
@@ -1132,240 +1141,70 @@ public partial class FacilityManagerService : IFacilityManagerService
                 await EnsureFacilityAccessAsync(targetUnit.FacilityId, currentUserId, isSystemAdmin, cancellationToken);
             }
 
-            await using var transaction = await _dbContext.Database.BeginTransactionAsync(cancellationToken);
+            Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction? transaction = _dbContext.Database.IsSqlServer()
+                ? await _dbContext.Database.BeginTransactionAsync(cancellationToken)
+                : null;
 
-
-
-            var activeAlloc = await _dbContext.UnitAllocations
-
-                .Where(ua => ua.AgreementId == transferReq.AgreementId && ua.Status == AllocationStatusConstants.Active)
-
-                .OrderByDescending(ua => ua.Id)
-
-                .FirstOrDefaultAsync(cancellationToken);
-
-
-
-            if (activeAlloc != null)
-
+            try
             {
-
-                activeAlloc.Status = AllocationStatusConstants.Released;
-
-                activeAlloc.EndedAt = now;
-
-                if (today > activeAlloc.AllocationStartDate)
-
+                // BR-07 / Issue #25: manager approval schedules/holds the target unit without releasing
+                // the origin unit or completing the transfer before physical move-out/move-in handover.
+                if (transferReq.ToUnitId.HasValue && transferReq.ToUnitId.Value != targetUnit.Id)
                 {
-
-                    activeAlloc.AllocationEndDate = today;
-
-                }
-
-                else if (activeAlloc.AllocationEndDate <= activeAlloc.AllocationStartDate)
-
-                {
-
-                    activeAlloc.AllocationEndDate = activeAlloc.AllocationStartDate.AddDays(1);
-
-                }
-
-            }
-
-
-
-            var oldUnit = transferReq.FromUnit;
-            var prevOldStatus = oldUnit?.PhysicalStatus;
-
-            if (oldUnit != null)
-
-            {
-
-                if (oldUnit.PhysicalStatus != StorageUnitStatusConstants.Maintenance &&
-
-                    oldUnit.PhysicalStatus != StorageUnitStatusConstants.UnderMaintenanceValue)
-
-                {
-
-                    oldUnit.PhysicalStatus = StorageUnitStatusConstants.Maintenance;
-
-                }
-
-                oldUnit.UpdatedAt = now;
-
-            }
-
-
-
-            if (oldUnit != null)
-            {
-                _dbContext.UnitStatusHistories.Add(new UnitStatusHistory
-                {
-                    StorageUnitId = oldUnit.Id,
-                    OldStatus = prevOldStatus,
-                    NewStatus = oldUnit.PhysicalStatus,
-                    Reason = $"Manager approved unit transfer request #{transferReq.Id} for agreement #{transferReq.Agreement.AgreementNo}",
-                    ChangedBy = currentUserId,
-                    ChangedAt = now
-                });
-            }
-
-            var agreement = transferReq.Agreement;
-            List<SupportTicket>? linkedTickets = null;
-            if (agreement.FacilityId != targetUnit.FacilityId)
-            {
-                linkedTickets = await _dbContext.SupportTickets
-                    .Where(t => t.AgreementId == agreement.Id && t.FacilityId != targetUnit.FacilityId)
-                    .ToListAsync(cancellationToken);
-                foreach (var ticket in linkedTickets)
-                {
-                    ticket.AgreementId = null;
-                }
-            }
-
-            // Step 1: Persist old allocation release and temporary ticket detach first inside the transaction
-            await _dbContext.SaveChangesAsync(cancellationToken);
-
-            // Step 2: Update Agreement FacilityId & snapshots and persist before adding new UnitAllocation
-            agreement.FacilityId = targetUnit.FacilityId;
-            if (transferReq.DiffDepositAmount > 0)
-            {
-                agreement.DepositSnapshot += transferReq.DiffDepositAmount;
-                agreement.DepositBalance += transferReq.DiffDepositAmount;
-            }
-            var targetRate = await _dbContext.FacilityRates
-                .AsNoTracking()
-                .Where(r => r.FacilityId == targetUnit.FacilityId && r.UnitTypeId == targetUnit.UnitTypeId && r.ValidFrom <= today && (r.ValidTo == null || r.ValidTo >= today))
-                .OrderByDescending(r => r.ValidFrom)
-                .FirstOrDefaultAsync(cancellationToken);
-            if (targetRate != null)
-            {
-                agreement.MonthlyRateSnapshot = targetRate.MonthlyRate;
-            }
-            agreement.UpdatedAt = now;
-            await _dbContext.SaveChangesAsync(cancellationToken);
-
-            // Step 3: Occupy target unit, insert new UnitAllocation, update credentials & transfer status
-            var prevTargetStatus = targetUnit.PhysicalStatus;
-            targetUnit.PhysicalStatus = StorageUnitStatusConstants.Occupied;
-            _dbContext.UnitStatusHistories.Add(new UnitStatusHistory
-            {
-                StorageUnitId = targetUnit.Id,
-                OldStatus = prevTargetStatus,
-                NewStatus = StorageUnitStatusConstants.Occupied,
-                Reason = $"Manager approved unit transfer request #{transferReq.Id} from unit {oldUnit?.UnitCode} for agreement #{transferReq.Agreement.AgreementNo}",
-                ChangedBy = currentUserId,
-                ChangedAt = now
-            });
-            targetUnit.UpdatedAt = now;
-
-            var newAllocStartDate = today < agreement.StartDate ? agreement.StartDate : today;
-            var newAllocEndDate = agreement.EndDate > newAllocStartDate ? agreement.EndDate : newAllocStartDate.AddDays(1);
-
-            _dbContext.UnitAllocations.Add(new UnitAllocation
-            {
-                StorageUnitId = targetUnit.Id,
-                AgreementId = agreement.Id,
-                AllocationKind = AllocationKindConstants.Rental,
-                AllocationStartDate = newAllocStartDate,
-                AllocationEndDate = newAllocEndDate,
-                Status = AllocationStatusConstants.Active,
-                CreatedAt = now,
-                EndedAt = null
-            });
-
-
-
-            var randomPin = Random.Shared.Next(100000, 999999).ToString("D6");
-
-            var pinCred = await _dbContext.AccessCredentials
-
-                .FirstOrDefaultAsync(c => c.AgreementId == agreement.Id && c.CredentialType == CredentialTypeConstants.Pin, cancellationToken);
-
-
-
-            if (pinCred != null)
-
-            {
-
-                pinCred.SecretDigest = BCrypt.Net.BCrypt.HashPassword(randomPin);
-
-                pinCred.DisplayHint = PinProtectionHelper.Encrypt(randomPin);
-
-                pinCred.IssuedAt = now;
-
-                pinCred.Status = CredentialStatusConstants.Active;
-
-            }
-
-            else
-
-            {
-
-                _dbContext.AccessCredentials.Add(new AccessCredential
-
-                {
-
-                    AgreementId = agreement.Id,
-
-                    CredentialType = CredentialTypeConstants.Pin,
-
-                    SecretDigest = BCrypt.Net.BCrypt.HashPassword(randomPin),
-
-                    DisplayHint = PinProtectionHelper.Encrypt(randomPin),
-
-                    IssuedAt = now,
-
-                    ExpiresAt = now.AddYears(1),
-
-                    Status = CredentialStatusConstants.Active,
-
-                    CreatedAt = now
-
-                });
-
-            }
-
-
-
-            transferReq.Status = TransferRequestStatusConstants.Completed;
-
-            transferReq.ToUnitId = targetUnit.Id;
-
-            transferReq.ReviewedBy = currentUserId;
-
-            transferReq.ReviewedAt = now;
-
-            transferReq.CompletedAt = now;
-
-            transferReq.Reason = !string.IsNullOrWhiteSpace(request.ReviewNotes)
-
-                ? $"{transferReq.Reason} | Phê duyệt: {request.ReviewNotes}"
-
-                : transferReq.Reason;
-
-
-
-            await _dbContext.SaveChangesAsync(cancellationToken);
-
-            if (linkedTickets is { Count: > 0 })
-            {
-                foreach (var ticket in linkedTickets)
-                {
-                    ticket.AgreementId = agreement.Id;
-                    ticket.FacilityId = targetUnit.FacilityId;
-                    if (ticket.StorageUnitId != null)
+                    var previousHeldUnit = await _dbContext.StorageUnits
+                        .FirstOrDefaultAsync(u => u.Id == transferReq.ToUnitId.Value, cancellationToken);
+                    if (previousHeldUnit != null && string.Equals(previousHeldUnit.PhysicalStatus, StorageUnitStatusConstants.Reserved, StringComparison.OrdinalIgnoreCase))
                     {
-                        ticket.StorageUnitId = targetUnit.Id;
+                        previousHeldUnit.PhysicalStatus = StorageUnitStatusConstants.Available;
+                        previousHeldUnit.UpdatedAt = now;
                     }
-                    ticket.UpdatedAt = now;
                 }
+
+                var prevTargetStatus = targetUnit.PhysicalStatus;
+                if (!string.Equals(targetUnit.PhysicalStatus, StorageUnitStatusConstants.Reserved, StringComparison.OrdinalIgnoreCase))
+                {
+                    targetUnit.PhysicalStatus = StorageUnitStatusConstants.Reserved;
+                    targetUnit.UpdatedAt = now;
+
+                    _dbContext.UnitStatusHistories.Add(new UnitStatusHistory
+                    {
+                        StorageUnitId = targetUnit.Id,
+                        OldStatus = prevTargetStatus,
+                        NewStatus = StorageUnitStatusConstants.Reserved,
+                        Reason = $"Manager approved unit transfer request #{transferReq.Id} for agreement #{transferReq.Agreement.AgreementNo}",
+                        ChangedBy = currentUserId,
+                        ChangedAt = now
+                    });
+                }
+
+                transferReq.ToUnitId = targetUnit.Id;
+                transferReq.RequestedFacilityId = targetUnit.FacilityId;
+                transferReq.ReviewedBy = currentUserId;
+                transferReq.ReviewedAt = now;
+                transferReq.CompletedAt = null;
+                transferReq.Status = currentStatus == TransferRequestStatusConstants.Paid
+                    ? TransferRequestStatusConstants.Paid
+                    : TransferRequestStatusConstants.Scheduled;
+                transferReq.Reason = !string.IsNullOrWhiteSpace(request.ReviewNotes)
+                    ? $"{transferReq.Reason} | Phê duyệt: {request.ReviewNotes}"
+                    : transferReq.Reason;
+
                 await _dbContext.SaveChangesAsync(cancellationToken);
+
+                if (transaction != null)
+                    await transaction.CommitAsync(cancellationToken);
             }
-
-            await transaction.CommitAsync(cancellationToken);
-
-
+            catch
+            {
+                if (transaction != null)
+                    await transaction.RollbackAsync(cancellationToken);
+                throw;
+            }
+            finally
+            {
+                if (transaction != null)
+                    await transaction.DisposeAsync();
+            }
 
             transferReq.ToUnit = targetUnit;
 

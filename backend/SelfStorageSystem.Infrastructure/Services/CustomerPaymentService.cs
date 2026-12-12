@@ -1036,76 +1036,18 @@ public class CustomerPaymentService : ICustomerPaymentService
         DateTimeOffset now,
         CancellationToken ct)
     {
-        transfer.Status = TransferRequestStatusConstants.Completed;
-        transfer.CompletedAt = now;
+        // BR-07 / Issue #25 (E-03): payment moves the transfer to Paid (awaiting physical handover).
+        // Do NOT release the origin unit, release the active allocation, or occupy the destination unit
+        // until staff confirms transfer_move_out and transfer_move_in.
+        transfer.Status = TransferRequestStatusConstants.Paid;
+        transfer.CompletedAt = null;
 
-        var agreement = transfer.Agreement;
-        if (agreement == null)
+        if (transfer.ToUnit != null && transfer.ToUnit.PhysicalStatus == StorageUnitStatusConstants.Available)
         {
-            agreement = await _dbContext.RentalAgreements
-                .Include(a => a.UnitAllocations)
-                .FirstOrDefaultAsync(a => a.Id == transfer.AgreementId, ct);
-        }
-
-        if (agreement == null) return;
-
-        var today = DateOnly.FromDateTime(now.UtcDateTime);
-        var activeAlloc = agreement.UnitAllocations
-            .FirstOrDefault(ua => ua.Status == AllocationStatusConstants.Active);
-
-        if (activeAlloc != null)
-        {
-            activeAlloc.Status = AllocationStatusConstants.Released;
-            activeAlloc.EndedAt = now;
-            await _dbContext.SaveChangesAsync(ct);
-        }
-
-        if (transfer.FromUnit != null)
-        {
-            transfer.FromUnit.PhysicalStatus = StorageUnitStatusConstants.Available;
-            transfer.FromUnit.UpdatedAt = now;
-        }
-
-        if (transfer.ToUnit != null)
-        {
-            transfer.ToUnit.PhysicalStatus = StorageUnitStatusConstants.Occupied;
+            transfer.ToUnit.PhysicalStatus = StorageUnitStatusConstants.Reserved;
             transfer.ToUnit.UpdatedAt = now;
-
-            _dbContext.UnitAllocations.Add(new UnitAllocation
-            {
-                AgreementId = agreement.Id,
-                StorageUnitId = transfer.ToUnit.Id,
-                AllocationKind = AllocationKindConstants.Rental,
-                AllocationStartDate = today,
-                AllocationEndDate = agreement.EndDate,
-                Status = AllocationStatusConstants.Active,
-                CreatedAt = now
-            });
-
-            agreement.FacilityId = transfer.ToUnit.FacilityId;
         }
 
-        var targetRate = await _dbContext.FacilityRates
-            .AsNoTracking()
-            .Where(r => r.FacilityId == transfer.RequestedFacilityId
-                     && r.UnitTypeId == transfer.RequestedUnitTypeId
-                     && r.ValidFrom <= today
-                     && (r.ValidTo == null || r.ValidTo >= today))
-            .OrderByDescending(r => r.ValidFrom)
-            .FirstOrDefaultAsync(ct);
-
-        if (targetRate != null && targetRate.MonthlyRate > 0)
-        {
-            agreement.MonthlyRateSnapshot = targetRate.MonthlyRate;
-        }
-
-        if (transfer.DiffDepositAmount > 0)
-        {
-            agreement.DepositSnapshot += transfer.DiffDepositAmount;
-            agreement.DepositBalance += transfer.DiffDepositAmount;
-        }
-
-        agreement.UpdatedAt = now;
         await _dbContext.SaveChangesAsync(ct);
     }
 

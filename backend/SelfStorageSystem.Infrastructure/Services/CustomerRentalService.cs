@@ -1960,8 +1960,8 @@ public partial class CustomerRentalService : ICustomerRentalService
                 CleaningFee = cleaningFee,
                 TotalPaidAmount = total,
                 Reason = request.Reason.Trim(),
-                Status = total > 0 ? TransferRequestStatusConstants.PendingPayment : TransferRequestStatusConstants.Completed,
-                CompletedAt = total > 0 ? null : now,
+                Status = total > 0 ? TransferRequestStatusConstants.PendingPayment : TransferRequestStatusConstants.Paid,
+                CompletedAt = null,
                 RequestedBy = customerId,
                 CreatedAt = now
             };
@@ -1969,47 +1969,18 @@ public partial class CustomerRentalService : ICustomerRentalService
             _dbContext.UnitTransferRequests.Add(transfer);
             await _dbContext.SaveChangesAsync(cancellationToken);
 
+            // BR-07 / Issue #25: never release the origin unit or complete the transfer upon request.
+            // Hold the destination unit as Reserved until staff confirms physical move-out and move-in.
+            targetUnit.PhysicalStatus = StorageUnitStatusConstants.Reserved;
+            targetUnit.UpdatedAt = now;
+
             if (total <= 0)
             {
-                // Downgrade / 0 VND switch: execute unit transfer immediately without Manager approval
-                var oldUnit = await _dbContext.StorageUnits
-                    .FirstOrDefaultAsync(u => u.Id == activeAllocation.StorageUnitId, cancellationToken);
-                if (oldUnit != null)
-                {
-                    oldUnit.PhysicalStatus = StorageUnitStatusConstants.Available;
-                    oldUnit.UpdatedAt = now;
-                }
-
-                activeAllocation.Status = AllocationStatusConstants.Released;
-                activeAllocation.EndedAt = now;
-                await _dbContext.SaveChangesAsync(cancellationToken);
-
-                targetUnit.PhysicalStatus = StorageUnitStatusConstants.Occupied;
-                targetUnit.UpdatedAt = now;
-
-                _dbContext.UnitAllocations.Add(new UnitAllocation
-                {
-                    AgreementId = agreement.Id,
-                    StorageUnitId = targetUnit.Id,
-                    AllocationKind = AllocationKindConstants.Rental,
-                    AllocationStartDate = today,
-                    AllocationEndDate = agreement.EndDate,
-                    Status = AllocationStatusConstants.Active,
-                    CreatedAt = now
-                });
-
-                agreement.FacilityId = targetUnit.FacilityId;
-                agreement.MonthlyRateSnapshot = targetMonthlyRate;
-                agreement.UpdatedAt = now;
-
                 await _dbContext.SaveChangesAsync(cancellationToken);
             }
             else
             {
-                // Upgrade: hold target unit until SePay webhook confirms payment
-                targetUnit.PhysicalStatus = StorageUnitStatusConstants.Reserved;
-                targetUnit.UpdatedAt = now;
-
+                // Upgrade: hold target unit until SePay webhook confirms payment and staff completes handover
                 var invoice = new Invoice
                 {
                     InvoiceNo = $"{TransferConstants.InvoicePrefix}{now:yyyyMMdd}-{transfer.Id:D6}",
