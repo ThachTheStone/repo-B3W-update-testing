@@ -1947,6 +1947,7 @@ public partial class FacilityManagerService : IFacilityManagerService
         {
 
             refund.Agreement.Status = RentalAgreementStatusConstants.Completed;
+            await AccessCredentialRevoker.RevokeActiveAsync(_dbContext, refund.Agreement, now, cancellationToken);
 
         }
 

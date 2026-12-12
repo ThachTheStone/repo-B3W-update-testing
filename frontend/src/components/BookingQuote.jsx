@@ -6,7 +6,7 @@ import { getStorageUnitPhoto } from "../constants/assets";
 import { UNIT_TYPE_PHOTOS } from "../constants/unitTypePhotos";
 
 // Tạm ẩn ô "Mã khuyến mại" vì chưa kích hoạt trong giai đoạn này. Đổi thành true để hiện lại.
-const SHOW_PROMO_CODE = false;
+const SHOW_PROMO_CODE = true;
 
 function Card({ title, children }) {
   return (
@@ -28,6 +28,7 @@ export default function BookingQuote({
   isLive = true,
   promo,
   setPromo,
+  voucherError = "",
 }) {
   const { tx, lang, money: localizedMoney } = useCustomerText();
   const isEn = lang === "en";
@@ -288,7 +289,13 @@ export default function BookingQuote({
                 {tx("Áp dụng")}
               </button>
             </div>
-            {promo && !isLive && (
+            {voucherError && (
+              <p role="status" className="quote-error">
+                <Tag size={15} aria-hidden="true" />
+                {voucherError}
+              </p>
+            )}
+            {promo && !isLive && !voucherError && (
               <p role="status" className={promo.valid ? "quote-discount" : "quote-error"}>
                 <Tag size={15} aria-hidden="true" />
                 {promo.valid ? tx("Đã áp dụng mã mẫu.") : tx("Mã không hợp lệ.")}

@@ -1170,6 +1170,10 @@ public partial class FacilityStaffService : IFacilityStaffService
             }
             moveOut.Agreement.CheckedOutAt = now;
             moveOut.Agreement.ActualEndDate = DateOnly.FromDateTime(DateTime.UtcNow);
+            if (moveOut.Agreement.Status is RentalAgreementStatusConstants.Completed or RentalAgreementStatusConstants.Terminated)
+            {
+                await AccessCredentialRevoker.RevokeActiveAsync(_dbContext, moveOut.Agreement, now, cancellationToken);
+            }
 
             var allocations = await _dbContext.UnitAllocations
                 .Include(a => a.StorageUnit)
