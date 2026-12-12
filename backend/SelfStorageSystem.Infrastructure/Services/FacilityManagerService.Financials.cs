@@ -487,7 +487,8 @@ public partial class FacilityManagerService : IFacilityManagerService
             return RefundTypeCancellation;
 
         if (key.StartsWith("REFUND-LATE-", StringComparison.OrdinalIgnoreCase)
-            || key.StartsWith("REFUND-OVERPAY-", StringComparison.OrdinalIgnoreCase))
+            || key.StartsWith("REFUND-OVERPAY-", StringComparison.OrdinalIgnoreCase)
+            || key.StartsWith("REFUND-EXPIRED-", StringComparison.OrdinalIgnoreCase))
             return RefundTypePaymentAdjustment;
 
         return RefundTypeDepositSettlement;
