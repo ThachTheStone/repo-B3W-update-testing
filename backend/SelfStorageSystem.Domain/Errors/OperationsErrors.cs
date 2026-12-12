@@ -31,4 +31,6 @@ public static class OperationsErrors
     public static readonly Error InvalidPromotionRule = Error.Validation("Operations.InvalidPromotionRule", "Promotion rules support one facility eq, unit_type eq and minimum_months gte rule each, with positive integer values.");
     public static readonly Error InvalidFacility = Error.Validation("Operations.InvalidFacility", "The facility details, coordinates, hours, status or time zone are invalid.");
     public static readonly Error InvalidQuery = Error.Validation("Operations.InvalidQuery", "The query parameters are invalid.");
+    public static readonly Error PolicyNotFound = Error.NotFound("Operations.PolicyNotFound", "The policy version was not found.");
+    public static readonly Error PolicyValueOutOfRange = Error.Validation("Operations.PolicyValueOutOfRange", "One or more policy parameters are outside the allowed range.");
 }
