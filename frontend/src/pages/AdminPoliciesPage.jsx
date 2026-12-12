@@ -29,7 +29,7 @@ export default function AdminPoliciesPage() {
 
   const [policyType, setPolicyType] = useState("overdue");
   const [version, setVersion] = useState("");
-  const [validFrom, setValidFrom] = useState(() => new Date().toISOString().slice(0, 10));
+  const [validFrom, setValidFrom] = useState(() => new Date().toLocaleDateString("en-CA"));
   const [content, setContent] = useState(DEFAULT_CONTENT.overdue);
 
   const load = useCallback(async () => {
@@ -89,7 +89,10 @@ export default function AdminPoliciesPage() {
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold">Quản lý phiên bản chính sách thuê</h1>
-          <p className="text-sm text-zinc-500">Tạo và kích hoạt phiên bản chính sách (BOM / Admin). Hợp đồng cũ giữ nguyên phiên bản đã ký.</p>
+          <p className="text-sm text-zinc-500">
+            Tạo và kích hoạt phiên bản chính sách (BOM / Admin). Hợp đồng cũ giữ nguyên phiên bản đã ký.
+            Lưu ý: Hiện chỉ <code className="font-mono">overdue</code> và <code className="font-mono">rental_terms</code> đang nối trực tiếp vào nghiệp vụ tự động; các loại còn lại lưu trữ để tham chiếu.
+          </p>
         </div>
         <select
           aria-label="Lọc loại chính sách"

@@ -572,12 +572,13 @@ public class BusinessOperationsServiceTests
     public async Task CreatePolicyVersion_ShouldCloseCurrentVersion_AndKeepAgreementsOnOldVersion()
     {
         await using var db = CreateDbContext();
+        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
         var oldPolicy = new PolicyVersion
         {
             PolicyType = "overdue",
             Version = "v1.0",
             Content = "{\"grace_days\":3,\"default_after_days\":30}",
-            ValidFrom = new DateOnly(2026, 1, 1),
+            ValidFrom = today.AddDays(-10),
             ValidTo = null,
             CreatedAt = DateTimeOffset.UtcNow
         };
@@ -590,8 +591,8 @@ public class BusinessOperationsServiceTests
             FacilityId = 1,
             CustomerId = 1,
             PolicyVersionId = oldPolicy.Id,
-            StartDate = new DateOnly(2026, 2, 1),
-            EndDate = new DateOnly(2026, 3, 1),
+            StartDate = today.AddDays(-5),
+            EndDate = today.AddDays(25),
             MonthlyRateSnapshot = 1_000_000m,
             Status = RentalAgreementStatusConstants.Active
         };
@@ -599,24 +600,42 @@ public class BusinessOperationsServiceTests
         await db.SaveChangesAsync();
 
         var service = new BusinessOperationsService(db);
+        var nextFrom = today.AddDays(5);
         var created = await service.CreatePolicyVersionAsync(new OperationsCreatePolicyVersionRequest
         {
             PolicyType = "overdue",
             Version = "v2.0",
             Content = "{\"grace_days\":5,\"default_after_days\":21}",
-            ValidFrom = new DateOnly(2026, 6, 1)
+            ValidFrom = nextFrom
         }, ActorId);
 
         Assert.Equal("v2.0", created.Version);
         var reloadedOld = await db.PolicyVersions.FindAsync(oldPolicy.Id);
-        Assert.Equal(new DateOnly(2026, 5, 31), reloadedOld!.ValidTo);
+        Assert.Equal(nextFrom.AddDays(-1), reloadedOld!.ValidTo);
         var reloadedAgreement = await db.RentalAgreements.FindAsync(agreement.Id);
         Assert.Equal(oldPolicy.Id, reloadedAgreement!.PolicyVersionId);
+    }
+
+    [Fact]
+    public async Task CreatePolicyVersion_ShouldRejectBackdatedValidFrom()
+    {
+        await using var db = CreateDbContext();
+        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
+        var service = new BusinessOperationsService(db);
+
+        await Assert.ThrowsAsync<AppValidationException>(() => service.CreatePolicyVersionAsync(new OperationsCreatePolicyVersionRequest
+        {
+            PolicyType = "overdue",
+            Version = "v0.9",
+            Content = "{\"grace_days\":2,\"default_after_days\":30}",
+            ValidFrom = today.AddDays(-1)
+        }, ActorId));
     }
 
     [Theory]
     [InlineData("overdue", "{\"grace_days\":-1,\"default_after_days\":30}")]
     [InlineData("overdue", "{\"grace_days\":3,\"default_after_days\":0}")]
+    [InlineData("overdue", "{\"grace_days\":10,\"default_after_days\":5}")]
     [InlineData("deposit", "{\"deposit_months\":20}")]
     [InlineData("cancellation", "{\"refund_percent\":150}")]
     public async Task CreatePolicyVersion_ShouldRejectValueOutOfRange(string policyType, string content)
@@ -638,14 +657,14 @@ public class BusinessOperationsServiceTests
         await using var db = CreateDbContext();
         var service = new BusinessOperationsService(db);
 
-        var created = await service.CreatePolicyVersionAsync(new OperationsCreatePolicyVersionRequest
+        await service.CreatePolicyVersionAsync(new OperationsCreatePolicyVersionRequest
         {
             PolicyType = "overdue",
             Version = "v1.1",
             Content = "{\"grace_days\":2,\"default_after_days\":30}"
         }, ActorId);
 
-        var log = await db.AuditLogs.FirstOrDefaultAsync(a => a.EntityType == "PolicyVersion" && a.EntityId == created.Id.ToString());
+        var log = await db.AuditLogs.FirstOrDefaultAsync(a => a.EntityType == "PolicyVersion" && a.EntityId == "overdue:v1.1");
         Assert.NotNull(log);
         Assert.Equal(ActorId, log.ActorUserId);
     }
@@ -654,7 +673,7 @@ public class BusinessOperationsServiceTests
     public async Task ActivatePolicyVersion_ShouldSwitchActiveVersion()
     {
         await using var db = CreateDbContext();
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
         var p1 = new PolicyVersion
         {
             PolicyType = "overdue",
@@ -684,5 +703,38 @@ public class BusinessOperationsServiceTests
         Assert.Equal(today, activated.ValidFrom);
         var oldReloaded = await db.PolicyVersions.FindAsync(p1.Id);
         Assert.Equal(today.AddDays(-1), oldReloaded!.ValidTo);
+    }
+
+    [Fact]
+    public async Task ActivateOld_WhenFutureExists_NoOverlap()
+    {
+        await using var db = CreateDbContext();
+        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
+        var p1 = new PolicyVersion
+        {
+            PolicyType = "overdue",
+            Version = "v1.0",
+            Content = "{\"grace_days\":0,\"default_after_days\":30}",
+            ValidFrom = today.AddDays(-10),
+            ValidTo = null,
+            CreatedAt = DateTimeOffset.UtcNow
+        };
+        var p2 = new PolicyVersion
+        {
+            PolicyType = "overdue",
+            Version = "v2.0",
+            Content = "{\"grace_days\":5,\"default_after_days\":15}",
+            ValidFrom = today.AddDays(5),
+            ValidTo = null,
+            CreatedAt = DateTimeOffset.UtcNow
+        };
+        db.PolicyVersions.AddRange(p1, p2);
+        await db.SaveChangesAsync();
+
+        await new BusinessOperationsService(db).ActivatePolicyVersionAsync(p1.Id, ActorId);
+        var day = today.AddDays(5);
+        var activeOnDay = (await db.PolicyVersions.ToListAsync())
+            .Count(p => p.ValidFrom <= day && (p.ValidTo == null || p.ValidTo >= day));
+        Assert.Equal(1, activeOnDay);
     }
 }

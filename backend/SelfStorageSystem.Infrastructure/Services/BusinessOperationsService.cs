@@ -451,11 +451,13 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
         }
     }
 
+    private static DateOnly GetBusinessToday() => PolicyVersionHelper.GetBusinessToday();
+
     public async Task<IReadOnlyList<OperationsPolicyVersionDto>> GetPolicyVersionsAsync(
         string? policyType,
         CancellationToken cancellationToken = default)
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = GetBusinessToday();
         var query = db.PolicyVersions.AsNoTracking().AsQueryable();
         if (!string.IsNullOrWhiteSpace(policyType))
         {
@@ -482,8 +484,10 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
         if (string.IsNullOrWhiteSpace(version))
             throw AppException.FromError(OperationsErrors.InvalidRequest);
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = GetBusinessToday();
         var validFrom = request.ValidFrom ?? today;
+        if (validFrom < today)
+            throw AppException.FromError(OperationsErrors.InvalidDates);
         if (request.ValidTo.HasValue && request.ValidTo.Value < validFrom)
             throw AppException.FromError(OperationsErrors.InvalidDates);
 
@@ -495,14 +499,20 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
         if (duplicateVersion)
             throw AppException.FromError(OperationsErrors.Conflict);
 
-        var openVersions = await db.PolicyVersions
+        var overlappingVersions = await db.PolicyVersions
             .Where(p => p.PolicyType == policyType && (p.ValidTo == null || p.ValidTo >= validFrom))
             .ToListAsync(cancellationToken);
 
-        foreach (var existing in openVersions)
+        foreach (var existing in overlappingVersions)
         {
-            var closedTo = validFrom.AddDays(-1);
-            existing.ValidTo = closedTo < existing.ValidFrom ? existing.ValidFrom : closedTo;
+            if (existing.ValidFrom >= validFrom)
+            {
+                db.PolicyVersions.Remove(existing);
+            }
+            else
+            {
+                existing.ValidTo = validFrom.AddDays(-1);
+            }
         }
 
         var entity = new PolicyVersion
@@ -516,10 +526,9 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
             CreatedAt = DateTimeOffset.UtcNow
         };
         db.PolicyVersions.Add(entity);
-        await db.SaveChangesAsync(cancellationToken);
 
-        await SaveWithAuditAsync(actorUserId, "PolicyVersion", entity.Id.ToString(), null,
-            new { entity.Id, entity.PolicyType, entity.Version, entity.ValidFrom, entity.ValidTo, entity.Content },
+        await SaveWithAuditAsync(actorUserId, "PolicyVersion", $"{policyType}:{version}", null,
+            new { entity.PolicyType, entity.Version, entity.ValidFrom, entity.ValidTo, entity.Content },
             cancellationToken);
 
         return MapPolicy(entity, today);
@@ -533,7 +542,7 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
         var entity = await db.PolicyVersions.FirstOrDefaultAsync(p => p.Id == id, cancellationToken)
             ?? throw AppException.FromError(OperationsErrors.PolicyNotFound);
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = GetBusinessToday();
         var oldValues = JsonSerializer.Serialize(new { entity.ValidFrom, entity.ValidTo });
 
         var otherVersions = await db.PolicyVersions
@@ -542,8 +551,14 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
 
         foreach (var other in otherVersions)
         {
-            var closedTo = today.AddDays(-1);
-            other.ValidTo = closedTo < other.ValidFrom ? other.ValidFrom : closedTo;
+            if (other.ValidFrom >= today)
+            {
+                db.PolicyVersions.Remove(other);
+            }
+            else
+            {
+                other.ValidTo = today.AddDays(-1);
+            }
         }
 
         if (entity.ValidFrom > today)
@@ -579,22 +594,28 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
             var root = doc.RootElement;
             if (policyType == "overdue")
             {
+                int? gVal = null;
+                int? dVal = null;
                 if (root.TryGetProperty("grace_days", out var grace))
                 {
                     if (grace.ValueKind != JsonValueKind.Number || !grace.TryGetInt32(out var g) || g < 0 || g > 90)
                         throw AppException.FromError(OperationsErrors.PolicyValueOutOfRange);
+                    gVal = g;
                 }
                 if (root.TryGetProperty("default_after_days", out var defDays))
                 {
                     if (defDays.ValueKind != JsonValueKind.Number || !defDays.TryGetInt32(out var d) || d < 1 || d > 365)
                         throw AppException.FromError(OperationsErrors.PolicyValueOutOfRange);
+                    dVal = d;
                 }
+                if (gVal.HasValue && dVal.HasValue && gVal.Value > dVal.Value)
+                    throw AppException.FromError(OperationsErrors.PolicyValueOutOfRange);
             }
             else if (policyType == "deposit")
             {
                 if (root.TryGetProperty("deposit_months", out var dep))
                 {
-                    if (dep.ValueKind != JsonValueKind.Number || !dep.TryGetDecimal(out var m) || m < 0m || m > 12m)
+                    if (dep.ValueKind != JsonValueKind.Number || !dep.TryGetDecimal(out var m) || m < 1m || m > 3m)
                         throw AppException.FromError(OperationsErrors.PolicyValueOutOfRange);
                 }
             }
