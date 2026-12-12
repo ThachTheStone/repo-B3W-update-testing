@@ -7,6 +7,13 @@ const TEXT = {
   "Auth.InvalidCredentials": () => ["Email hoặc mật khẩu không đúng.", "Incorrect email or password."],
   "Auth.AccountLocked": () => ["Tài khoản đã bị khóa. Vui lòng liên hệ bộ phận hỗ trợ.", "Your account has been locked. Please contact support."],
   "Auth.AccountNotActivated": () => ["Tài khoản chưa được kích hoạt. Vui lòng nhập mã OTP đã gửi qua email.", "Your account is not activated yet. Please enter the code sent to your email."],
+  "Auth.LoginTemporarilyLocked": (m) => {
+    const [minutes] = nums(m);
+    return minutes
+      ? [`Bạn đã nhập sai mật khẩu quá nhiều lần. Vui lòng thử lại sau ${minutes} phút.`, `Too many failed login attempts. Please try again in ${minutes} minutes.`]
+      : ["Bạn đã nhập sai mật khẩu quá nhiều lần. Vui lòng thử lại sau.", "Too many failed login attempts. Please try again later."];
+  },
+  "Auth.TooManyRequests": () => ["Bạn thao tác quá nhanh. Vui lòng thử lại sau ít phút.", "Too many login attempts from this IP. Please try again later."],
   "Auth.EmailAlreadyInUse": () => ["Email này đã được sử dụng. Vui lòng đăng nhập hoặc dùng email khác.", "This email is already in use. Please sign in or use another email."],
   "Auth.IdentityNumberAlreadyInUse": () => ["Số CCCD này đã được đăng ký cho một tài khoản khác.", "This ID number is already registered to another account."],
   "Auth.AccountAlreadyActivated": () => ["Tài khoản đã được kích hoạt. Vui lòng đăng nhập.", "Your account is already activated. Please sign in."],
