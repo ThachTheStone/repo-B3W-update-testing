@@ -7,8 +7,8 @@ test("#73: voucher error keeps the quote and returns a Vietnamese message", asyn
   const fetchQuote = async (params) => {
     calls.push(params);
     if (params.promotionCode) {
-      const err = new Error("Promotion not found");
-      err.code = "Promotion.NotFound";
+      const err = new Error("Invalid code");
+      err.code = "Reservation.PromotionInvalidOrExpired";
       throw err;
     }
     return { firstPaymentAmount: 500000 };

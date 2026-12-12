@@ -1,6 +1,6 @@
 export function isVoucherError(err) {
   const code = String(err?.code || err?.errorCode || err?.data?.code || "");
-  if (code.startsWith("Promotion.") || code.startsWith("Voucher.")) return true;
+  if (code.includes("Promotion") || code.includes("Voucher")) return true;
   const msg = String(err?.message || "");
   return /(khuyến mại|khuyến mãi|voucher|promo)/i.test(msg);
 }

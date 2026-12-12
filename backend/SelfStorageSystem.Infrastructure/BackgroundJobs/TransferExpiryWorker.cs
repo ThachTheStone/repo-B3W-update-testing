@@ -156,7 +156,10 @@ public sealed class TransferExpiryWorker : BackgroundService
         DateTimeOffset now,
         CancellationToken cancellationToken = default)
     {
-        if (db.Database.IsSqlServer())
+        var isRelational = db.Database.IsRelational();
+        await using var tx = isRelational ? await db.Database.BeginTransactionAsync(cancellationToken) : null;
+
+        if (isRelational)
         {
             var updated = await db.UnitTransferRequests
                 .Where(t => t.Id == transferId && t.Status == TransferRequestStatusConstants.PendingPayment)
@@ -172,7 +175,7 @@ public sealed class TransferExpiryWorker : BackgroundService
         if (transfer == null)
             return false;
 
-        if (!db.Database.IsSqlServer())
+        if (!isRelational)
         {
             if (transfer.Status != TransferRequestStatusConstants.PendingPayment)
                 return false;
@@ -196,6 +199,10 @@ public sealed class TransferExpiryWorker : BackgroundService
             invoice.UpdatedAt = now;
         }
 
+        await db.SaveChangesAsync(cancellationToken);
+        if (tx != null)
+            await tx.CommitAsync(cancellationToken);
+
         return true;
     }
 
@@ -206,7 +213,10 @@ public sealed class TransferExpiryWorker : BackgroundService
         DateTimeOffset now,
         CancellationToken cancellationToken = default)
     {
-        if (db.Database.IsSqlServer())
+        var isRelational = db.Database.IsRelational();
+        await using var tx = isRelational ? await db.Database.BeginTransactionAsync(cancellationToken) : null;
+
+        if (isRelational)
         {
             var updated = await db.UnitTransferRequests
                 .Where(t => t.Id == transferId && t.Status == TransferRequestStatusConstants.Paid)
@@ -222,7 +232,7 @@ public sealed class TransferExpiryWorker : BackgroundService
         if (transfer == null)
             return false;
 
-        if (!db.Database.IsSqlServer())
+        if (!isRelational)
         {
             if (transfer.Status != TransferRequestStatusConstants.Paid)
                 return false;
@@ -236,6 +246,10 @@ public sealed class TransferExpiryWorker : BackgroundService
             transfer.ToUnit.PhysicalStatus = StorageUnitStatusConstants.Available;
             transfer.ToUnit.UpdatedAt = now;
         }
+
+        await db.SaveChangesAsync(cancellationToken);
+        if (tx != null)
+            await tx.CommitAsync(cancellationToken);
 
         return true;
     }

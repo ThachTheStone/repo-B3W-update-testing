@@ -745,7 +745,8 @@ public partial class CustomerRentalService : ICustomerRentalService
 
         if (agreement.Status is not (RentalAgreementStatusConstants.Active
             or RentalAgreementStatusConstants.ExpiringSoon
-            or RentalAgreementStatusConstants.Overdue))
+            or RentalAgreementStatusConstants.Overdue
+            or RentalAgreementStatusConstants.MoveOutScheduled))
         {
             throw AppException.FromError(RentalErrors.AgreementNotActive);
         }
