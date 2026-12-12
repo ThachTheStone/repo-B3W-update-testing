@@ -793,18 +793,15 @@ public class ManagerRound2Tests
             10L,
             false);
 
-        Assert.Equal(TransferRequestStatusConstants.Completed, approveResult.Status);
-        Assert.Equal(StorageUnitStatusConstants.Maintenance, fromUnit.PhysicalStatus);
-        Assert.Equal(StorageUnitStatusConstants.Occupied, targetUnit.PhysicalStatus);
+        Assert.Equal(TransferRequestStatusConstants.Scheduled, approveResult.Status);
+        Assert.Equal(StorageUnitStatusConstants.Occupied, fromUnit.PhysicalStatus);
+        Assert.Equal(StorageUnitStatusConstants.Reserved, targetUnit.PhysicalStatus);
 
         var histories = await db.UnitStatusHistories.OrderBy(h => h.StorageUnitId).ToListAsync();
-        Assert.Equal(2, histories.Count);
-        Assert.Equal(801L, histories[0].StorageUnitId);
-        Assert.Equal(StorageUnitStatusConstants.Occupied, histories[0].OldStatus);
-        Assert.Equal(StorageUnitStatusConstants.Maintenance, histories[0].NewStatus);
-        Assert.Equal(802L, histories[1].StorageUnitId);
-        Assert.Equal(StorageUnitStatusConstants.Available, histories[1].OldStatus);
-        Assert.Equal(StorageUnitStatusConstants.Occupied, histories[1].NewStatus);
+        Assert.Single(histories);
+        Assert.Equal(802L, histories[0].StorageUnitId);
+        Assert.Equal(StorageUnitStatusConstants.Available, histories[0].OldStatus);
+        Assert.Equal(StorageUnitStatusConstants.Reserved, histories[0].NewStatus);
 
         var alreadyCompletedEx = await Assert.ThrowsAsync<AppConflictException>(() =>
             service.DecideTransferRequestAsync(
@@ -990,10 +987,13 @@ public class ManagerRound2Tests
             10L,
             false);
 
-        Assert.Equal(TransferRequestStatusConstants.Completed, approveResult.Status);
-        Assert.Equal(2L, agreement.FacilityId);
-        Assert.Equal(2L, ticket.FacilityId);
-        Assert.Equal(902L, ticket.StorageUnitId);
+        Assert.Equal(TransferRequestStatusConstants.Scheduled, approveResult.Status);
+        // BR-07 / Issue #25: origin facility/unit/tickets stay on Facility 1 until staff confirms move-out & move-in.
+        Assert.Equal(1L, agreement.FacilityId);
+        Assert.Equal(1L, ticket.FacilityId);
+        Assert.Equal(901L, ticket.StorageUnitId);
+        Assert.Equal(StorageUnitStatusConstants.Occupied, fromUnit.PhysicalStatus);
+        Assert.Equal(StorageUnitStatusConstants.Reserved, targetUnit.PhysicalStatus);
     }
 
     [Fact]
