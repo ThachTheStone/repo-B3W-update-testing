@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Moq;
@@ -41,7 +42,8 @@ public class LoginHistoryFlowTests
             Mock.Of<IGoogleAuthService>(),
             Options.Create(new OtpSettings()),
             Options.Create(new JwtSettings()),
-            NullLogger<AuthService>.Instance);
+            NullLogger<AuthService>.Instance,
+            new LoginAttemptTracker(new MemoryCache(new MemoryCacheOptions())));
     }
 
     private static async Task SeedUsersAsync(SelfStorageDbContext db)
@@ -108,5 +110,80 @@ public class LoginHistoryFlowTests
         Assert.Equal(5, suspicious.Histories.TotalCount);
         Assert.Equal(2, suspicious.Histories.Items.Count);
         Assert.All(suspicious.Histories.Items, h => Assert.True(h.IsSuspicious));
+    }
+
+    [Fact]
+    public async Task Login_ShouldReturnTemporarilyLocked_AfterFiveWrongPasswords()
+    {
+        await using var db = CreateDb();
+        await SeedUsersAsync(db);
+        var auth = CreateAuthService(db);
+
+        for (var i = 0; i < 5; i++)
+        {
+            await Assert.ThrowsAnyAsync<Exception>(() =>
+                auth.LoginAsync(new LoginRequest { Email = "active@test.com", Password = "wrong" }, default, Ip, Ua));
+        }
+
+        // 6th attempt with the RIGHT password should still be temporarily locked
+        var ex = await Assert.ThrowsAnyAsync<Exception>(() =>
+            auth.LoginAsync(new LoginRequest { Email = "active@test.com", Password = "Pass@123" }, default, Ip, Ua));
+        var appErr = Assert.IsAssignableFrom<IHasAppError>(ex);
+        Assert.Equal("Auth.LoginTemporarilyLocked", appErr.Error.Code);
+
+        // User status must remain active
+        var user = await db.Users.FindAsync(1L);
+        Assert.Equal(UserStatusConstants.Active, user!.Status);
+
+        // LoginHistory must have a Blocked record
+        Assert.Contains(db.LoginHistories, h => h.AttemptedEmail == "active@test.com" && h.Result == LoginHistoryResultConstants.Blocked);
+    }
+
+    [Fact]
+    public async Task Login_ShouldResetCounter_AfterSuccess()
+    {
+        await using var db = CreateDb();
+        await SeedUsersAsync(db);
+        var auth = CreateAuthService(db);
+
+        for (var i = 0; i < 4; i++)
+        {
+            await Assert.ThrowsAnyAsync<Exception>(() =>
+                auth.LoginAsync(new LoginRequest { Email = "active@test.com", Password = "wrong" }, default, Ip, Ua));
+        }
+
+        // Successful login resets counter
+        var res = await auth.LoginAsync(new LoginRequest { Email = "active@test.com", Password = "Pass@123" }, default, Ip, Ua);
+        Assert.NotNull(res);
+
+        // 4 more wrong attempts should NOT lock
+        for (var i = 0; i < 4; i++)
+        {
+            var ex = await Assert.ThrowsAnyAsync<Exception>(() =>
+                auth.LoginAsync(new LoginRequest { Email = "active@test.com", Password = "wrong" }, default, Ip, Ua));
+            var appErr = Assert.IsAssignableFrom<IHasAppError>(ex);
+            Assert.Equal("Auth.InvalidCredentials", appErr.Error.Code);
+        }
+    }
+
+    [Fact]
+    public async Task Login_UnknownEmail_IsLockedTheSameWay()
+    {
+        await using var db = CreateDb();
+        await SeedUsersAsync(db);
+        var auth = CreateAuthService(db);
+
+        for (var i = 0; i < 5; i++)
+        {
+            var ex = await Assert.ThrowsAnyAsync<Exception>(() =>
+                auth.LoginAsync(new LoginRequest { Email = "unknown@test.com", Password = "wrong" }, default, Ip, Ua));
+            var appErr = Assert.IsAssignableFrom<IHasAppError>(ex);
+            Assert.Equal("Auth.InvalidCredentials", appErr.Error.Code);
+        }
+
+        var lockedEx = await Assert.ThrowsAnyAsync<Exception>(() =>
+            auth.LoginAsync(new LoginRequest { Email = "unknown@test.com", Password = "wrong" }, default, Ip, Ua));
+        var lockedErr = Assert.IsAssignableFrom<IHasAppError>(lockedEx);
+        Assert.Equal("Auth.LoginTemporarilyLocked", lockedErr.Error.Code);
     }
 }

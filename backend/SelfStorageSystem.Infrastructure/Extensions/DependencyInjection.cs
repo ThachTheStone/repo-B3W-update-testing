@@ -50,6 +50,8 @@ public static class DependencyInjection
         services.AddScoped<IEmailService, EmailService>();
         services.AddScoped<IOtpService, OtpService>();
         services.AddScoped<IGoogleAuthService, GoogleAuthService>();
+        services.AddMemoryCache();
+        services.AddSingleton<ILoginAttemptTracker, LoginAttemptTracker>();
         services.AddScoped<IAuthService, AuthService>();
         services.AddSingleton<IQrTokenService, QrTokenService>();
         services.AddScoped<IPricingEngine, PricingEngine>();
