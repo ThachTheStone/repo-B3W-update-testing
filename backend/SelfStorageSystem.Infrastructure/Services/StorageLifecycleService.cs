@@ -621,11 +621,21 @@ public sealed class StorageLifecycleService : IStorageLifecycleService
 
     private async Task<(int GraceDays, int DefaultAfterDays)> LoadOverduePolicyAsync(CancellationToken cancellationToken)
     {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var policy = await _db.PolicyVersions
             .AsNoTracking()
-            .Where(p => p.PolicyType == PolicyType.Overdue.ToDbValue())
+            .Where(p => p.PolicyType == PolicyType.Overdue.ToDbValue()
+                     && p.ValidFrom <= today
+                     && (p.ValidTo == null || p.ValidTo >= today))
             .OrderByDescending(p => p.ValidFrom)
-            .FirstOrDefaultAsync(cancellationToken);
+            .ThenByDescending(p => p.Id)
+            .FirstOrDefaultAsync(cancellationToken)
+            ?? await _db.PolicyVersions
+                .AsNoTracking()
+                .Where(p => p.PolicyType == PolicyType.Overdue.ToDbValue())
+                .OrderByDescending(p => p.ValidFrom)
+                .ThenByDescending(p => p.Id)
+                .FirstOrDefaultAsync(cancellationToken);
 
         int graceDays = 0;
         int defaultAfterDays = 30;

@@ -451,6 +451,183 @@ public sealed class BusinessOperationsService(SelfStorageDbContext db) : IBusine
         }
     }
 
+    public async Task<IReadOnlyList<OperationsPolicyVersionDto>> GetPolicyVersionsAsync(
+        string? policyType,
+        CancellationToken cancellationToken = default)
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var query = db.PolicyVersions.AsNoTracking().AsQueryable();
+        if (!string.IsNullOrWhiteSpace(policyType))
+        {
+            var normalized = policyType.Trim().ToLowerInvariant();
+            query = query.Where(p => p.PolicyType == normalized);
+        }
+
+        var items = await query
+            .OrderBy(p => p.PolicyType)
+            .ThenByDescending(p => p.ValidFrom)
+            .ThenByDescending(p => p.Id)
+            .ToListAsync(cancellationToken);
+
+        return items.Select(p => MapPolicy(p, today)).ToList();
+    }
+
+    public async Task<OperationsPolicyVersionDto> CreatePolicyVersionAsync(
+        OperationsCreatePolicyVersionRequest request,
+        long actorUserId,
+        CancellationToken cancellationToken = default)
+    {
+        var policyType = NormalizePolicyType(request.PolicyType);
+        var version = request.Version.Trim();
+        if (string.IsNullOrWhiteSpace(version))
+            throw AppException.FromError(OperationsErrors.InvalidRequest);
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var validFrom = request.ValidFrom ?? today;
+        if (request.ValidTo.HasValue && request.ValidTo.Value < validFrom)
+            throw AppException.FromError(OperationsErrors.InvalidDates);
+
+        var normalizedContent = ValidateAndNormalizePolicyContent(policyType, request.Content);
+
+        var duplicateVersion = await db.PolicyVersions.AnyAsync(
+            p => p.PolicyType == policyType && p.Version == version,
+            cancellationToken);
+        if (duplicateVersion)
+            throw AppException.FromError(OperationsErrors.Conflict);
+
+        var openVersions = await db.PolicyVersions
+            .Where(p => p.PolicyType == policyType && (p.ValidTo == null || p.ValidTo >= validFrom))
+            .ToListAsync(cancellationToken);
+
+        foreach (var existing in openVersions)
+        {
+            var closedTo = validFrom.AddDays(-1);
+            existing.ValidTo = closedTo < existing.ValidFrom ? existing.ValidFrom : closedTo;
+        }
+
+        var entity = new PolicyVersion
+        {
+            PolicyType = policyType,
+            Version = version,
+            Content = normalizedContent,
+            ValidFrom = validFrom,
+            ValidTo = request.ValidTo,
+            CreatedBy = actorUserId,
+            CreatedAt = DateTimeOffset.UtcNow
+        };
+        db.PolicyVersions.Add(entity);
+        await db.SaveChangesAsync(cancellationToken);
+
+        await SaveWithAuditAsync(actorUserId, "PolicyVersion", entity.Id.ToString(), null,
+            new { entity.Id, entity.PolicyType, entity.Version, entity.ValidFrom, entity.ValidTo, entity.Content },
+            cancellationToken);
+
+        return MapPolicy(entity, today);
+    }
+
+    public async Task<OperationsPolicyVersionDto> ActivatePolicyVersionAsync(
+        long id,
+        long actorUserId,
+        CancellationToken cancellationToken = default)
+    {
+        var entity = await db.PolicyVersions.FirstOrDefaultAsync(p => p.Id == id, cancellationToken)
+            ?? throw AppException.FromError(OperationsErrors.PolicyNotFound);
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var oldValues = JsonSerializer.Serialize(new { entity.ValidFrom, entity.ValidTo });
+
+        var otherVersions = await db.PolicyVersions
+            .Where(p => p.PolicyType == entity.PolicyType && p.Id != entity.Id && (p.ValidTo == null || p.ValidTo >= today))
+            .ToListAsync(cancellationToken);
+
+        foreach (var other in otherVersions)
+        {
+            var closedTo = today.AddDays(-1);
+            other.ValidTo = closedTo < other.ValidFrom ? other.ValidFrom : closedTo;
+        }
+
+        if (entity.ValidFrom > today)
+            entity.ValidFrom = today;
+        entity.ValidTo = null;
+
+        await SaveWithAuditAsync(actorUserId, "PolicyVersion", entity.Id.ToString(), oldValues,
+            new { entity.Id, entity.PolicyType, entity.Version, entity.ValidFrom, entity.ValidTo },
+            cancellationToken);
+
+        return MapPolicy(entity, today);
+    }
+
+    private static string NormalizePolicyType(string policyType)
+    {
+        var normalized = (policyType ?? string.Empty).Trim().ToLowerInvariant();
+        if (normalized is "rental_terms" or "deposit" or "cancellation" or "renewal" or "move_out" or "overdue")
+            return normalized;
+        throw AppException.FromError(OperationsErrors.InvalidRequest);
+    }
+
+    private static string ValidateAndNormalizePolicyContent(string policyType, string content)
+    {
+        if (string.IsNullOrWhiteSpace(content))
+            throw AppException.FromError(OperationsErrors.InvalidRequest);
+
+        try
+        {
+            using var doc = JsonDocument.Parse(content);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object)
+                throw AppException.FromError(OperationsErrors.InvalidRequest);
+
+            var root = doc.RootElement;
+            if (policyType == "overdue")
+            {
+                if (root.TryGetProperty("grace_days", out var grace))
+                {
+                    if (grace.ValueKind != JsonValueKind.Number || !grace.TryGetInt32(out var g) || g < 0 || g > 90)
+                        throw AppException.FromError(OperationsErrors.PolicyValueOutOfRange);
+                }
+                if (root.TryGetProperty("default_after_days", out var defDays))
+                {
+                    if (defDays.ValueKind != JsonValueKind.Number || !defDays.TryGetInt32(out var d) || d < 1 || d > 365)
+                        throw AppException.FromError(OperationsErrors.PolicyValueOutOfRange);
+                }
+            }
+            else if (policyType == "deposit")
+            {
+                if (root.TryGetProperty("deposit_months", out var dep))
+                {
+                    if (dep.ValueKind != JsonValueKind.Number || !dep.TryGetDecimal(out var m) || m < 0m || m > 12m)
+                        throw AppException.FromError(OperationsErrors.PolicyValueOutOfRange);
+                }
+            }
+            else if (policyType is "cancellation" or "move_out")
+            {
+                if (root.TryGetProperty("refund_percent", out var pct))
+                {
+                    if (pct.ValueKind != JsonValueKind.Number || !pct.TryGetDecimal(out var p) || p < 0m || p > 100m)
+                        throw AppException.FromError(OperationsErrors.PolicyValueOutOfRange);
+                }
+            }
+
+            return root.GetRawText();
+        }
+        catch (JsonException)
+        {
+            throw AppException.FromError(OperationsErrors.InvalidRequest);
+        }
+    }
+
+    private static OperationsPolicyVersionDto MapPolicy(PolicyVersion p, DateOnly today) => new()
+    {
+        Id = p.Id,
+        PolicyType = p.PolicyType,
+        Version = p.Version,
+        Content = p.Content,
+        ValidFrom = p.ValidFrom,
+        ValidTo = p.ValidTo,
+        CreatedBy = p.CreatedBy,
+        CreatedAt = p.CreatedAt,
+        IsActive = p.ValidFrom <= today && (p.ValidTo == null || p.ValidTo >= today)
+    };
+
     private static async Task<PagedResult<TDto>> PageAsync<TEntity, TDto>(IQueryable<TEntity> rows,
         int pageNumber, int pageSize, Func<TEntity, TDto> map, CancellationToken ct) where TEntity : class
     {
