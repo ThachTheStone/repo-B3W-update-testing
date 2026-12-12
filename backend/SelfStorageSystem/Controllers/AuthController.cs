@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using SelfStorageSystem.Application.Interfaces;
@@ -93,6 +94,7 @@ public class AuthController : ControllerBase
     /// Login with Email and Password to receive JWT Access Token.
     /// </summary>
     [HttpPost("login")]
+    [EnableRateLimiting(RateLimitingSettings.AuthPolicyName)]
     [ProducesResponseType(typeof(ApiResponse<AuthResponse>), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ApiErrorResponse), StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> Login([FromBody] LoginRequest request, CancellationToken cancellationToken)

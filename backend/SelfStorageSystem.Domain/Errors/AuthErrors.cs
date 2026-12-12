@@ -17,6 +17,9 @@ public static class AuthErrors
     public static readonly Error AccountNotActivated =
         Error.Unauthorized("Auth.AccountNotActivated", "Account has not been activated. Please verify your OTP code via email.");
 
+    public static Error LoginTemporarilyLocked(long remainingMinutes) =>
+        Error.TooManyRequests("Auth.LoginTemporarilyLocked", $"Quá nhiều lần đăng nhập sai. Vui lòng thử lại sau {remainingMinutes} phút.");
+
     // ── Registration ───────────────────────────────────────────────────────
     public static readonly Error EmailAlreadyInUse =
         Error.Conflict("Auth.EmailAlreadyInUse", "This email is already in use. Please log in or choose a different email.");

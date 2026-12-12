@@ -1,5 +1,7 @@
 using FluentValidation;
+using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
@@ -94,6 +96,24 @@ if (!Directory.Exists(wwwRootPath))
 builder.Environment.WebRootPath = wwwRootPath;
 
 // Add services to the container.
+var rateLimitingSettings = builder.Configuration
+    .GetSection(RateLimitingSettings.SectionName)
+    .Get<RateLimitingSettings>() ?? new RateLimitingSettings();
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy(RateLimitingSettings.AuthPolicyName, context =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = Math.Max(1, rateLimitingSettings.AuthPermitLimit),
+                Window = TimeSpan.FromSeconds(Math.Max(1, rateLimitingSettings.AuthWindowSeconds)),
+                QueueLimit = 0
+            }));
+});
+
 builder.Services.AddControllers(options =>
 {
     options.Filters.Add<FluentValidationFilter>();
@@ -330,6 +350,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseCors(CorsSettings.PolicyName);
+app.UseRateLimiter();
 app.UseStaticFiles();
 app.UseAuthentication();
 app.UseAuthorization();

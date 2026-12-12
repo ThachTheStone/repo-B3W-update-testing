@@ -24,6 +24,7 @@ public class AuthService : IAuthService
     private readonly OtpSettings _otpSettings;
     private readonly JwtSettings _jwtSettings;
     private readonly ILogger<AuthService> _logger;
+    private readonly ILoginAttemptTracker? _loginAttemptTracker;
 
     public AuthService(
         SelfStorageDbContext dbContext,
@@ -33,7 +34,8 @@ public class AuthService : IAuthService
         IGoogleAuthService googleAuthService,
         IOptions<OtpSettings> otpOptions,
         IOptions<JwtSettings> jwtOptions,
-        ILogger<AuthService> logger)
+        ILogger<AuthService> logger,
+        ILoginAttemptTracker? loginAttemptTracker = null)
     {
         _dbContext = dbContext;
         _jwtTokenService = jwtTokenService;
@@ -43,11 +45,19 @@ public class AuthService : IAuthService
         _otpSettings = otpOptions.Value;
         _jwtSettings = jwtOptions.Value;
         _logger = logger;
+        _loginAttemptTracker = loginAttemptTracker;
     }
 
     public async Task<AuthResponse> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default, string? ipAddress = null, string? userAgent = null)
     {
         var normalizedEmail = request.Email.Trim().ToLowerInvariant();
+
+        if (_loginAttemptTracker != null && _loginAttemptTracker.IsLocked(normalizedEmail, out var remaining))
+        {
+            await RecordLoginAsync(null, normalizedEmail, LoginHistoryResultConstants.Blocked, ipAddress, userAgent, cancellationToken);
+            var remainingMinutes = Math.Max(1L, (long)Math.Ceiling(remaining.TotalMinutes));
+            throw AppException.FromError(AuthErrors.LoginTemporarilyLocked(remainingMinutes));
+        }
 
         var user = await _dbContext.Users
             .Include(u => u.CustomerProfile)
@@ -58,6 +68,7 @@ public class AuthService : IAuthService
 
         if (user == null)
         {
+            _loginAttemptTracker?.RecordFailure(normalizedEmail);
             await RecordLoginAsync(null, normalizedEmail, LoginHistoryResultConstants.Failed, ipAddress, userAgent, cancellationToken);
             throw AppException.FromError(AuthErrors.InvalidCredentials);
         }
@@ -74,6 +85,7 @@ public class AuthService : IAuthService
 
         if (!isPasswordValid)
         {
+            _loginAttemptTracker?.RecordFailure(normalizedEmail);
             await RecordLoginAsync(user.Id, normalizedEmail, LoginHistoryResultConstants.Failed, ipAddress, userAgent, cancellationToken);
             throw AppException.FromError(AuthErrors.InvalidCredentials);
         }
@@ -95,6 +107,8 @@ public class AuthService : IAuthService
         user.UpdatedAt = now;
         _dbContext.LoginHistories.Add(BuildLoginHistory(user.Id, normalizedEmail, LoginHistoryResultConstants.Succeeded, ipAddress, userAgent, now));
         await _dbContext.SaveChangesAsync(cancellationToken);
+
+        _loginAttemptTracker?.Reset(normalizedEmail);
 
         return await BuildAuthResponseAsync(user, cancellationToken);
     }
@@ -272,6 +286,8 @@ public class AuthService : IAuthService
 
         _otpService.InvalidateOtp(normalizedEmail);
 
+        _loginAttemptTracker?.Reset(normalizedEmail);
+
         return await BuildAuthResponseAsync(user, cancellationToken);
     }
 
@@ -396,6 +412,8 @@ public class AuthService : IAuthService
             _dbContext.LoginHistories.Add(BuildLoginHistory(user.Id, normalizedEmail, LoginHistoryResultConstants.Succeeded, ipAddress, userAgent, now));
             await _dbContext.SaveChangesAsync(cancellationToken);
         }
+
+        _loginAttemptTracker?.Reset(normalizedEmail);
 
         return await BuildAuthResponseAsync(user, cancellationToken);
     }
