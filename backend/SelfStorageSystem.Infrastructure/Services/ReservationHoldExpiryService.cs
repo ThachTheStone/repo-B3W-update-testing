@@ -120,30 +120,34 @@ public sealed class ReservationHoldExpiryService(
                     inv.VoidedAt = now;
                     inv.UpdatedAt = now;
 
-                    if (inv.PaidAmount > 0)
+                    // #24: read the payments again inside the transaction (not inv.PaidAmount loaded before it),
+                    // so a transfer recorded by the webhook after the reservations were loaded is refunded as well.
+                    var succeededPayments = await dbContext.Payments
+                        .Where(p => p.TargetInvoiceId == inv.Id && p.Status == PaymentConstants.StatusSucceeded)
+                        .ToListAsync(cancellationToken);
+                    foreach (var payment in succeededPayments)
                     {
-                        foreach (var payment in inv.Payments.Where(p => p.Status == PaymentConstants.StatusSucceeded))
-                        {
-                            var idempotencyKey = $"REFUND-EXPIRED-{payment.Id}";
-                            var alreadyExists = dbContext.Refunds.Local.Any(rf => rf.IdempotencyKey == idempotencyKey)
-                                || await dbContext.Refunds.AnyAsync(rf => rf.IdempotencyKey == idempotencyKey, cancellationToken);
-                            if (alreadyExists)
-                                continue;
+                        var idempotencyKey = $"REFUND-EXPIRED-{payment.Id}";
+                        var alreadyExists = dbContext.Refunds.Local.Any(rf => rf.IdempotencyKey == idempotencyKey)
+                            || await dbContext.Refunds.AnyAsync(rf => rf.IdempotencyKey == idempotencyKey, cancellationToken);
+                        if (alreadyExists)
+                            continue;
 
-                            dbContext.Refunds.Add(new Refund
-                            {
-                                PaymentId = payment.Id,
-                                AgreementId = null,
-                                Amount = payment.Amount,
-                                Currency = payment.Currency ?? PaymentConstants.CurrencyVnd,
-                                Provider = payment.Provider,
-                                IdempotencyKey = idempotencyKey,
-                                Reason = "Reservation hold expired after partial payment.",
-                                Status = RefundStatusConstants.Pending,
-                                CreatedAt = now,
-                                UpdatedAt = now
-                            });
-                        }
+                        dbContext.Refunds.Add(new Refund
+                        {
+                            PaymentId = payment.Id,
+                            AgreementId = null,
+                            // #134: a refund without an agreement is found by its customer through RequestedBy.
+                            RequestedBy = r.CustomerId,
+                            Amount = payment.Amount,
+                            Currency = payment.Currency ?? PaymentConstants.CurrencyVnd,
+                            Provider = payment.Provider,
+                            IdempotencyKey = idempotencyKey,
+                            Reason = "Reservation hold expired after partial payment.",
+                            Status = RefundStatusConstants.Pending,
+                            CreatedAt = now,
+                            UpdatedAt = now
+                        });
                     }
                 }
 
